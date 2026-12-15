@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <asset>
+    <contributor>
+      <author>Blender User</author>
+      <authoring_tool>Blender 3.6.23 commit date:2025-06-16, commit time:11:52, hash:e467db79ca8c</authoring_tool>
+    </contributor>
+    <created>2026-12-07T12:58:40</created>
+    <modified>2026-12-07T12:58:40</modified>
+    <unit name="meter" meter="1"/>
+    <up_axis>Z_UP</up_axis>
+  </asset>
+  <library_effects>
+    <effect id="Blank_wood-effect">
+      <profile_COMMON>
+        <newparam sid="light_wood_png-surface">
+          <surface type="2D">
+            <init_from>light_wood_png</init_from>
+          </surface>
+        </newparam>
+        <newparam sid="light_wood_png-sampler">
+          <sampler2D>
+            <source>light_wood_png-surface</source>
+          </sampler2D>
+        </newparam>
+        <technique sid="common">
+          <lambert>
+            <emission>
+              <color sid="emission">0 0 0 1</color>
+            </emission>
+            <diffuse>
+              <texture texture="light_wood_png-sampler" texcoord="UVMap"/>
+            </diffuse>
+            <index_of_refraction>
+              <float sid="ior">1.45</float>
+            </index_of_refraction>
+          </lambert>
+        </technique>
+      </profile_COMMON>
+    </effect>
+  </library_effects>
+  <library_images>
+    <image id="light_wood_png" name="light_wood_png">
+      <init_from>light_wood.png</init_from>
+    </image>
+  </library_images>
+  <library_materials>
+    <material id="Blank_wood-material" name="Blank_wood">
+      <instance_effect url="#Blank_wood-effect"/>
+    </material>
+  </library_materials>
+  <library_geometries>
+    <geometry id="Cube_001-mesh" name="Cube.001">
+      <mesh>
+        <source id="Cube_001-mesh-positions">
+          <float_array id="Cube_001-mesh-positions-array" count="48">0 -1.347758 0 0 -1.347758 1.07 0 -0.01775783 0 0 -0.01775783 1.07 0.01499998 -1.347758 0 0.01499998 -1.347758 1.07 0.01499998 -0.01775783 0 0.01499998 -0.01775783 1.07 1.248287 -0.01499998 0 1.248287 -0.01499998 1.07 0.01828694 -0.01500004 0 0.01828694 -0.01500004 1.07 1.248287 0 0 1.248287 0 1.07 0.01828694 0 0 0.01828694 0 1.07</float_array>
+          <technique_common>
+            <accessor source="#Cube_001-mesh-positions-array" count="16" stride="3">
+              <param name="X" type="float"/>
+              <param name="Y" type="float"/>
+              <param name="Z" type="float"/>
+            </accessor>
+          </technique_common>
+        </source>
+        <source id="Cube_001-mesh-normals">
+          <float_array id="Cube_001-mesh-normals-array" count="33">-1 0 0 0 1 0 1 0 0 0 -1 0 0 0 -1 0 0 1 0 -1 0 0 1 0 0 0 1 0 -1 0 0 1 0</float_array>
+          <technique_common>
+            <accessor source="#Cube_001-mesh-normals-array" count="11" stride="3">
+              <param name="X" type="float"/>
+              <param name="Y" type="float"/>
+              <param name="Z" type="float"/>
+            </accessor>
+          </technique_common>
+        </source>
+        <source id="Cube_001-mesh-map">
+          <float_array id="Cube_001-mesh-map-array" count="144">0 0.4971963 0.3999999 0 0.4 0.4971962 0.8280375 0.3999999 0.82243 0 0.8280375 0 1.3284e-7 1 0.4 0.5028037 0.4 1 0 0.5028038 0.4 0.4971962 0.4 0.5028037 0.8112149 0 0.8056075 0.4971963 0.8056075 0 0.8056076 0 0.8000001 0.4971964 0.8000001 0 0.8 0.471028 0.4000002 0.930841 0.4000001 0.471028 0.8 0 0.4000001 0.005607485 0.4000001 0 0.8 0.005607426 0.4000001 0.4654204 0.4000001 0.005607485 0.8 0.4654204 0.4000001 0.471028 0.4000001 0.4654204 0.8112151 0.459813 0.8168226 0 0.8168226 0.459813 0.8168226 0.459813 0.8224301 0 0.8224301 0.459813 0 0.4971963 0 0 0.3999999 0 0.8280375 0.3999999 0.82243 0.3999999 0.82243 0 1.3284e-7 1 0 0.5028038 0.4 0.5028037 0 0.5028038 0 0.4971963 0.4 0.4971962 0.8112149 0 0.811215 0.4971963 0.8056075 0.4971963 0.8056076 0 0.8056076 0.4971964 0.8000001 0.4971964 0.8 0.471028 0.8 0.930841 0.4000002 0.930841 0.8 0 0.8 0.005607426 0.4000001 0.005607485 0.8 0.005607426 0.8 0.4654204 0.4000001 0.4654204 0.8 0.4654204 0.8 0.471028 0.4000001 0.471028 0.8112151 0.459813 0.8112151 0 0.8168226 0 0.8168226 0.459813 0.8168226 0 0.8224301 0</float_array>
+          <technique_common>
+            <accessor source="#Cube_001-mesh-map-array" count="72" stride="2">
+              <param name="S" type="float"/>
+              <param name="T" type="float"/>
+            </accessor>
+          </technique_common>
+        </source>
+        <vertices id="Cube_001-mesh-vertices">
+          <input semantic="POSITION" source="#Cube_001-mesh-positions"/>
+        </vertices>
+        <triangles material="Blank_wood-material" count="24">
+          <input semantic="VERTEX" source="#Cube_001-mesh-vertices" offset="0"/>
+          <input semantic="NORMAL" source="#Cube_001-mesh-normals" offset="1"/>
+          <input semantic="TEXCOORD" source="#Cube_001-mesh-map" offset="2" set="0"/>
+          <p>1 0 0 2 0 1 0 0 2 3 1 3 6 1 4 2 1 5 7 2 6 4 2 7 6 2 8 5 3 9 0 3 10 4 3 11 6 4 12 0 4 13 2 4 14 3 5 15 5 5 16 7 5 17 9 6 18 10 6 19 8 6 20 11 0 21 14 0 22 10 0 23 15 7 24 12 7 25 14 7 26 13 2 27 8 2 28 12 2 29 14 4 30 8 4 31 10 4 32 11 8 33 13 8 34 15 8 35 1 0 36 3 0 37 2 0 38 3 1 39 7 1 40 6 1 41 7 2 42 5 2 43 4 2 44 5 3 45 1 3 46 0 3 47 6 4 48 4 4 49 0 4 50 3 5 51 1 5 52 5 5 53 9 9 54 11 9 55 10 9 56 11 0 57 15 0 58 14 0 59 15 10 60 13 10 61 12 10 62 13 2 63 9 2 64 8 2 65 14 4 66 12 4 67 8 4 68 11 5 69 9 5 70 13 5 71</p>
+        </triangles>
+      </mesh>
+    </geometry>
+  </library_geometries>
+  <library_visual_scenes>
+    <visual_scene id="Scene" name="Scene">
+      <node id="Cube" name="Cube" type="NODE">
+        <matrix sid="transform">1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1</matrix>
+        <instance_geometry url="#Cube_001-mesh" name="Cube">
+          <bind_material>
+            <technique_common>
+              <instance_material symbol="Blank_wood-material" target="#Blank_wood-material"/>
+            </technique_common>
+          </bind_material>
+        </instance_geometry>
+      </node>
+    </visual_scene>
+  </library_visual_scenes>
+  <scene>
+    <instance_visual_scene url="#Scene"/>
+  </scene>
+</COLLADA>

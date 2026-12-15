@@ -1,0 +1,118 @@
+"""Justina in Gazebo: world, robot, ROS bridge, controllers and simulated base."""
+
+from pathlib import Path
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import (
+    AppendEnvironmentVariable,
+    DeclareLaunchArgument,
+    IncludeLaunchDescription,
+)
+from launch.conditions import IfCondition, UnlessCondition
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch_ros.actions import Node
+from launch_ros.substitutions import FindPackageShare
+
+
+def generate_launch_description():
+    share = FindPackageShare("justina_gazebo")
+    world = PathJoinSubstitution(
+        [
+            FindPackageShare("justina_gazebo_worlds"),
+            "worlds",
+            [LaunchConfiguration("world"), ".sdf"],
+        ]
+    )
+    # Gazebo resolves package://justina_description from the folder that contains it.
+    model_path = str(Path(get_package_share_directory("justina_description")).parent)
+
+    def gazebo(flags, **condition):
+        return IncludeLaunchDescription(
+            PathJoinSubstitution(
+                [FindPackageShare("ros_gz_sim"), "launch", "gz_sim.launch.py"]
+            ),
+            launch_arguments={
+                "gz_args": [flags, world],
+                "on_exit_shutdown": "true",
+            }.items(),
+            **condition,
+        )
+
+    headless = LaunchConfiguration("headless")
+
+    return LaunchDescription(
+        [
+            DeclareLaunchArgument(
+                "world",
+                default_value="biorobotics_lab",
+                description="World name (file in justina_gazebo_worlds/worlds)",
+            ),
+            DeclareLaunchArgument("x", default_value="0.0", description="Spawn X [m]"),
+            DeclareLaunchArgument("y", default_value="0.0", description="Spawn Y [m]"),
+            DeclareLaunchArgument(
+                "yaw", default_value="0.0", description="Spawn heading [rad]"
+            ),
+            DeclareLaunchArgument(
+                "headless",
+                default_value="false",
+                choices=["true", "false"],
+                description="Run the server without the Gazebo window",
+            ),
+            AppendEnvironmentVariable("GZ_SIM_RESOURCE_PATH", model_path),
+            gazebo("-r ", condition=UnlessCondition(headless)),
+            gazebo("-r -s --headless-rendering ", condition=IfCondition(headless)),
+            IncludeLaunchDescription(
+                PathJoinSubstitution(
+                    [
+                        FindPackageShare("justina_bringup"),
+                        "launch",
+                        "justina_bringup.launch.py",
+                    ]
+                ),
+                launch_arguments={"use_sim_time": "true", "hardware": "gazebo"}.items(),
+            ),
+            Node(
+                package="ros_gz_sim",
+                executable="create",
+                arguments=[
+                    "-name",
+                    "justina",
+                    "-topic",
+                    "robot_description",
+                    "-z",
+                    "0.002",
+                    "-x",
+                    LaunchConfiguration("x"),
+                    "-y",
+                    LaunchConfiguration("y"),
+                    "-Y",
+                    LaunchConfiguration("yaw"),
+                ],
+                output="screen",
+            ),
+            Node(
+                package="ros_gz_bridge",
+                executable="parameter_bridge",
+                parameters=[
+                    {
+                        "config_file": PathJoinSubstitution(
+                            [share, "config", "bridge.yaml"]
+                        ),
+                        "use_sim_time": True,
+                    }
+                ],
+                output="screen",
+            ),
+            Node(
+                package="justina_gazebo",
+                executable="cmd_vel_watchdog",
+                parameters=[{"use_sim_time": True}],
+                remappings=[
+                    ("cmd_vel_in", "/base/cmd_vel"),
+                    ("cmd_vel_out", "/base/cmd_vel_limited"),
+                ],
+                output="screen",
+            ),
+        ]
+    )
