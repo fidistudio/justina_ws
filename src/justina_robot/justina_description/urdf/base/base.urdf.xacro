@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <xacro:include filename="$(find justina_description)/urdf/base/wheel.urdf.xacro"/>
+
+  <!-- Robotino omnidirectional platform plus the fixed body on top of it -->
+  <xacro:macro name="base">
+    <link name="base_footprint"/>
+
+    <joint name="base_footprint_joint" type="fixed">
+      <parent link="base_footprint"/>
+      <child link="base_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <link name="base_link">
+      <xacro:diagonal_inertial xyz="0 0 0.12" rpy="0 0 0" mass="23.0" ixx_iyy="0.589" izz="0.958"/>
+      <visual>
+        <origin xyz="0 0 0.02" rpy="0 0 0"/>
+        <xacro:mesh_geometry file="justina/Base_ROBOTINO_B.dae"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0.02" rpy="0 0 0"/>
+        <xacro:mesh_geometry file="justina/Base_Collider_ROBOTINO_B.dae"/>
+      </collision>
+    </link>
+
+    <link name="body_link">
+      <xacro:diagonal_inertial xyz="0 0 0.25" rpy="0 0 0" mass="5.5" ixx_iyy="0.01" izz="0.01"/>
+      <visual>
+        <xacro:mesh_geometry file="justina/Body_ROBOTINO_B.dae"/>
+      </visual>
+      <collision>
+        <xacro:mesh_geometry file="justina/Body_Collider_ROBOTINO_B.dae"/>
+      </collision>
+    </link>
+
+    <joint name="base_to_body" type="fixed">
+      <parent link="base_link"/>
+      <child link="body_link"/>
+      <origin xyz="0 0 0.315" rpy="0 0 0"/>
+    </joint>
+
+    <xacro:omni_wheel index="0" xyz="0.09 0.155885 0.06" yaw="-0.523599"/>
+    <xacro:omni_wheel index="1" xyz="-0.18 0 0.06" yaw="1.5708"/>
+    <xacro:omni_wheel index="2" xyz="0.09 -0.155885 0.06" yaw="-2.61799"/>
+  </xacro:macro>
+
+</robot>

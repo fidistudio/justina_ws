@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro" name="justina">
+
+  <xacro:arg name="hardware" default="gazebo"/>
+
+  <xacro:include filename="$(find justina_description)/urdf/common/common.xacro"/>
+  <xacro:include filename="$(find justina_description)/urdf/base/base.urdf.xacro"/>
+  <xacro:include filename="$(find justina_description)/urdf/torso/torso.urdf.xacro"/>
+  <xacro:include filename="$(find justina_description)/urdf/arm/arm.urdf.xacro"/>
+  <xacro:include filename="$(find justina_description)/urdf/head/head.urdf.xacro"/>
+  <xacro:include filename="$(find justina_description)/urdf/sensors/laser.urdf.xacro"/>
+  <xacro:include filename="$(find justina_description)/urdf/sensors/rgbd_camera.urdf.xacro"/>
+  <xacro:include filename="$(find justina_description)/ros2_control/ros2_control.urdf.xacro"/>
+  <xacro:include filename="$(find justina_description)/urdf/base/base.gazebo.xacro"/>
+  <xacro:include filename="$(find justina_description)/urdf/sensors/laser.gazebo.xacro"/>
+  <xacro:include filename="$(find justina_description)/urdf/sensors/rgbd_camera.gazebo.xacro"/>
+
+  <xacro:base/>
+  <xacro:laser/>
+  <xacro:torso/>
+  <xacro:arm side="right" shoulder_y="-0.224765" wrist_axis_z="-1"/>
+  <xacro:arm side="left" shoulder_y="0.224765" wrist_axis_z="1"/>
+  <xacro:head/>
+  <xacro:rgbd_camera/>
+
+  <xacro:justina_ros2_control hardware="$(arg hardware)"/>
+
+  <xacro:if value="${'$(arg hardware)' == 'gazebo'}">
+    <xacro:base_gazebo/>
+    <xacro:laser_gazebo/>
+    <xacro:rgbd_camera_gazebo/>
+  </xacro:if>
+
+</robot>

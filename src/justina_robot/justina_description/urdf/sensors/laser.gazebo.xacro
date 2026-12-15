@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <xacro:macro name="laser_gazebo">
+    <!-- Hokuyo URG, limited to the same +-90 degrees as the real driver. -->
+    <gazebo reference="laser_link">
+      <sensor name="laser" type="gpu_lidar">
+        <topic>/justina/scan</topic>
+        <frame_id>laser_link</frame_id>
+        <update_rate>10</update_rate>
+        <always_on>true</always_on>
+        <lidar>
+          <scan>
+            <horizontal>
+              <samples>512</samples>
+              <min_angle>-1.5708</min_angle>
+              <max_angle>1.5708</max_angle>
+            </horizontal>
+          </scan>
+          <range>
+            <min>0.06</min>
+            <max>5.6</max>
+          </range>
+        </lidar>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+
+</robot>

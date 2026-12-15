@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <!-- The base driver owns the wheels on the real robot, so they are only reported. -->
+  <xacro:macro name="wheel_ros2_control" params="index">
+    <xacro:state_only_joint name="wheel${index}_joint"/>
+  </xacro:macro>
+
+</robot>

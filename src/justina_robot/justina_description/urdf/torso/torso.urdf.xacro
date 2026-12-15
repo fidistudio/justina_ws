@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <xacro:macro name="torso">
+    <link name="torso_link">
+      <xacro:diagonal_inertial xyz="0 0 0.4" rpy="0 0 0" mass="2.0" ixx_iyy="0.01" izz="0.01"/>
+      <visual>
+        <xacro:mesh_geometry file="justina/Torso_ROBOTINO_B.dae"/>
+      </visual>
+      <collision>
+        <xacro:mesh_geometry file="justina/Torso_Collider_ROBOTINO_B.dae"/>
+      </collision>
+    </link>
+
+    <joint name="torso_joint" type="prismatic">
+      <parent link="body_link"/>
+      <child link="torso_link"/>
+      <origin xyz="0 0 0.08" rpy="0 0 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="0" upper="0.3014" effort="15" velocity="12"/>
+      <dynamics damping="0.1"/>
+    </joint>
+
+    <link name="spine_link">
+      <xacro:diagonal_inertial xyz="0.01 0 0" rpy="0 0 0" mass="0.3" ixx_iyy="0.01" izz="0.01"/>
+      <visual>
+        <xacro:mesh_geometry file="justina/ShoulderPads.dae"/>
+      </visual>
+      <collision>
+        <xacro:mesh_geometry file="justina/ShoulderPads.dae"/>
+      </collision>
+    </link>
+
+    <joint name="spine_fixed_joint" type="fixed">
+      <parent link="torso_link"/>
+      <child link="spine_link"/>
+      <origin xyz="0 0 0.5187" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+</robot>

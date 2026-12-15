@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <!-- The wheel spins about its own -Y axis; yaw points that axis to the robot centre. -->
+  <xacro:macro name="omni_wheel" params="index xyz yaw">
+    <link name="wheel${index}_link">
+      <xacro:diagonal_inertial xyz="0 0 0" rpy="0 0 0" mass="1.0" ixx_iyy="0.01" izz="0.01"/>
+      <visual>
+        <xacro:mesh_geometry file="robotino/Robotino3_Wheel_Very_LowPoly.dae"/>
+      </visual>
+      <collision>
+        <!-- The rollers are not simulated: a frictionless sphere is enough. -->
+        <geometry><sphere radius="0.06"/></geometry>
+      </collision>
+    </link>
+
+    <joint name="wheel${index}_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="wheel${index}_link"/>
+      <origin xyz="${xyz}" rpy="0 0 ${yaw}"/>
+      <axis xyz="0 -1 0"/>
+      <dynamics damping="0.1"/>
+    </joint>
+  </xacro:macro>
+
+</robot>

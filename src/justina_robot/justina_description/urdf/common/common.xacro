@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <material name="grey">
+    <color rgba="0.5 0.5 0.5 1.0"/>
+  </material>
+
+  <xacro:macro name="mesh_geometry" params="file">
+    <geometry>
+      <mesh filename="package://justina_description/meshes/${file}"/>
+    </geometry>
+  </xacro:macro>
+
+  <!-- Inertia tensor with no cross terms and ixx == iyy -->
+  <xacro:macro name="diagonal_inertial" params="xyz rpy mass ixx_iyy izz">
+    <inertial>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+      <mass value="${mass}"/>
+      <inertia ixx="${ixx_iyy}" ixy="0" ixz="0" iyy="${ixx_iyy}" iyz="0" izz="${izz}"/>
+    </inertial>
+  </xacro:macro>
+
+</robot>

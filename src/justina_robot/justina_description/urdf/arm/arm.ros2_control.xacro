@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+
+  <xacro:macro name="arm_ros2_control" params="side">
+    <xacro:position_joint name="arm_${side}_1_joint"/>
+    <xacro:position_joint name="arm_${side}_2_joint"/>
+    <xacro:position_joint name="arm_${side}_3_joint"/>
+    <xacro:position_joint name="arm_${side}_4_joint"/>
+    <xacro:position_joint name="arm_${side}_5_joint"/>
+    <xacro:position_joint name="arm_${side}_6_joint"/>
+  </xacro:macro>
+
+</robot>

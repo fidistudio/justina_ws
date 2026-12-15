@@ -1,0 +1,60 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <xacro:macro name="head">
+    <link name="neck_link">
+      <xacro:diagonal_inertial xyz="-0.0025 0 0.095" rpy="0 0 0" mass="0.15" ixx_iyy="0.01" izz="0.01"/>
+      <visual>
+        <xacro:mesh_geometry file="justina/Neck.dae"/>
+      </visual>
+      <collision>
+        <xacro:mesh_geometry file="justina/Neck_Collider.dae"/>
+      </collision>
+    </link>
+
+    <joint name="neck_fixed" type="fixed">
+      <parent link="spine_link"/>
+      <child link="neck_link"/>
+      <origin xyz="0 0 0.02" rpy="0 0 0"/>
+    </joint>
+
+    <link name="head_link">
+      <xacro:diagonal_inertial xyz="0 0 0.04" rpy="0 0 0" mass="0.1" ixx_iyy="0.01" izz="0.01"/>
+      <visual>
+        <xacro:mesh_geometry file="justina/face/HeadTiltMotor.dae"/>
+      </visual>
+      <collision>
+        <xacro:mesh_geometry file="justina/face/HeadTiltMotor_Collider.dae"/>
+      </collision>
+    </link>
+
+    <joint name="head_pan_joint" type="revolute">
+      <parent link="neck_link"/>
+      <child link="head_link"/>
+      <origin xyz="0 0 0.143" rpy="0 0 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="-1.57" upper="1.57" effort="16" velocity="3"/>
+      <dynamics damping="0.1"/>
+    </joint>
+
+    <link name="head_frame_link">
+      <xacro:diagonal_inertial xyz="0.03 0 0.02" rpy="0 0 0" mass="0.3" ixx_iyy="0.01" izz="0.01"/>
+      <visual>
+        <xacro:mesh_geometry file="justina/face/Face_Frame.dae"/>
+      </visual>
+      <collision>
+        <xacro:mesh_geometry file="justina/face/Face_Frame_Collider.dae"/>
+      </collision>
+    </link>
+
+    <joint name="head_tilt_joint" type="revolute">
+      <parent link="head_link"/>
+      <child link="head_frame_link"/>
+      <origin xyz="0 0 0.057" rpy="0 0 0"/>
+      <axis xyz="0 -1 0"/>
+      <limit lower="-1.57" upper="1.57" effort="16" velocity="3"/>
+      <dynamics damping="0.1"/>
+    </joint>
+  </xacro:macro>
+
+</robot>

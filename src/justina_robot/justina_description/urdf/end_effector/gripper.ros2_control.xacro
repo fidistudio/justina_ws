@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+
+  <xacro:macro name="gripper_ros2_control" params="side">
+    <xacro:position_joint name="gripper_${side}_left_finger_joint"/>
+    <xacro:state_only_joint name="gripper_${side}_right_finger_joint"/>
+  </xacro:macro>
+
+</robot>

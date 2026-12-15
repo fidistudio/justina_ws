@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <xacro:include filename="$(find justina_description)/ros2_control/joint_interfaces.xacro"/>
+  <xacro:include filename="$(find justina_description)/urdf/base/wheel.ros2_control.xacro"/>
+  <xacro:include filename="$(find justina_description)/urdf/torso/torso.ros2_control.xacro"/>
+  <xacro:include filename="$(find justina_description)/urdf/arm/arm.ros2_control.xacro"/>
+  <xacro:include filename="$(find justina_description)/urdf/end_effector/gripper.ros2_control.xacro"/>
+  <xacro:include filename="$(find justina_description)/urdf/head/head.ros2_control.xacro"/>
+
+  <!-- hardware: gazebo (simulation) or mock (no physics, commands are echoed back) -->
+  <xacro:macro name="justina_ros2_control" params="hardware">
+
+    <xacro:unless value="${hardware in ['gazebo', 'mock']}">
+      ${xacro.fatal('Unknown hardware: ' + hardware)}
+    </xacro:unless>
+
+    <ros2_control name="justina_system" type="system">
+      <hardware>
+        <xacro:if value="${hardware == 'gazebo'}">
+          <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+        </xacro:if>
+        <xacro:if value="${hardware == 'mock'}">
+          <plugin>mock_components/GenericSystem</plugin>
+          <param name="calculate_dynamics">true</param>
+        </xacro:if>
+      </hardware>
+
+      <xacro:wheel_ros2_control index="0"/>
+      <xacro:wheel_ros2_control index="1"/>
+      <xacro:wheel_ros2_control index="2"/>
+      <xacro:torso_ros2_control/>
+      <xacro:arm_ros2_control side="right"/>
+      <xacro:gripper_ros2_control side="right"/>
+      <xacro:arm_ros2_control side="left"/>
+      <xacro:gripper_ros2_control side="left"/>
+      <xacro:head_ros2_control/>
+    </ros2_control>
+
+    <xacro:if value="${hardware == 'gazebo'}">
+      <gazebo>
+        <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+          <parameters>$(find justina_description)/ros2_control/gazebo_controller_manager_cfg.yaml</parameters>
+        </plugin>
+      </gazebo>
+    </xacro:if>
+
+  </xacro:macro>
+
+</robot>

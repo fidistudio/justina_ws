@@ -1,0 +1,62 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <xacro:macro name="gripper" params="side">
+    <link name="gripper_${side}_left_finger_link">
+      <xacro:diagonal_inertial xyz="-0.05 0 -0.06" rpy="0 0 0" mass="0.05" ixx_iyy="0.0001" izz="0.0001"/>
+      <visual>
+        <xacro:mesh_geometry file="justina/arm/Gripper_L.dae"/>
+      </visual>
+      <collision>
+        <xacro:mesh_geometry file="justina/arm/Gripper_L.dae"/>
+      </collision>
+    </link>
+
+    <joint name="gripper_${side}_left_finger_joint" type="revolute">
+      <parent link="arm_${side}_6_link"/>
+      <child link="gripper_${side}_left_finger_link"/>
+      <origin xyz="-0.005904 0.01614 -0.13759" rpy="0 0 0"/>
+      <axis xyz="1 0 0"/>
+      <limit lower="-1.57" upper="1.57" effort="16" velocity="3"/>
+      <dynamics damping="0.1"/>
+    </joint>
+
+    <link name="gripper_${side}_right_finger_link">
+      <xacro:diagonal_inertial xyz="-0.05 0 -0.06" rpy="0 0 0" mass="0.05" ixx_iyy="0.0001" izz="0.0001"/>
+      <visual>
+        <xacro:mesh_geometry file="justina/arm/Gripper_R.dae"/>
+      </visual>
+      <collision>
+        <xacro:mesh_geometry file="justina/arm/Gripper_R.dae"/>
+      </collision>
+    </link>
+
+    <joint name="gripper_${side}_right_finger_joint" type="revolute">
+      <parent link="arm_${side}_6_link"/>
+      <child link="gripper_${side}_right_finger_link"/>
+      <origin xyz="-0.005904 -0.01614 -0.13759" rpy="0 0 0"/>
+      <axis xyz="-1 0 0"/>
+      <!-- One motor drives both fingers. The opposite axis makes the motion symmetric. -->
+      <mimic joint="gripper_${side}_left_finger_joint" multiplier="1" offset="0"/>
+      <limit lower="-1.57" upper="1.57" effort="16" velocity="3"/>
+      <dynamics damping="0.1"/>
+    </joint>
+
+    <link name="gripper_${side}_grasping_frame"/>
+
+    <joint name="gripper_${side}_grasping_frame_joint" type="fixed">
+      <parent link="arm_${side}_6_link"/>
+      <child link="gripper_${side}_grasping_frame"/>
+      <origin xyz="-0.005904 0 -0.23" rpy="0 0 0"/>
+    </joint>
+
+    <link name="gripper_${side}_pinch_frame"/>
+
+    <joint name="gripper_${side}_pinch_frame_joint" type="fixed">
+      <parent link="gripper_${side}_grasping_frame"/>
+      <child link="gripper_${side}_pinch_frame"/>
+      <origin xyz="0 0 -0.04" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+</robot>

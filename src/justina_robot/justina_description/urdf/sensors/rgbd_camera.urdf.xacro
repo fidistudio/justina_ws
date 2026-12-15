@@ -1,0 +1,54 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <xacro:macro name="rgbd_camera">
+    <link name="camera_link">
+      <xacro:diagonal_inertial xyz="0 0 0" rpy="-1.5707 0 0" mass="0.5" ixx_iyy="0.01" izz="0.01"/>
+      <visual>
+        <xacro:mesh_geometry file="justina/face/Xtion.dae"/>
+      </visual>
+      <collision>
+        <xacro:mesh_geometry file="justina/face/Xtion_Collider.dae"/>
+      </collision>
+    </link>
+
+    <joint name="camera_fixed_joint" type="fixed">
+      <parent link="head_frame_link"/>
+      <child link="camera_link"/>
+      <origin xyz="0 0.0225 0.108" rpy="0 0 0"/>
+    </joint>
+
+    <link name="camera_color_frame"/>
+
+    <joint name="camera_color_joint" type="fixed">
+      <parent link="camera_link"/>
+      <child link="camera_color_frame"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <link name="camera_color_optical_frame"/>
+
+    <joint name="camera_color_optical_joint" type="fixed">
+      <parent link="camera_color_frame"/>
+      <child link="camera_color_optical_frame"/>
+      <origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/>
+    </joint>
+
+    <link name="camera_depth_frame"/>
+
+    <joint name="camera_depth_joint" type="fixed">
+      <parent link="camera_link"/>
+      <child link="camera_depth_frame"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <link name="camera_depth_optical_frame"/>
+
+    <joint name="camera_depth_optical_joint" type="fixed">
+      <parent link="camera_depth_frame"/>
+      <child link="camera_depth_optical_frame"/>
+      <origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/>
+    </joint>
+  </xacro:macro>
+
+</robot>

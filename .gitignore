@@ -1,0 +1,87 @@
+# ==========================================
+# ROS 2 / Colcon
+# ==========================================
+
+build/
+install/
+log/
+
+# ROS 2 generated files
+*.pyc
+__pycache__/
+*.egg-info/
+*.egg
+*.whl
+
+# ROS 2 environment
+.ros/
+ros_logs/
+*.db3
+*.mcap
+
+# ==========================================
+# VS Code
+# ==========================================
+
+.vscode/
+*.code-workspace
+
+# ==========================================
+# Python
+# ==========================================
+
+.venv/
+venv/
+env/
+ENV/
+
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+htmlcov/
+
+# ==========================================
+# Environment variables / Secrets
+# ==========================================
+
+.env
+.env.*
+!.env.example
+
+# ==========================================
+# Operating System
+# ==========================================
+
+# Linux
+*~
+.directory
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# ==========================================
+# Logs
+# ==========================================
+
+*.log
+*.out
+*.err
+
+# ==========================================
+# Temporary files
+# ==========================================
+
+*.tmp
+*.bak
+*.swp
+*.swo
+*.orig
