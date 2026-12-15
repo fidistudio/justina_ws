@@ -1,7 +1,15 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://ros.org/wiki/xacro">
 
+  <!-- Includes -->
+  <xacro:include filename="$(find justina_description)/urdf/common/dynamixel.xacro"/>
+
   <xacro:macro name="head">
+
+    <!-- =============================== -->
+    <!-- NECK                             -->
+    <!-- =============================== -->
+
     <link name="neck_link">
       <xacro:diagonal_inertial xyz="-0.0025 0 0.095" rpy="0 0 0" mass="0.15" ixx_iyy="0.01" izz="0.01"/>
       <visual>
@@ -18,6 +26,11 @@
       <origin xyz="0 0 0.02" rpy="0 0 0"/>
     </joint>
 
+
+    <!-- =============================== -->
+    <!-- HEAD PAN: DYNAMIXEL MX-64       -->
+    <!-- =============================== -->
+
     <link name="head_link">
       <xacro:diagonal_inertial xyz="0 0 0.04" rpy="0 0 0" mass="0.1" ixx_iyy="0.01" izz="0.01"/>
       <visual>
@@ -33,9 +46,20 @@
       <child link="head_link"/>
       <origin xyz="0 0 0.143" rpy="0 0 0"/>
       <axis xyz="0 0 1"/>
-      <limit lower="-1.57" upper="1.57" effort="16" velocity="3"/>
+
+      <limit
+        lower="-1.57"
+        upper="1.57"
+        effort="${mx64_effort}"
+        velocity="${mx64_velocity}"/>
+
       <dynamics damping="0.1"/>
     </joint>
+
+
+    <!-- =============================== -->
+    <!-- HEAD TILT: DYNAMIXEL MX-64      -->
+    <!-- =============================== -->
 
     <link name="head_frame_link">
       <xacro:diagonal_inertial xyz="0.03 0 0.02" rpy="0 0 0" mass="0.3" ixx_iyy="0.01" izz="0.01"/>
@@ -52,9 +76,16 @@
       <child link="head_frame_link"/>
       <origin xyz="0 0 0.057" rpy="0 0 0"/>
       <axis xyz="0 -1 0"/>
-      <limit lower="-1.57" upper="1.57" effort="16" velocity="3"/>
+
+      <limit
+        lower="-1.57"
+        upper="1.57"
+        effort="${mx64_effort}"
+        velocity="${mx64_velocity}"/>
+
       <dynamics damping="0.1"/>
     </joint>
+
   </xacro:macro>
 
 </robot>

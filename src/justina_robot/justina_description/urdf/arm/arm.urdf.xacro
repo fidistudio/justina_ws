@@ -1,141 +1,196 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://ros.org/wiki/xacro">
 
-  <xacro:include filename="$(find justina_description)/urdf/end_effector/gripper.urdf.xacro"/>
+    <!-- Includes -->
+    <xacro:include filename="$(find justina_description)/urdf/common/dynamixel.xacro"/>
+    <xacro:include filename="$(find justina_description)/urdf/end_effector/gripper.urdf.xacro"/>
 
-  <!-- side: left|right. Joints are numbered from the shoulder (1) to the hand (6). -->
-  <xacro:macro name="arm" params="side shoulder_y wrist_axis_z">
-    <link name="arm_${side}_base_link">
-      <xacro:diagonal_inertial xyz="0 0 -0.04" rpy="0 0 0" mass="0.35" ixx_iyy="0.01" izz="0.01"/>
-      <visual>
-        <xacro:mesh_geometry file="justina/arm/ShoulderMotor.dae"/>
-      </visual>
-      <collision>
-        <xacro:mesh_geometry file="justina/arm/ShoulderMotor_Collider.dae"/>
-      </collision>
-    </link>
+    <!-- side: left|right. Joints are numbered from the shoulder (1) to the hand (6). -->
+    <xacro:macro name="arm" params="side shoulder_y wrist_axis_z">
 
-    <joint name="arm_${side}_base_joint" type="fixed">
-      <parent link="spine_link"/>
-      <child link="arm_${side}_base_link"/>
-      <origin xyz="0 ${shoulder_y} 0" rpy="0 0 0"/>
-    </joint>
+        <!-- =============================== -->
+        <!-- ARM BASE                        -->
+        <!-- =============================== -->
 
-    <link name="arm_${side}_1_link">
-      <xacro:diagonal_inertial xyz="0 0 -0.07" rpy="0 0 0" mass="0.35" ixx_iyy="0.01" izz="0.01"/>
-      <visual>
-        <xacro:mesh_geometry file="justina/arm/ShoulderFrame.dae"/>
-      </visual>
-      <collision>
-        <xacro:mesh_geometry file="justina/arm/ShoulderFrame_Collider.dae"/>
-      </collision>
-    </link>
+        <link name="arm_${side}_base_link">
+            <xacro:diagonal_inertial xyz="0 0 -0.04" rpy="0 0 0" mass="0.35" ixx_iyy="0.01" izz="0.01"/>
+            <visual>
+                <xacro:mesh_geometry file="justina/arm/ShoulderMotor.dae"/>
+            </visual>
+            <collision>
+                <xacro:mesh_geometry file="justina/arm/ShoulderMotor_Collider.dae"/>
+            </collision>
+        </link>
 
-    <joint name="arm_${side}_1_joint" type="revolute">
-      <parent link="arm_${side}_base_link"/>
-      <child link="arm_${side}_1_link"/>
-      <origin xyz="0 0 -0.0608" rpy="0 0 0"/>
-      <axis xyz="0 -1 0"/>
-      <limit lower="-1.57" upper="1.57" effort="16" velocity="3"/>
-      <dynamics damping="0.1"/>
-    </joint>
+        <joint name="arm_${side}_base_joint" type="fixed">
+            <parent link="spine_link"/>
+            <child link="arm_${side}_base_link"/>
+            <origin xyz="0 ${shoulder_y} 0" rpy="0 0 0"/>
+        </joint>
 
-    <link name="arm_${side}_2_link">
-      <xacro:diagonal_inertial xyz="0 0 -0.09" rpy="0 0 0" mass="0.15" ixx_iyy="0.01" izz="0.01"/>
-      <visual>
-        <xacro:mesh_geometry file="justina/arm/Arm.dae"/>
-      </visual>
-      <collision>
-        <xacro:mesh_geometry file="justina/arm/Arm_Collider.dae"/>
-      </collision>
-    </link>
 
-    <joint name="arm_${side}_2_joint" type="revolute">
-      <parent link="arm_${side}_1_link"/>
-      <child link="arm_${side}_2_link"/>
-      <origin xyz="0 0 -0.1" rpy="0 0 0"/>
-      <axis xyz="-1 0 0"/>
-      <limit lower="-1.57" upper="1.57" effort="16" velocity="3"/>
-      <dynamics damping="0.1"/>
-    </joint>
+        <!-- =============================== -->
+        <!-- JOINT 1: 2x DYNAMIXEL MX-106    -->
+        <!-- =============================== -->
 
-    <link name="arm_${side}_3_link">
-      <xacro:diagonal_inertial xyz="0 0 -0.07" rpy="0 0 0" mass="0.2" ixx_iyy="0.01" izz="0.01"/>
-      <visual>
-        <xacro:mesh_geometry file="justina/arm/ArmTwist.dae"/>
-      </visual>
-      <collision>
-        <xacro:mesh_geometry file="justina/arm/ArmTwist_Collider.dae"/>
-      </collision>
-    </link>
+        <link name="arm_${side}_1_link">
+            <xacro:diagonal_inertial xyz="0 0 -0.07" rpy="0 0 0" mass="0.35" ixx_iyy="0.01" izz="0.01"/>
+            <visual>
+                <xacro:mesh_geometry file="justina/arm/ShoulderFrame.dae"/>
+            </visual>
+            <collision>
+                <xacro:mesh_geometry file="justina/arm/ShoulderFrame_Collider.dae"/>
+            </collision>
+        </link>
 
-    <joint name="arm_${side}_3_joint" type="revolute">
-      <parent link="arm_${side}_2_link"/>
-      <child link="arm_${side}_3_link"/>
-      <origin xyz="0 0 -0.09" rpy="0 0 0"/>
-      <axis xyz="0 0 -1"/>
-      <limit lower="-1.57" upper="1.57" effort="16" velocity="3"/>
-      <dynamics damping="0.1"/>
-    </joint>
+        <joint name="arm_${side}_1_joint" type="revolute">
+            <parent link="arm_${side}_base_link"/>
+            <child link="arm_${side}_1_link"/>
+            <origin xyz="0 0 -0.0608" rpy="0 0 0"/>
+            <axis xyz="0 -1 0"/>
+            <limit lower="-1.57" upper="1.57"
+                   effort="${mx106_double_effort}"
+                   velocity="${mx106_double_velocity}"/>
+            <dynamics damping="0.1"/>
+        </joint>
 
-    <link name="arm_${side}_4_link">
-      <xacro:diagonal_inertial xyz="0 0 -0.09" rpy="0 0 0" mass="0.15" ixx_iyy="0.01" izz="0.01"/>
-      <visual>
-        <xacro:mesh_geometry file="justina/arm/Forearm.dae"/>
-      </visual>
-      <collision>
-        <xacro:mesh_geometry file="justina/arm/Forearm_Collider.dae"/>
-      </collision>
-    </link>
 
-    <joint name="arm_${side}_4_joint" type="revolute">
-      <parent link="arm_${side}_3_link"/>
-      <child link="arm_${side}_4_link"/>
-      <origin xyz="0 0 -0.07" rpy="0 0 0"/>
-      <axis xyz="0 -1 0"/>
-      <limit lower="-1.57" upper="1.57" effort="16" velocity="3"/>
-      <dynamics damping="0.1"/>
-    </joint>
+        <!-- =============================== -->
+        <!-- JOINT 2: DYNAMIXEL MX-64        -->
+        <!-- =============================== -->
 
-    <link name="arm_${side}_5_link">
-      <xacro:diagonal_inertial xyz="0 0 -0.07" rpy="0 0 0" mass="0.15" ixx_iyy="0.01" izz="0.01"/>
-      <visual>
-        <xacro:mesh_geometry file="justina/arm/Wrist.dae"/>
-      </visual>
-      <collision>
-        <xacro:mesh_geometry file="justina/arm/Wrist_Collider.dae"/>
-      </collision>
-    </link>
+        <link name="arm_${side}_2_link">
+            <xacro:diagonal_inertial xyz="0 0 -0.09" rpy="0 0 0" mass="0.15" ixx_iyy="0.01" izz="0.01"/>
+            <visual>
+                <xacro:mesh_geometry file="justina/arm/Arm.dae"/>
+            </visual>
+            <collision>
+                <xacro:mesh_geometry file="justina/arm/Arm_Collider.dae"/>
+            </collision>
+        </link>
 
-    <joint name="arm_${side}_5_joint" type="revolute">
-      <parent link="arm_${side}_4_link"/>
-      <child link="arm_${side}_5_link"/>
-      <origin xyz="0 0 -0.09" rpy="0 0 0"/>
-      <axis xyz="0 0 ${wrist_axis_z}"/>
-      <limit lower="-1.57" upper="1.57" effort="16" velocity="3"/>
-      <dynamics damping="0.1"/>
-    </joint>
+        <joint name="arm_${side}_2_joint" type="revolute">
+            <parent link="arm_${side}_1_link"/>
+            <child link="arm_${side}_2_link"/>
+            <origin xyz="0 0 -0.1" rpy="0 0 0"/>
+            <axis xyz="-1 0 0"/>
+            <limit lower="-1.57" upper="1.57"
+                   effort="${mx64_effort}"
+                   velocity="${mx64_velocity}"/>
+            <dynamics damping="0.1"/>
+        </joint>
 
-    <link name="arm_${side}_6_link">
-      <xacro:diagonal_inertial xyz="0 0 -0.12" rpy="0 0 0" mass="0.5" ixx_iyy="0.01" izz="0.01"/>
-      <visual>
-        <xacro:mesh_geometry file="justina/arm/Gripper_Hand.dae"/>
-      </visual>
-      <collision>
-        <xacro:mesh_geometry file="justina/arm/Gripper_Hand_Collider.dae"/>
-      </collision>
-    </link>
 
-    <joint name="arm_${side}_6_joint" type="revolute">
-      <parent link="arm_${side}_5_link"/>
-      <child link="arm_${side}_6_link"/>
-      <origin xyz="0 0 -0.07" rpy="0 0 0"/>
-      <axis xyz="0 -1 0"/>
-      <limit lower="-1.57" upper="1.57" effort="16" velocity="3"/>
-      <dynamics damping="0.1"/>
-    </joint>
+        <!-- =============================== -->
+        <!-- JOINT 3: DYNAMIXEL MX-64        -->
+        <!-- =============================== -->
 
-    <xacro:gripper side="${side}"/>
-  </xacro:macro>
+        <link name="arm_${side}_3_link">
+            <xacro:diagonal_inertial xyz="0 0 -0.07" rpy="0 0 0" mass="0.2" ixx_iyy="0.01" izz="0.01"/>
+            <visual>
+                <xacro:mesh_geometry file="justina/arm/ArmTwist.dae"/>
+            </visual>
+            <collision>
+                <xacro:mesh_geometry file="justina/arm/ArmTwist_Collider.dae"/>
+            </collision>
+        </link>
+
+        <joint name="arm_${side}_3_joint" type="revolute">
+            <parent link="arm_${side}_2_link"/>
+            <child link="arm_${side}_3_link"/>
+            <origin xyz="0 0 -0.09" rpy="0 0 0"/>
+            <axis xyz="0 0 -1"/>
+            <limit lower="-1.57" upper="1.57"
+                   effort="${mx64_effort}"
+                   velocity="${mx64_velocity}"/>
+            <dynamics damping="0.1"/>
+        </joint>
+
+
+        <!-- =============================== -->
+        <!-- JOINT 4: DYNAMIXEL MX-106       -->
+        <!-- =============================== -->
+
+        <link name="arm_${side}_4_link">
+            <xacro:diagonal_inertial xyz="0 0 -0.09" rpy="0 0 0" mass="0.15" ixx_iyy="0.01" izz="0.01"/>
+            <visual>
+                <xacro:mesh_geometry file="justina/arm/Forearm.dae"/>
+            </visual>
+            <collision>
+                <xacro:mesh_geometry file="justina/arm/Forearm_Collider.dae"/>
+            </collision>
+        </link>
+
+        <joint name="arm_${side}_4_joint" type="revolute">
+            <parent link="arm_${side}_3_link"/>
+            <child link="arm_${side}_4_link"/>
+            <origin xyz="0 0 -0.07" rpy="0 0 0"/>
+            <axis xyz="0 -1 0"/>
+            <limit lower="-1.57" upper="1.57"
+                   effort="${mx106_effort}"
+                   velocity="${mx106_velocity}"/>
+            <dynamics damping="0.1"/>
+        </joint>
+
+
+        <!-- =============================== -->
+        <!-- JOINT 5: DYNAMIXEL MX-64        -->
+        <!-- =============================== -->
+
+        <link name="arm_${side}_5_link">
+            <xacro:diagonal_inertial xyz="0 0 -0.07" rpy="0 0 0" mass="0.15" ixx_iyy="0.01" izz="0.01"/>
+            <visual>
+                <xacro:mesh_geometry file="justina/arm/Wrist.dae"/>
+            </visual>
+            <collision>
+                <xacro:mesh_geometry file="justina/arm/Wrist_Collider.dae"/>
+            </collision>
+        </link>
+
+        <joint name="arm_${side}_5_joint" type="revolute">
+            <parent link="arm_${side}_4_link"/>
+            <child link="arm_${side}_5_link"/>
+            <origin xyz="0 0 -0.09" rpy="0 0 0"/>
+            <axis xyz="0 0 ${wrist_axis_z}"/>
+            <limit lower="-1.57" upper="1.57"
+                   effort="${mx64_effort}"
+                   velocity="${mx64_velocity}"/>
+            <dynamics damping="0.1"/>
+        </joint>
+
+
+        <!-- =============================== -->
+        <!-- JOINT 6: DYNAMIXEL MX-64        -->
+        <!-- =============================== -->
+
+        <link name="arm_${side}_6_link">
+            <xacro:diagonal_inertial xyz="0 0 -0.12" rpy="0 0 0" mass="0.5" ixx_iyy="0.01" izz="0.01"/>
+            <visual>
+                <xacro:mesh_geometry file="justina/arm/Gripper_Hand.dae"/>
+            </visual>
+            <collision>
+                <xacro:mesh_geometry file="justina/arm/Gripper_Hand_Collider.dae"/>
+            </collision>
+        </link>
+
+        <joint name="arm_${side}_6_joint" type="revolute">
+            <parent link="arm_${side}_5_link"/>
+            <child link="arm_${side}_6_link"/>
+            <origin xyz="0 0 -0.07" rpy="0 0 0"/>
+            <axis xyz="0 -1 0"/>
+            <limit lower="-1.57" upper="1.57"
+                   effort="${mx64_effort}"
+                   velocity="${mx64_velocity}"/>
+            <dynamics damping="0.1"/>
+        </joint>
+
+
+        <!-- =============================== -->
+        <!-- END EFFECTOR                    -->
+        <!-- =============================== -->
+
+        <xacro:gripper side="${side}"/>
+
+    </xacro:macro>
 
 </robot>

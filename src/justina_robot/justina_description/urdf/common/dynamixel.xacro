@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+    <!-- ====================================== -->
+    <!-- DYNAMIXEL MX-64 (12V)                  -->
+    <!-- ====================================== -->
+
+    <xacro:property name="mx64_effort" value="6.0"/>
+    <xacro:property name="mx64_velocity" value="6.597"/>
+    <xacro:property name="mx64_resolution" value="4096"/>
+    <xacro:property name="mx64_backlash" value="0.00576"/>
+
+
+    <!-- ====================================== -->
+    <!-- DYNAMIXEL MX-106 (12V)                 -->
+    <!-- ====================================== -->
+
+    <xacro:property name="mx106_effort" value="8.4"/>
+    <xacro:property name="mx106_velocity" value="4.712"/>
+    <xacro:property name="mx106_resolution" value="4096"/>
+    <xacro:property name="mx106_backlash" value="0.00576"/>
+
+
+    <!-- ====================================== -->
+    <!-- TWO MX-106 IN MECHANICAL PARALLEL      -->
+    <!-- ====================================== -->
+
+    <xacro:property name="mx106_double_effort" value="16.8"/>
+    <xacro:property name="mx106_double_velocity" value="4.712"/>
+
+</robot>
