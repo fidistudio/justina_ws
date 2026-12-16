@@ -76,3 +76,31 @@ def test_each_gripper_has_a_single_actuator() -> None:
         "gripper_left_left_finger_joint",
         "gripper_right_left_finger_joint",
     ]
+
+
+def test_no_joint_starts_on_its_limit() -> None:
+    """Joints spawn at 0. A limit on that value makes ros2_control clamp every command."""
+    robot = ElementTree.fromstring(expand_model())
+    margin = 1e-3
+
+    stuck = []
+
+    for joint in robot.findall("joint"):
+        if joint.get("type") not in ("revolute", "prismatic"):
+            continue
+
+        limit = joint.find("limit")
+
+        if limit is None:
+            continue
+
+        lower = limit.get("lower")
+        upper = limit.get("upper")
+
+        if lower is None or upper is None:
+            continue
+
+        if not float(lower) + margin <= 0.0 <= float(upper) - margin:
+            stuck.append(joint.get("name"))
+
+    assert not stuck, f"Zero must be inside the limits with a margin: {stuck}"

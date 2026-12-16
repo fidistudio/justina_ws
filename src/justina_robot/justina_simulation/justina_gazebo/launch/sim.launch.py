@@ -54,6 +54,12 @@ def generate_launch_description():
                 "yaw", default_value="0.0", description="Spawn heading [rad]"
             ),
             DeclareLaunchArgument(
+                "initial_pose",
+                default_value="ready",
+                description="Pose of justina_bringup/config/poses.yaml to adopt "
+                "after start-up ('' = stay as spawned)",
+            ),
+            DeclareLaunchArgument(
                 "headless",
                 default_value="false",
                 choices=["true", "false"],
@@ -70,7 +76,11 @@ def generate_launch_description():
                         "justina_bringup.launch.py",
                     ]
                 ),
-                launch_arguments={"use_sim_time": "true", "hardware": "gazebo"}.items(),
+                launch_arguments={
+                    "use_sim_time": "true",
+                    "hardware": "gazebo",
+                    "initial_pose": LaunchConfiguration("initial_pose"),
+                }.items(),
             ),
             Node(
                 package="ros_gz_sim",

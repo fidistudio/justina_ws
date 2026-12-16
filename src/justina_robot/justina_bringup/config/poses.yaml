@@ -1,0 +1,21 @@
+# Named poses. Each pose lists, per controller, the target of every joint it owns
+# (a trajectory controller needs all its joints, so unlisted ones are not allowed).
+# Units: metres for the torso, radians for the rest.
+
+ready:
+  torso_controller:
+    torso_joint: 0.25
+  arm_right_controller:
+    arm_right_1_joint: -0.18
+    arm_right_2_joint: 0.0
+    arm_right_3_joint: 0.0
+    arm_right_4_joint: 0.67
+    arm_right_5_joint: 0.0
+    arm_right_6_joint: 1.1
+  arm_left_controller:
+    arm_left_1_joint: -0.18
+    arm_left_2_joint: 0.0
+    arm_left_3_joint: 0.0
+    arm_left_4_joint: 0.67
+    arm_left_5_joint: 0.0
+    arm_left_6_joint: 1.1
