@@ -6,11 +6,11 @@
     <gazebo reference="camera_link">
       <sensor name="rgbd_camera" type="rgbd_camera">
         <topic>/justina/camera</topic>
-        <frame_id>camera_color_optical_frame</frame_id>
+        <frame_id>camera_link</frame_id>
         <update_rate>15</update_rate>
         <always_on>true</always_on>
         <camera>
-          <optical_frame_id>camera_color_frame</optical_frame_id>
+          <optical_frame_id>camera_color_optical_frame</optical_frame_id>
           <horizontal_fov>1.012</horizontal_fov>
           <image>
             <width>640</width>
