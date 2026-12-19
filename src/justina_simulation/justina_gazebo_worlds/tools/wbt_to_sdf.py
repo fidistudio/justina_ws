@@ -14,7 +14,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Convert the static scenery of a Webots world (.wbt) into a Gazebo SDF world.
+"""
+Convert the static scenery of a Webots world (.wbt) into a Gazebo SDF world.
 
 Only Solid nodes inside the group given by --group are converted. Mesh URLs are kept
 as written in the .wbt, so the SDF must live next to the same ../models folder.
@@ -22,24 +23,25 @@ Every Solid becomes a static model: Webots Solids without physics do not move ei
 """
 
 import argparse
-import math
-import re
 from dataclasses import dataclass, field
+import math
 from pathlib import Path
+import re
 
 TOKEN = re.compile(r'#[^\n]*|"(?:[^"\\]|\\.)*"|[{}\[\]]|[^\s{}\[\]"]+')
 
 
 @dataclass
 class Node:
-    type: str
-    def_name: str = ""
+    kind: str
+    def_name: str = ''
     fields: dict = field(default_factory=dict)
 
 
 class Parser:
+
     def __init__(self, text: str):
-        self.tokens = [t for t in TOKEN.findall(text) if not t.startswith("#")]
+        self.tokens = [t for t in TOKEN.findall(text) if not t.startswith('#')]
         self.pos = 0
 
     def peek(self) -> str | None:
@@ -49,7 +51,7 @@ class Parser:
         token = self.peek()
 
         if token is None:
-            raise ValueError("Unexpected end of file")
+            raise ValueError('Unexpected end of file')
 
         self.pos += 1
         return token
@@ -69,7 +71,7 @@ class Parser:
         nodes = []
 
         while self.peek() is not None:
-            if self.peek() == "EXTERNPROTO":
+            if self.peek() == 'EXTERNPROTO':
                 self.take()
                 self.take()
             else:
@@ -78,20 +80,20 @@ class Parser:
         return nodes
 
     def parse_node(self):
-        def_name = ""
+        def_name = ''
 
-        if self.peek() == "DEF":
+        if self.peek() == 'DEF':
             self.take()
             def_name = self.take()
 
         node = Node(self.take(), def_name)
 
-        if self.take() != "{":
-            raise ValueError(f'Expected "{{" after node type {node.type}')
+        if self.take() != '{':
+            raise ValueError(f'Expected "{{" after node type {node.kind}')
 
-        while self.peek() != "}":
+        while self.peek() != '}':
             if self.peek() is None:
-                raise ValueError(f"Unexpected end of file inside node {node.type}")
+                raise ValueError(f'Unexpected end of file inside node {node.kind}')
 
             name = self.take()
             node.fields[name] = self.parse_value()
@@ -103,15 +105,15 @@ class Parser:
         token = self.peek()
 
         if token is None:
-            raise ValueError("Unexpected end of file while parsing value")
+            raise ValueError('Unexpected end of file while parsing value')
 
-        if token == "[":
+        if token == '[':
             self.take()
             items = []
 
-            while self.peek() != "]":
+            while self.peek() != ']':
                 if self.peek() is None:
-                    raise ValueError("Unexpected end of file inside list")
+                    raise ValueError('Unexpected end of file inside list')
 
                 items.append(self.parse_value())
 
@@ -129,8 +131,8 @@ class Parser:
 
             return numbers
 
-        if token in ("TRUE", "FALSE"):
-            return self.take() == "TRUE"
+        if token in ('TRUE', 'FALSE'):
+            return self.take() == 'TRUE'
 
         return self.parse_node()
 
@@ -150,15 +152,15 @@ def find_group(nodes, name):
         elif isinstance(node, list):
             stack += node
 
-    raise SystemExit(f"Group {name} not found")
+    raise SystemExit(f'Group {name} not found')
 
 
 def solids(node):
-    for child in node.fields.get("children", []):
-        if child.type == "Solid":
+    for child in node.fields.get('children', []):
+        if child.kind == 'Solid':
             yield child
 
-        elif child.type == "Group":
+        elif child.kind == 'Group':
             yield from solids(child)
 
 
@@ -189,76 +191,73 @@ def rotation_to_rpy(axis_angle):
 
 
 def mesh_geometry(url):
-    return f"<geometry><mesh><uri>{url}</uri></mesh></geometry>"
+    return f'<geometry><mesh><uri>{url}</uri></mesh></geometry>'
 
 
 def convert_solid(solid, used_names):
     fields = solid.fields
 
-    name = re.sub(r"\W", "_", fields["name"])
+    name = re.sub(r'\W', '_', fields['name'])
 
     while name in used_names:
-        name += "_"
+        name += '_'
 
     used_names.add(name)
 
-    x, y, z = fields.get("translation", [0.0, 0.0, 0.0])
+    x, y, z = fields.get('translation', [0.0, 0.0, 0.0])
 
-    rpy = rotation_to_rpy(fields.get("rotation", [0.0, 0.0, 1.0, 0.0]))
+    rpy = rotation_to_rpy(fields.get('rotation', [0.0, 0.0, 1.0, 0.0]))
 
-    pose = f"{x:.6g} {y:.6g} {z:.6g} {rpy[0]:.6g} {rpy[1]:.6g} {rpy[2]:.6g}"
+    pose = f'{x:.6g} {y:.6g} {z:.6g} {rpy[0]:.6g} {rpy[1]:.6g} {rpy[2]:.6g}'
 
-    visual = ""
-    collision = ""
+    visual = ''
+    collision = ''
 
-    for child in fields.get("children", []):
-        if child.type == "CadShape":
-            visual = mesh_geometry(child.fields["url"][0])
+    for child in fields.get('children', []):
+        if child.kind == 'CadShape':
+            visual = mesh_geometry(child.fields['url'][0])
 
-        elif child.type == "Shape" and child.fields["geometry"].type == "Plane":
-            sx, sy = child.fields["geometry"].fields["size"]
+        elif child.kind == 'Shape' and child.fields['geometry'].kind == 'Plane':
+            sx, sy = child.fields['geometry'].fields['size']
 
             color = (
-                " ".join(
-                    f"{c:g}" for c in child.fields["appearance"].fields["baseColor"]
+                ' '.join(
+                    f'{c:g}' for c in child.fields['appearance'].fields['baseColor']
                 )
-                + " 1"
+                + ' 1'
             )
 
             visual = (
-                f"<geometry><plane><normal>0 0 1</normal>"
-                f"<size>{sx:g} {sy:g}</size></plane></geometry>"
-                f"<material><ambient>{color}</ambient>"
-                f"<diffuse>{color}</diffuse></material>"
+                f'<geometry><plane><normal>0 0 1</normal>'
+                f'<size>{sx:g} {sy:g}</size></plane></geometry>'
+                f'<material><ambient>{color}</ambient>'
+                f'<diffuse>{color}</diffuse></material>'
             )
 
-    bounding = fields.get("boundingObject")
+    bounding = fields.get('boundingObject')
 
-    if bounding is not None and bounding.type == "Mesh" and bounding.fields["url"][0]:
-        collision = (
-            f'<collision name="collision">'
-            f"{mesh_geometry(bounding.fields['url'][0])}"
-            f"</collision>"
-        )
+    if bounding is not None and bounding.kind == 'Mesh' and bounding.fields['url'][0]:
+        geometry = mesh_geometry(bounding.fields['url'][0])
+        collision = f'<collision name="collision">{geometry}</collision>'
 
-    elif bounding is not None and bounding.type == "Plane":
-        sx, sy = bounding.fields["size"]
+    elif bounding is not None and bounding.kind == 'Plane':
+        sx, sy = bounding.fields['size']
 
         # Webots hides the plane 1 cm under the floor mesh;
         # here the collision is the floor.
         collision = (
             f'<collision name="collision">'
-            f"<pose>0 0 {-z:g} 0 0 0</pose>"
-            f"<geometry><plane>"
-            f"<normal>0 0 1</normal>"
-            f"<size>{sx:g} {sy:g}</size>"
-            f"</plane></geometry>"
-            f"</collision>"
+            f'<pose>0 0 {-z:g} 0 0 0</pose>'
+            f'<geometry><plane>'
+            f'<normal>0 0 1</normal>'
+            f'<size>{sx:g} {sy:g}</size>'
+            f'</plane></geometry>'
+            f'</collision>'
         )
 
-    visual_xml = f'<visual name="visual">{visual}</visual>' if visual else ""
+    visual_xml = f'<visual name="visual">{visual}</visual>' if visual else ''
 
-    return f'''    <model name="{name}">
+    return f"""    <model name="{name}">
       <static>true</static>
       <pose>{pose}</pose>
       <link name="link">
@@ -266,11 +265,11 @@ def convert_solid(solid, used_names):
         {collision}
       </link>
     </model>
-'''
+"""
 
 
 HEADER = """<?xml version="1.0"?>
-<!-- Generated by tools/wbt_to_sdf.py from {source}. Edit the .wbt or the script, not this file. -->
+<!-- Generated by tools/wbt_to_sdf.py from {source}. Edit the .wbt or the script instead. -->
 <sdf version="1.9">
   <world name="{world}">
     <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
@@ -298,16 +297,16 @@ HEADER = """<?xml version="1.0"?>
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
 
-    parser.add_argument("wbt", type=Path)
-    parser.add_argument("sdf", type=Path)
+    parser.add_argument('wbt', type=Path)
+    parser.add_argument('sdf', type=Path)
 
     parser.add_argument(
-        "--group",
-        default="BioRoboticsLab_Mesh",
-        help="DEF name of the group to convert",
+        '--group',
+        default='BioRoboticsLab_Mesh',
+        help='DEF name of the group to convert',
     )
 
-    parser.add_argument("--world", default="biorobotics_lab")
+    parser.add_argument('--world', default='biorobotics_lab')
 
     args = parser.parse_args()
 
@@ -315,16 +314,16 @@ def main():
 
     used = set()
 
-    models = "".join(convert_solid(s, used) for s in solids(group))
+    models = ''.join(convert_solid(s, used) for s in solids(group))
 
     args.sdf.write_text(
         HEADER.format(source=args.wbt.name, world=args.world)
         + models
-        + "  </world>\n</sdf>\n"
+        + '  </world>\n</sdf>\n'
     )
 
-    print(f"{len(used)} models written to {args.sdf}")
+    print(f'{len(used)} models written to {args.sdf}')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

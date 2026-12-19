@@ -24,29 +24,30 @@ Exit code is 0 when every controller reached its goal, 1 otherwise.
 import sys
 import time
 
-import rclpy
-import yaml
 from builtin_interfaces.msg import Duration
 from control_msgs.action import FollowJointTrajectory
 from controller_manager_msgs.srv import ListControllers
+import rclpy
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from trajectory_msgs.msg import JointTrajectoryPoint
+import yaml
 
 
 class PoseSender(Node):
-    def __init__(self):
-        super().__init__("go_to_pose")
 
-        self.declare_parameter("pose_file", "")
-        self.declare_parameter("pose", "ready")
-        self.declare_parameter("duration", 5.0)
-        self.declare_parameter("startup_delay", 3.0)
-        self.declare_parameter("timeout", 90.0)
+    def __init__(self):
+        super().__init__('go_to_pose')
+
+        self.declare_parameter('pose_file', '')
+        self.declare_parameter('pose', 'ready')
+        self.declare_parameter('duration', 5.0)
+        self.declare_parameter('startup_delay', 3.0)
+        self.declare_parameter('timeout', 90.0)
 
     def load_pose(self):
-        path = self.get_parameter("pose_file").value
-        name = self.get_parameter("pose").value
+        path = self.get_parameter('pose_file').value
+        name = self.get_parameter('pose').value
 
         with open(path) as file:
             poses = yaml.safe_load(file)
@@ -58,7 +59,7 @@ class PoseSender(Node):
 
     def wait_for_active(self, controllers, timeout):
         client = self.create_client(
-            ListControllers, "/controller_manager/list_controllers"
+            ListControllers, '/controller_manager/list_controllers'
         )
 
         deadline = time.monotonic() + timeout
@@ -74,7 +75,7 @@ class PoseSender(Node):
 
                     if response is not None:
                         active = {
-                            c.name for c in response.controller if c.state == "active"
+                            c.name for c in response.controller if c.state == 'active'
                         }
 
                         if set(controllers) <= active:
@@ -87,13 +88,13 @@ class PoseSender(Node):
     def send(self, controller, targets, duration):
 
         client = ActionClient(
-            self, FollowJointTrajectory, f"/{controller}/follow_joint_trajectory"
+            self, FollowJointTrajectory, f'/{controller}/follow_joint_trajectory'
         )
 
-        timeout = self.get_parameter("timeout").value
+        timeout = self.get_parameter('timeout').value
 
         if not client.wait_for_server(timeout_sec=timeout):
-            self.get_logger().error(f"{controller}: action server not available")
+            self.get_logger().error(f'{controller}: action server not available')
             return None
 
         goal = FollowJointTrajectory.Goal()
@@ -116,17 +117,17 @@ class PoseSender(Node):
 
         pose = self.load_pose()
 
-        duration = self.get_parameter("duration").value
+        duration = self.get_parameter('duration').value
 
-        timeout = self.get_parameter("timeout").value
+        timeout = self.get_parameter('timeout').value
 
         # Wait until all controllers are active.
         if not self.wait_for_active(pose, timeout):
-            self.get_logger().error("Controllers did not become active in time")
+            self.get_logger().error('Controllers did not become active in time')
             return False
 
         # Additional startup delay.
-        time.sleep(self.get_parameter("startup_delay").value)
+        time.sleep(self.get_parameter('startup_delay').value)
 
         # Send trajectory goals to all controllers.
         pending = {
@@ -145,11 +146,11 @@ class PoseSender(Node):
             handle = goal_future.result()
 
             if handle is None:
-                self.get_logger().error(f"{name}: empty goal response")
+                self.get_logger().error(f'{name}: empty goal response')
                 return False
 
             if not handle.accepted:
-                self.get_logger().error(f"{name}: goal rejected")
+                self.get_logger().error(f'{name}: goal rejected')
                 return False
 
             results[name] = handle.get_result_async()
@@ -163,14 +164,14 @@ class PoseSender(Node):
             response = result_future.result()
 
             if response is None:
-                self.get_logger().error(f"{name}: empty result response")
+                self.get_logger().error(f'{name}: empty result response')
                 ok = False
                 continue
 
             code = response.result.error_code
 
             if code != FollowJointTrajectory.Result.SUCCESSFUL:
-                self.get_logger().error(f"{name}: failed with error_code {code}")
+                self.get_logger().error(f'{name}: failed with error_code {code}')
                 ok = False
 
         if ok:
@@ -199,5 +200,5 @@ def main():
     sys.exit(0 if ok else 1)
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
