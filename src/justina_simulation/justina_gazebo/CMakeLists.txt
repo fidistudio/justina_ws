@@ -15,6 +15,9 @@ install(TARGETS cmd_vel_watchdog DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY config launch DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)
+  find_package(ament_lint_auto REQUIRED)
+  ament_lint_auto_find_test_dependencies()
+
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_velocity_limits test/test_velocity_limits.cpp)
   target_include_directories(test_velocity_limits PRIVATE include)

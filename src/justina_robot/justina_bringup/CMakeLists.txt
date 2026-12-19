@@ -12,6 +12,9 @@ install(PROGRAMS scripts/go_to_pose.py
 )
 
 if(BUILD_TESTING)
+  find_package(ament_lint_auto REQUIRED)
+  ament_lint_auto_find_test_dependencies()
+
   find_package(ament_cmake_pytest REQUIRED)
   ament_add_pytest_test(test_poses test/test_poses.py)
 endif()
