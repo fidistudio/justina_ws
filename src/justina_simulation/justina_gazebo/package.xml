@@ -11,6 +11,7 @@
 
   <depend>geometry_msgs</depend>
   <depend>rclcpp</depend>
+  <depend>rclcpp_components</depend>
 
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>gz_ros2_control</exec_depend>
