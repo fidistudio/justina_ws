@@ -30,13 +30,22 @@ from controller_manager_msgs.srv import ListControllers
 import rclpy
 from rclpy.action import ActionClient
 from rclpy.node import Node
+from rclpy.task import Future
 from trajectory_msgs.msg import JointTrajectoryPoint
 import yaml
+
+# Once a controller is active its action server is up almost at once.
+SERVER_TIMEOUT = 5.0
+# Extra seconds a trajectory may take beyond its own duration.
+RESULT_MARGIN = 5.0
+
+# Maps controller name -> {joint name: target position}.
+Pose = dict[str, dict[str, float]]
 
 
 class PoseSender(Node):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__('go_to_pose')
 
         self.declare_parameter('pose_file', '')
@@ -45,7 +54,7 @@ class PoseSender(Node):
         self.declare_parameter('startup_delay', 3.0)
         self.declare_parameter('timeout', 90.0)
 
-    def load_pose(self):
+    def load_pose(self) -> Pose:
         path = self.get_parameter('pose_file').value
         name = self.get_parameter('pose').value
 
@@ -57,121 +66,85 @@ class PoseSender(Node):
 
         return poses[name]
 
-    def wait_for_active(self, controllers, timeout):
-        client = self.create_client(
-            ListControllers, '/controller_manager/list_controllers'
-        )
-
+    def wait_for_active(self, controllers: list[str], timeout: float) -> bool:
+        client = self.create_client(ListControllers, '/controller_manager/list_controllers')
         deadline = time.monotonic() + timeout
 
         while time.monotonic() < deadline:
             if client.wait_for_service(timeout_sec=1.0):
                 future = client.call_async(ListControllers.Request())
+                response = self.wait_for(future, timeout=2.0)
 
-                rclpy.spin_until_future_complete(self, future, timeout_sec=2.0)
-
-                if future.done():
-                    response = future.result()
-
-                    if response is not None:
-                        active = {
-                            c.name for c in response.controller if c.state == 'active'
-                        }
-
-                        if set(controllers) <= active:
-                            return True
+                if response is not None:
+                    active = {c.name for c in response.controller if c.state == 'active'}
+                    if set(controllers) <= active:
+                        return True
 
             time.sleep(0.5)
 
         return False
 
-    def send(self, controller, targets, duration):
+    def wait_for(self, future: Future, timeout: float):
+        """Spin until the future is done; return its result, or None on timeout."""
+        rclpy.spin_until_future_complete(self, future, timeout_sec=timeout)
+        return future.result() if future.done() else None
 
+    def send(self, controller: str, targets: dict[str, float], duration: float) -> Future | None:
         client = ActionClient(
-            self, FollowJointTrajectory, f'/{controller}/follow_joint_trajectory'
-        )
+            self, FollowJointTrajectory, f'/{controller}/follow_joint_trajectory')
 
-        timeout = self.get_parameter('timeout').value
-
-        if not client.wait_for_server(timeout_sec=timeout):
+        if not client.wait_for_server(timeout_sec=SERVER_TIMEOUT):
             self.get_logger().error(f'{controller}: action server not available')
             return None
 
-        goal = FollowJointTrajectory.Goal()
-
-        goal.trajectory.joint_names = list(targets)
-
-        point = JointTrajectoryPoint(positions=[float(v) for v in targets.values()])
-
         seconds = int(duration)
-
-        point.time_from_start = Duration(
-            sec=seconds, nanosec=int((duration - seconds) * 1e9)
+        point = JointTrajectoryPoint(
+            positions=[float(value) for value in targets.values()],
+            time_from_start=Duration(sec=seconds, nanosec=int((duration - seconds) * 1e9)),
         )
 
+        goal = FollowJointTrajectory.Goal()
+        goal.trajectory.joint_names = list(targets)
         goal.trajectory.points = [point]
 
         return client.send_goal_async(goal)
 
-    def run(self):
-
+    def run(self) -> bool:
         pose = self.load_pose()
-
         duration = self.get_parameter('duration').value
 
-        timeout = self.get_parameter('timeout').value
-
-        # Wait until all controllers are active.
-        if not self.wait_for_active(pose, timeout):
+        if not self.wait_for_active(list(pose), self.get_parameter('timeout').value):
             self.get_logger().error('Controllers did not become active in time')
             return False
 
-        # Additional startup delay.
+        # Lets the simulated joints settle before the first command.
         time.sleep(self.get_parameter('startup_delay').value)
 
-        # Send trajectory goals to all controllers.
-        pending = {
-            name: self.send(name, targets, duration) for name, targets in pose.items()
-        }
+        # Send every goal first, so all controllers move at the same time.
+        pending = {name: self.send(name, targets, duration) for name, targets in pose.items()}
 
         results = {}
-
-        # Wait for goal acceptance.
         for name, goal_future in pending.items():
             if goal_future is None:
                 return False
 
-            rclpy.spin_until_future_complete(self, goal_future)
-
-            handle = goal_future.result()
-
-            if handle is None:
-                self.get_logger().error(f'{name}: empty goal response')
-                return False
-
-            if not handle.accepted:
-                self.get_logger().error(f'{name}: goal rejected')
+            handle = self.wait_for(goal_future, timeout=SERVER_TIMEOUT)
+            if handle is None or not handle.accepted:
+                self.get_logger().error(f'{name}: goal not accepted')
                 return False
 
             results[name] = handle.get_result_async()
 
-        # Wait for trajectory execution results.
         ok = True
-
         for name, result_future in results.items():
-            rclpy.spin_until_future_complete(self, result_future)
-
-            response = result_future.result()
+            response = self.wait_for(result_future, timeout=duration + RESULT_MARGIN)
 
             if response is None:
-                self.get_logger().error(f'{name}: empty result response')
+                self.get_logger().error(f'{name}: no result after {duration + RESULT_MARGIN} s')
                 ok = False
-                continue
-
-            code = response.result.error_code
-
-            if code != FollowJointTrajectory.Result.SUCCESSFUL:
-                self.get_logger().error(f'{name}: failed with error_code {code}')
+            elif response.result.error_code != FollowJointTrajectory.Result.SUCCESSFUL:
+                self.get_logger().error(
+                    f'{name}: failed with error_code {response.result.error_code}')
                 ok = False
 
         if ok:
@@ -180,19 +153,15 @@ class PoseSender(Node):
         return ok
 
 
-def main():
-
+def main() -> None:
     rclpy.init()
-
     node = PoseSender()
 
     try:
         ok = node.run()
-
     except (KeyError, OSError) as error:
         node.get_logger().error(str(error))
         ok = False
-
     finally:
         node.destroy_node()
         rclpy.shutdown()

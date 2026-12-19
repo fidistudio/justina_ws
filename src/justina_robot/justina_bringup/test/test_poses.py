@@ -16,20 +16,24 @@ from pathlib import Path
 import subprocess
 from xml.etree import ElementTree
 
+from ament_index_python.packages import get_package_share_directory
 import pytest
 import yaml
 
-ROBOT_DIR = Path(__file__).resolve().parents[2]
 
-POSES = yaml.safe_load((ROBOT_DIR / 'justina_bringup/config/poses.yaml').read_text())
+def share(package: str) -> Path:
+    return Path(get_package_share_directory(package))
+
+
+POSES = yaml.safe_load((share('justina_bringup') / 'config/poses.yaml').read_text())
 
 CONTROLLERS = yaml.safe_load(
-    (ROBOT_DIR / 'justina_controller_configuration/config/controllers.yaml').read_text()
+    (share('justina_controller_configuration') / 'config/controllers.yaml').read_text()
 )
 
 
 def joint_limits() -> dict[str, tuple[float, float]]:
-    model = ROBOT_DIR / 'justina_description/robots/justina.urdf.xacro'
+    model = share('justina_description') / 'robots/justina.urdf.xacro'
 
     urdf = subprocess.run(
         ['xacro', str(model)],

@@ -16,19 +16,20 @@
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
-from launch.conditions import UnlessCondition
+from launch.conditions import IfCondition
 from launch.substitutions import (
     LaunchConfiguration,
+    NotEqualsSubstitution,
     PathJoinSubstitution,
-    PythonExpression,
 )
 from launch_ros.substitutions import FindPackageShare
 
 
-def include(package, launch_file, **arguments):
+def include(package, launch_file, condition=None, **arguments):
     return IncludeLaunchDescription(
         PathJoinSubstitution([FindPackageShare(package), 'launch', launch_file]),
         launch_arguments=arguments.items(),
+        condition=condition,
     )
 
 
@@ -56,20 +57,13 @@ def generate_launch_description():
             include(
                 'justina_controller_configuration', 'default_controllers.launch.py'
             ),
-            IncludeLaunchDescription(
-                PathJoinSubstitution(
-                    [
-                        FindPackageShare('justina_bringup'),
-                        'launch',
-                        'go_to_pose.launch.py',
-                    ]
+            include(
+                'justina_bringup',
+                'go_to_pose.launch.py',
+                condition=IfCondition(
+                    NotEqualsSubstitution(LaunchConfiguration('initial_pose'), '')
                 ),
-                launch_arguments={'pose': LaunchConfiguration('initial_pose')}.items(),
-                condition=UnlessCondition(
-                    PythonExpression(
-                        ["'", LaunchConfiguration('initial_pose'), "' == ''"]
-                    )
-                ),
+                pose=LaunchConfiguration('initial_pose'),
             ),
         ]
     )

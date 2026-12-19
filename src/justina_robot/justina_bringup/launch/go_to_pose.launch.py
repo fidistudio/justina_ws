@@ -29,7 +29,7 @@ def generate_launch_description():
                               description='Seconds to wait after controllers are active'),
         Node(
             package='justina_bringup',
-            executable='go_to_pose.py',
+            executable='go_to_pose',
             name='go_to_pose',
             parameters=[{
                 'pose_file': PathJoinSubstitution(

@@ -9,6 +9,7 @@ install(DIRECTORY config launch
 
 install(PROGRAMS scripts/go_to_pose.py
   DESTINATION lib/${PROJECT_NAME}
+  RENAME go_to_pose
 )
 
 if(BUILD_TESTING)

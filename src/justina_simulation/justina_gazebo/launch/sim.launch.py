@@ -25,7 +25,7 @@ from launch.actions import (
 )
 from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
-from launch_ros.actions import Node
+from launch_ros.actions import Node, SetParameter
 from launch_ros.substitutions import FindPackageShare
 
 
@@ -79,6 +79,8 @@ def generate_launch_description():
                 choices=['true', 'false'],
                 description='Run the server without the Gazebo window',
             ),
+            # Every ROS node started below runs on the Gazebo clock.
+            SetParameter(name='use_sim_time', value=True),
             AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH', model_path),
             gazebo('-r ', condition=UnlessCondition(headless)),
             gazebo('-r -s --headless-rendering ', condition=IfCondition(headless)),
@@ -123,7 +125,6 @@ def generate_launch_description():
                         'config_file': PathJoinSubstitution(
                             [share, 'config', 'bridge.yaml']
                         ),
-                        'use_sim_time': True,
                     }
                 ],
                 output='screen',
@@ -131,7 +132,6 @@ def generate_launch_description():
             Node(
                 package='justina_gazebo',
                 executable='cmd_vel_watchdog',
-                parameters=[{'use_sim_time': True}],
                 remappings=[
                     ('cmd_vel_in', '/base/cmd_vel'),
                     ('cmd_vel_out', '/base/cmd_vel_limited'),
