@@ -4,7 +4,7 @@
   <name>justina_description</name>
   <version>0.1.0</version>
   <description>Kinematic, visual and collision model of the Justina service robot</description>
-  <maintainer email="fidel@todo.todo">fidel</maintainer>
+  <maintainer email="jorge.martinezram@ingenieria.unam.edu">Fidel Martinez</maintainer>
   <license>Apache-2.0</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>

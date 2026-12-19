@@ -85,3 +85,11 @@ Desktop.ini
 *.swp
 *.swo
 *.orig
+
+# ==========================================
+# ROS 2 tools output
+# ==========================================
+
+# tf2_tools view_frames
+frames_*.pdf
+frames_*.gv

@@ -4,7 +4,7 @@ project(justina_gazebo_worlds LANGUAGES NONE)
 find_package(ament_cmake REQUIRED)
 
 # The worlds refer to ../models, so both folders must stay side by side.
-install(DIRECTORY models tools worlds
+install(DIRECTORY models worlds
   DESTINATION share/${PROJECT_NAME}
 )
 

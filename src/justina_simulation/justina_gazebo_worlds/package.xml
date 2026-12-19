@@ -4,7 +4,7 @@
   <name>justina_gazebo_worlds</name>
   <version>0.1.0</version>
   <description>Gazebo worlds and the models they use for Justina</description>
-  <maintainer email="fidel@todo.todo">fidel</maintainer>
+  <maintainer email="jorge.martinezram@ingenieria.unam.edu">Fidel Martinez</maintainer>
   <license>Apache-2.0</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
