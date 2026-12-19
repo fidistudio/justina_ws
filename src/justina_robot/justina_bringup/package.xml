@@ -4,11 +4,12 @@
   <name>justina_bringup</name>
   <version>0.1.0</version>
   <description>Starts the software that Justina needs in simulation and, later, on hardware</description>
-  <maintainer email="fidel@todo.todo">fidel</maintainer>
+  <maintainer email="jorge.martinezram@ingenieria.unam.edu">Fidel Martinez</maintainer>
   <license>Apache-2.0</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
+  <exec_depend>builtin_interfaces</exec_depend>
   <exec_depend>control_msgs</exec_depend>
   <exec_depend>controller_manager_msgs</exec_depend>
   <exec_depend>justina_controller_configuration</exec_depend>
@@ -19,7 +20,10 @@
   <exec_depend>rclpy</exec_depend>
   <exec_depend>trajectory_msgs</exec_depend>
 
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
   <test_depend>ament_cmake_pytest</test_depend>
+  <test_depend>ament_index_python</test_depend>
   <test_depend>xacro</test_depend>
 
   <export>
