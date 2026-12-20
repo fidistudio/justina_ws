@@ -125,6 +125,8 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'map', default_value=[str(MAPS_DIR), '/', venue, '/map.yaml'],
             description='Map file; by default the one save_map wrote for the venue'),
+        # The map starts where the robot started mapping, so 0 is right while
+        # the robot starts from the same place; in Gazebo, its spawn.yaml pose.
         DeclareLaunchArgument('x', default_value='0.0', description='Start X in the map [m]'),
         DeclareLaunchArgument('y', default_value='0.0', description='Start Y in the map [m]'),
         DeclareLaunchArgument(
@@ -134,9 +136,6 @@ def generate_launch_description():
                 [FindPackageShare('justina_gazebo'), 'launch', 'sim.launch.py']),
             launch_arguments={
                 'world': LaunchConfiguration('world'),
-                'x': x,
-                'y': y,
-                'yaw': yaw,
                 'initial_pose': 'navigate',
             }.items(),
             condition=IfCondition(EqualsSubstitution(hardware, 'gazebo')),

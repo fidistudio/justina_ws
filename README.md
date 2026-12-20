@@ -79,6 +79,13 @@ ros2 launch justina_navigation navigation.launch.py venue:=<venue>
 Both launch files start Gazebo too (`hardware:=gazebo`, the only option until
 the real hardware layer exists).
 
+In Gazebo, Justina spawns at the pose that
+`justina_gazebo/config/spawn.yaml` gives the world (`world:=`, by default
+`biorobotics_lab`); `x:=`, `y:=` and `yaw:=` of `sim.launch.py` override it.
+The map starts at that pose, so the start pose of `navigation.launch.py`
+(`x`, `y`, `yaw` in the map) stays 0 as long as the spawn pose does not change.
+A new world gets its entry in `spawn.yaml`.
+
 ## Build and test with Docker
 
 ```bash
