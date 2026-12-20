@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription
 from launch.conditions import IfCondition
 from launch.substitutions import (
     EqualsSubstitution,
@@ -131,13 +131,19 @@ def generate_launch_description():
         DeclareLaunchArgument('y', default_value='0.0', description='Start Y in the map [m]'),
         DeclareLaunchArgument(
             'yaw', default_value='0.0', description='Start heading in the map [rad]'),
-        IncludeLaunchDescription(
-            PathJoinSubstitution(
-                [FindPackageShare('justina_gazebo'), 'launch', 'sim.launch.py']),
-            launch_arguments={
-                'world': LaunchConfiguration('world'),
-                'initial_pose': 'navigate',
-            }.items(),
+        # An include sees every launch argument of this file, so sim.launch.py
+        # would take x, y and yaw (the start in the map) as its spawn pose.
+        # forwarding=False hands it only 'world'; it spawns from spawn.yaml.
+        GroupAction(
+            [
+                IncludeLaunchDescription(
+                    PathJoinSubstitution(
+                        [FindPackageShare('justina_gazebo'), 'launch', 'sim.launch.py']),
+                    launch_arguments={'initial_pose': 'navigate'}.items(),
+                ),
+            ],
+            forwarding=False,
+            launch_configurations={'world': LaunchConfiguration('world')},
             condition=IfCondition(EqualsSubstitution(hardware, 'gazebo')),
         ),
         SetParameter('use_sim_time', EqualsSubstitution(hardware, 'gazebo')),
