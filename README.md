@@ -145,7 +145,8 @@ ros2 topic echo /executive/status
 ```
 
 Say starts unconfigured in the demo, so the mission's `PrepareSkill` is what
-brings it up. To watch the tree live, connect Groot2 to port 1667
+brings it up. Each mission's tree is built the first time it runs and then
+reused, so restart the executive after editing a mission's XML. To watch the tree live, connect Groot2 to port 1667
 (`groot_port`, 0 turns it off).
 
 ## Build and test with Docker

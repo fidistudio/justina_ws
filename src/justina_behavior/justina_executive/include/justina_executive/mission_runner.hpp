@@ -17,8 +17,8 @@
 #define JUSTINA_EXECUTIVE__MISSION_RUNNER_HPP_
 
 #include <filesystem>
+#include <map>
 #include <memory>
-#include <optional>
 
 #include "behaviortree_cpp/bt_factory.h"
 #include "behaviortree_cpp/loggers/groot2_publisher.h"
@@ -28,8 +28,14 @@
 namespace justina_executive
 {
 
-/// Owner of the behavior tree of the current mission. Wraps BehaviorTree.CPP
-/// so that the rest of the executive does not depend on its API.
+/// Owner of the behavior trees of the missions. Wraps BehaviorTree.CPP so
+/// that the rest of the executive does not depend on its API.
+///
+/// Each mission's tree is built the first time it runs and kept: running it
+/// again reuses its nodes and, above all, their ROS action clients. A client
+/// created just before its Goal may lose the server's answer while DDS
+/// discovery is still going on (BehaviorTree.ROS2 then fails with
+/// SEND_GOAL_TIMEOUT). Restart the executive after editing a mission's XML.
 class MissionRunner
 {
 public:
@@ -37,11 +43,12 @@ public:
   MissionRunner(
     rclcpp::Node & node, justina_bt_nodes::SkillRegistry & registry, unsigned grootPort);
 
-  /// Builds the tree of treeFile, replacing the previous one. Throws
-  /// BT::RuntimeError if the XML is malformed or uses an unknown node.
+  /// Makes the tree of treeFile the current one, building it the first time.
+  /// Throws BT::RuntimeError if the XML is malformed or uses an unknown node.
   void load(const std::filesystem::path & treeFile);
 
-  /// One tick. Never blocks: every node of the tree is asynchronous.
+  /// One tick of the current tree; call load() first. Never blocks: every
+  /// node of the tree is asynchronous.
   [[nodiscard]] BT::NodeStatus tickOnce();
 
   /// Halts every running node; the tree stays loaded.
@@ -53,8 +60,9 @@ private:
   unsigned m_grootPort;
   BT::BehaviorTreeFactory m_factory;
   bool m_hasRegisteredNodes{false};
-  std::optional<BT::Tree> m_tree;
-  std::unique_ptr<BT::Groot2Publisher> m_groot;  // after m_tree: destroyed first
+  std::map<std::filesystem::path, BT::Tree> m_trees;
+  BT::Tree * m_tree{nullptr};  // the current one, in m_trees
+  std::unique_ptr<BT::Groot2Publisher> m_groot;  // after m_trees: destroyed first
 };
 
 }  // namespace justina_executive

@@ -37,9 +37,13 @@ void MissionRunner::load(const std::filesystem::path & treeFile)
     m_hasRegisteredNodes = true;
   }
 
+  auto tree = m_trees.find(treeFile);
+  if (tree == m_trees.end()) {
+    tree = m_trees.emplace(treeFile, m_factory.createTreeFromFile(treeFile)).first;
+  }
+
   m_groot.reset();
-  m_tree.reset();
-  m_tree = m_factory.createTreeFromFile(treeFile);
+  m_tree = &tree->second;
   if (m_grootPort != 0) {
     m_groot = std::make_unique<BT::Groot2Publisher>(*m_tree, m_grootPort);
   }
@@ -52,7 +56,7 @@ BT::NodeStatus MissionRunner::tickOnce()
 
 void MissionRunner::halt()
 {
-  if (m_tree) {
+  if (m_tree != nullptr) {
     m_tree->haltTree();
   }
 }
