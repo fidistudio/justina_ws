@@ -17,6 +17,10 @@ plan.goto:
   - "I am going to the {location}."
   - "I will go to the {location} now."
 
+nav.arrived:
+  - "I have arrived at the {location}."
+  - "Here I am, at the {location}."
+
 plan.done:
   - "I have finished my task."
   - "Task complete."

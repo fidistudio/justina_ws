@@ -33,7 +33,8 @@ src/
 
 The packages under `justina_behavior`, `justina_capabilities` and
 `justina_knowledge` are empty for now, except `justina_navigation`,
-`justina_skill_utils` and the Say Skill of `justina_hri`; each one gets its
+`justina_skill_utils`, the Say Skill of `justina_hri` and a minimal
+executive (`justina_executive` and `justina_bt_nodes`); each one gets its
 code in its own step.
 
 ## Hardware contract
@@ -118,6 +119,35 @@ python3 -m piper_tts.download_voices en_US-lessac-medium \
     --download-dir /opt/justina/voices
 ```
 
+## Executive
+
+The executive serves `/executive/run_mission` (`justina_interfaces/RunMission`)
+and runs one mission at a time: a behavior tree in
+`justina_executive/trees/missions/<mission>.xml`, ticked every 50 ms. Its
+BT nodes live in `justina_bt_nodes`:
+
+| Node | Does |
+| --- | --- |
+| `PrepareSkill skill state` | takes a Skill to `inactive` or `active` through its lifecycle, without blocking the tick |
+| `Say template_key slots text interrupt` | calls the Say Skill; activates it first if nobody did |
+| `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is `x;y;yaw` in the map |
+
+Which lifecycle node is each Skill comes from `skills.<name>` in
+`justina_executive/config/executive.yaml`. The `demo` mission greets, drives
+to the hallway of the lab while saying so, and says it arrived:
+
+```bash
+ros2 launch justina_executive demo.launch.py   # Gazebo, Nav2, Say and the executive
+# once Nav2 says 'Managed nodes are active':
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: demo}"
+ros2 topic echo /executive/status
+```
+
+Say starts unconfigured in the demo, so the mission's `PrepareSkill` is what
+brings it up. To watch the tree live, connect Groot2 to port 1667
+(`groot_port`, 0 turns it off).
+
 ## Build and test with Docker
 
 ```bash
@@ -131,6 +161,16 @@ colcon test && colcon test-result --verbose
 The image installs the dependencies of every `package.xml` with rosdep; the
 repository is mounted at `/justina_ws`. Rebuild the image after changing a
 `package.xml`.
+
+Packages that Lyrical does not release yet (today only BehaviorTree.ROS2)
+are listed, pinned, in `docker/underlay.repos`. The image builds them into an
+underlay, `/opt/justina/underlay`, that every shell sources before the
+workspace. To do the same on a host without Docker:
+
+```bash
+docker/build_underlay.sh ~/justina_underlay
+source ~/justina_underlay/install/setup.bash   # instead of /opt/ros/lyrical
+```
 
 Gazebo and RViz open windows on the host's display. Allow the container to
 use it once per session, on the host:
@@ -154,4 +194,5 @@ configs are under `/justina_ws/src`, for example
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs the same build and tests on every pull request
-and on `main`, inside the `ros:lyrical-ros-base` image.
+and on `main`, inside the `ros:lyrical-ros-base` image, after building the
+underlay with `docker/build_underlay.sh`.

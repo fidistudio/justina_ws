@@ -3,12 +3,26 @@
 <package format="3">
   <name>justina_executive</name>
   <version>0.1.0</version>
-  <description>Planning level: receives a mission, compiles the plan into a behavior tree, runs it and prepares or releases the Skills it needs</description>
+  <description>Planning level: receives a mission, runs its behavior tree and prepares the Skills it needs</description>
   <maintainer email="jorge.martinezram@ingenieria.unam.edu">Fidel Martinez</maintainer>
   <license>Apache-2.0</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
+  <depend>ament_index_cpp</depend>
+  <depend>behaviortree_cpp</depend>
+  <depend>justina_bt_nodes</depend>
+  <depend>justina_interfaces</depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_action</depend>
+  <depend>rclcpp_components</depend>
+
+  <exec_depend>justina_hri</exec_depend>
+  <exec_depend>justina_navigation</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>
 

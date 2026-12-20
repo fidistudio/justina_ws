@@ -1,0 +1,64 @@
+// Copyright 2026 Fidel Martinez
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+
+#include <gtest/gtest.h>
+
+#include <cmath>
+
+#include "justina_bt_nodes/navigate_to_action.hpp"
+#include "justina_bt_nodes/say_action.hpp"
+
+using justina_bt_nodes::parseSlots;
+
+TEST(ParseSlots, ReadsEveryPair)
+{
+  const auto slots = parseSlots("location=kitchen;name=Ana");
+  ASSERT_TRUE(slots);
+  ASSERT_EQ(slots->size(), 2U);
+  EXPECT_EQ((*slots)[0].key, "location");
+  EXPECT_EQ((*slots)[0].value, "kitchen");
+  EXPECT_EQ((*slots)[1].key, "name");
+  EXPECT_EQ((*slots)[1].value, "Ana");
+}
+
+TEST(ParseSlots, AcceptsNoSlotsAndEmptyValues)
+{
+  EXPECT_TRUE(parseSlots("")->empty());
+  EXPECT_EQ(parseSlots("answer=")->front().value, "");
+}
+
+TEST(ParseSlots, RejectsPairsWithoutKey)
+{
+  EXPECT_FALSE(parseSlots("kitchen"));
+  EXPECT_FALSE(parseSlots("=kitchen"));
+  EXPECT_FALSE(parseSlots("location=kitchen;name"));
+}
+
+TEST(ConvertPose, ReadsXYAndYawInTheMapFrame)
+{
+  const auto pose =
+    BT::convertFromString<geometry_msgs::msg::PoseStamped>("2.0;-1.5;1.5707963267948966");
+  EXPECT_EQ(pose.header.frame_id, "map");
+  EXPECT_DOUBLE_EQ(pose.pose.position.x, 2.0);
+  EXPECT_DOUBLE_EQ(pose.pose.position.y, -1.5);
+  EXPECT_NEAR(pose.pose.orientation.z, std::sqrt(0.5), 1e-12);
+  EXPECT_NEAR(pose.pose.orientation.w, std::sqrt(0.5), 1e-12);
+}
+
+TEST(ConvertPose, RejectsAnythingButThreeNumbers)
+{
+  EXPECT_THROW(BT::convertFromString<geometry_msgs::msg::PoseStamped>("1.0;2.0"), BT::RuntimeError);
+  EXPECT_ANY_THROW(BT::convertFromString<geometry_msgs::msg::PoseStamped>("a;b;c"));
+}

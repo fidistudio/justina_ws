@@ -3,14 +3,25 @@
 <package format="3">
   <name>justina_bt_nodes</name>
   <version>0.1.0</version>
-  <description>Task level: BehaviorTree.CPP plugins that call the Skills and the knowledge base</description>
+  <description>Task level: BehaviorTree.CPP nodes that call the Skills, and the SkillRegistry that prepares them through their lifecycle</description>
   <maintainer email="jorge.martinezram@ingenieria.unam.edu">Fidel Martinez</maintainer>
   <license>Apache-2.0</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
+  <depend>behaviortree_cpp</depend>
+  <depend>behaviortree_ros2</depend>
+  <depend>diagnostic_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>justina_interfaces</depend>
+  <depend>lifecycle_msgs</depend>
+  <depend>nav2_msgs</depend>
+  <depend>rclcpp</depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>
+  <test_depend>rclcpp_lifecycle</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

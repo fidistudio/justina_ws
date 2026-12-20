@@ -1,0 +1,48 @@
+// Copyright 2026 Fidel Martinez
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <filesystem>
+#include <memory>
+#include <tuple>
+
+#include "behaviortree_cpp/bt_factory.h"
+#include "justina_bt_nodes/register_nodes.hpp"
+#include "justina_bt_nodes/skill_registry.hpp"
+#include "rclcpp/rclcpp.hpp"
+
+/// Every mission tree must build with the nodes of justina_bt_nodes: a typo
+/// in a node or port name fails here and not in front of the referee.
+TEST(Missions, EveryTreeBuilds)
+{
+  rclcpp::init(0, nullptr);
+  {
+    auto node = std::make_shared<rclcpp::Node>("executive");
+    justina_bt_nodes::SkillRegistry registry{*node, {{"say", "/hri/say"}}, std::chrono::seconds{1}};
+    BT::BehaviorTreeFactory factory;
+    justina_bt_nodes::registerNodes(factory, node, registry);
+
+    int count = 0;
+    for (const auto & entry : std::filesystem::directory_iterator{MISSIONS_DIR}) {
+      SCOPED_TRACE(entry.path().string());
+      EXPECT_NO_THROW(std::ignore = factory.createTreeFromFile(entry.path()));
+      ++count;
+    }
+    EXPECT_GT(count, 0);
+  }
+  rclcpp::shutdown();
+}

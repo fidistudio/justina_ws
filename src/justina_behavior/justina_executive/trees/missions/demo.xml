@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!--
+  Smoke test of the executive in Gazebo (biorobotics_lab): greet, drive to
+  the hallway while saying so, and say that it arrived.
+
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: demo}"
+
+  PrepareSkill activates Say first; Say would also do it by itself, but
+  this way the robot is ready to talk before the first sentence.
+  The goal is x;y;yaw in the map, in metres and radians.
+-->
+<root BTCPP_format="4" main_tree_to_execute="Demo">
+  <BehaviorTree ID="Demo">
+    <Sequence>
+      <PrepareSkill skill="say" state="active"/>
+      <Say template_key="greet.start"/>
+      <Parallel success_count="-1" failure_count="1">
+        <Say template_key="plan.goto" slots="location=hallway"/>
+        <NavigateTo goal="2.0;-1.2;0.0"/>
+      </Parallel>
+      <Say template_key="nav.arrived" slots="location=hallway"/>
+    </Sequence>
+  </BehaviorTree>
+</root>
