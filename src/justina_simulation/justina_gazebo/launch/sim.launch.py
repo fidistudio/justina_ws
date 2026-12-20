@@ -22,11 +22,43 @@ from launch.actions import (
     AppendEnvironmentVariable,
     DeclareLaunchArgument,
     IncludeLaunchDescription,
+    OpaqueFunction,
 )
 from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node, SetParameter
 from launch_ros.substitutions import FindPackageShare
+import yaml
+
+ORIGIN = {'x': 0.0, 'y': 0.0, 'yaw': 0.0}
+
+
+def spawn_justina(context):
+    """Spawn Justina at the pose of config/spawn.yaml for the world, or at x/y/yaw."""
+    spawn_poses = Path(get_package_share_directory('justina_gazebo'), 'config', 'spawn.yaml')
+    world = LaunchConfiguration('world').perform(context)
+    pose = ORIGIN | yaml.safe_load(spawn_poses.read_text()).get(world, {})
+    # An argument given on the command line wins over the file.
+    pose |= {
+        key: value
+        for key in ORIGIN
+        if (value := LaunchConfiguration(key).perform(context))
+    }
+    return [
+        Node(
+            package='ros_gz_sim',
+            executable='create',
+            arguments=[
+                '-name', 'justina',
+                '-topic', 'robot_description',
+                '-z', '0.002',
+                '-x', str(pose['x']),
+                '-y', str(pose['y']),
+                '-Y', str(pose['yaw']),
+            ],
+            output='screen',
+        )
+    ]
 
 
 def generate_launch_description():
@@ -62,10 +94,16 @@ def generate_launch_description():
                 default_value='biorobotics_lab',
                 description='World name (file in justina_gazebo_worlds/worlds)',
             ),
-            DeclareLaunchArgument('x', default_value='0.0', description='Spawn X [m]'),
-            DeclareLaunchArgument('y', default_value='0.0', description='Spawn Y [m]'),
             DeclareLaunchArgument(
-                'yaw', default_value='0.0', description='Spawn heading [rad]'
+                'x', default_value='', description='Spawn X [m]; default from spawn.yaml'
+            ),
+            DeclareLaunchArgument(
+                'y', default_value='', description='Spawn Y [m]; default from spawn.yaml'
+            ),
+            DeclareLaunchArgument(
+                'yaw',
+                default_value='',
+                description='Spawn heading [rad]; default from spawn.yaml',
             ),
             DeclareLaunchArgument(
                 'initial_pose',
@@ -98,25 +136,7 @@ def generate_launch_description():
                     'initial_pose': LaunchConfiguration('initial_pose'),
                 }.items(),
             ),
-            Node(
-                package='ros_gz_sim',
-                executable='create',
-                arguments=[
-                    '-name',
-                    'justina',
-                    '-topic',
-                    'robot_description',
-                    '-z',
-                    '0.002',
-                    '-x',
-                    LaunchConfiguration('x'),
-                    '-y',
-                    LaunchConfiguration('y'),
-                    '-Y',
-                    LaunchConfiguration('yaw'),
-                ],
-                output='screen',
-            ),
+            OpaqueFunction(function=spawn_justina),
             Node(
                 package='ros_gz_bridge',
                 executable='parameter_bridge',
