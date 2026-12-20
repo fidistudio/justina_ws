@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Robot description and controllers. Knows nothing about the simulator."""
+"""Robot description, controllers and twist_mux. Knows nothing about the simulator."""
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
@@ -22,6 +22,7 @@ from launch.substitutions import (
     NotEqualsSubstitution,
     PathJoinSubstitution,
 )
+from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
 
@@ -64,6 +65,18 @@ def generate_launch_description():
                     NotEqualsSubstitution(LaunchConfiguration('initial_pose'), '')
                 ),
                 pose=LaunchConfiguration('initial_pose'),
+            ),
+            Node(
+                package='twist_mux',
+                executable='twist_mux',
+                parameters=[
+                    PathJoinSubstitution(
+                        [FindPackageShare('justina_bringup'), 'config', 'twist_mux.yaml']
+                    ),
+                    {'use_sim_time': LaunchConfiguration('use_sim_time')},
+                ],
+                remappings=[('cmd_vel_out', '/base/cmd_vel')],
+                output='screen',
             ),
         ]
     )

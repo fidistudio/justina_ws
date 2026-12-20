@@ -1,0 +1,20 @@
+# Chooses which velocity source drives the base. The output is /base/cmd_vel,
+# the hardware contract; inputs and the lock are TwistStamped and Bool.
+# Priority goes from 0 to 255: a lock stops every input with a lower priority.
+twist_mux:
+  ros__parameters:
+    use_stamped: true
+    topics:
+      navigation:  # Nav2, after velocity_smoother and collision_monitor
+        topic: /navigation/cmd_vel
+        timeout: 0.5
+        priority: 10
+      teleop:  # a person driving the robot wins over Nav2
+        topic: /teleop/cmd_vel
+        timeout: 0.5
+        priority: 100
+    locks:
+      emergency_stop:  # published by the base; true while the button is pressed
+        topic: /base/emergency_stop
+        timeout: 0.0
+        priority: 255
