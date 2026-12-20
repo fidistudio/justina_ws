@@ -1,0 +1,6 @@
+fallback:
+  - "Sorry."
+greet.person:
+  - "Hello {name}."
+plan.goto:
+  - "I am going to the {location}. Please follow me."

@@ -3,13 +3,17 @@
 <package format="3">
   <name>justina_skill_utils</name>
   <version>0.1.0</version>
-  <description>Small reusable pieces for Skill servers: lifecycle-gated action server, inference worker and latest-only buffer</description>
+  <description>Small reusable pieces for Skill servers: lifecycle-gated action server and plugin loader</description>
   <maintainer email="jorge.martinezram@ingenieria.unam.edu">Fidel Martinez</maintainer>
   <license>Apache-2.0</license>
 
+  <exec_depend>rclpy</exec_depend>
+
+  <test_depend>action_msgs</test_depend>
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>
   <test_depend>ament_pep257</test_depend>
+  <test_depend>example_interfaces</test_depend>
   <test_depend>python3-pytest</test_depend>
 
   <export>

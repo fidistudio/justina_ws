@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from glob import glob
+
 from setuptools import find_packages, setup
 
 PACKAGE_NAME = 'justina_hri'
@@ -23,6 +25,8 @@ setup(
     data_files=[
         ('share/ament_index/resource_index/packages', ['resource/' + PACKAGE_NAME]),
         ('share/' + PACKAGE_NAME, ['package.xml']),
+        ('share/' + PACKAGE_NAME + '/config', glob('config/*.yaml')),
+        ('share/' + PACKAGE_NAME + '/launch', glob('launch/*.launch.py')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -34,5 +38,12 @@ setup(
     ),
     license='Apache-2.0',
     extras_require={'test': ['pytest']},
-    entry_points={'console_scripts': []},
+    entry_points={
+        'console_scripts': ['hri = justina_hri.main:main'],
+        # Say picks its speech synthesizer by the 'backend' parameter.
+        'justina_hri.tts_backends': [
+            'piper = justina_hri.tts:PiperBackend',
+            'silent = justina_hri.tts:SilentBackend',
+        ],
+    },
 )

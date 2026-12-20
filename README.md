@@ -32,8 +32,9 @@ src/
 ```
 
 The packages under `justina_behavior`, `justina_capabilities` and
-`justina_knowledge` are empty for now, except `justina_navigation`; each one
-gets its code in its own step.
+`justina_knowledge` are empty for now, except `justina_navigation`,
+`justina_skill_utils` and the Say Skill of `justina_hri`; each one gets its
+code in its own step.
 
 ## Hardware contract
 
@@ -85,6 +86,37 @@ In Gazebo, Justina spawns at the pose that
 The map starts at that pose, so the start pose of `navigation.launch.py`
 (`x`, `y`, `yaw` in the map) stays 0 as long as the spawn pose does not change.
 A new world gets its entry in `spawn.yaml`.
+
+## Say
+
+The Say Skill speaks with [Piper](https://github.com/OHF-Voice/piper1-gpl)
+on the CPU. It is a lifecycle node, `/hri/say`, in the `hri` process:
+
+```bash
+ros2 launch justina_hri say.launch.py             # configures and activates it
+ros2 action send_goal /hri/say justina_interfaces/action/Say \
+    "{template_key: plan.goto, slots: [{key: location, value: kitchen}]}"
+ros2 action send_goal /hri/say justina_interfaces/action/Say "{text: 'Hello.'}"
+ros2 topic echo /hri/said
+```
+
+Phrases live in `justina_hri/config/phrases_en.yaml`, parameters in
+`say.yaml`. With `backend: silent` and `audio_device: null` it runs without
+Piper or a sound card, which is how CI tests it.
+
+The Docker image already has Piper and the default voice. Its sound goes to
+the host's PulseAudio or PipeWire through the socket that `compose.yaml`
+mounts; to check it, run `speaker-test -t wav -c 1 -l 1` in the container.
+
+To run Say on a host without Docker, install Piper and the voice by hand
+(Piper is only on PyPI, so rosdep cannot install it):
+
+```bash
+pip install --break-system-packages piper-tts==1.9.2   # or inside a venv
+sudo mkdir -p /opt/justina/voices && sudo chown "$USER" /opt/justina/voices
+python3 -m piper_tts.download_voices en_US-lessac-medium \
+    --download-dir /opt/justina/voices
+```
 
 ## Build and test with Docker
 

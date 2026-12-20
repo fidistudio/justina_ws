@@ -1,0 +1,32 @@
+# English phrases for the Say Skill. Each key holds one or more variants; Say
+# picks one at random. Slots go between braces: {location}.
+# The fallback key is required and takes no slots.
+
+fallback:
+  - "Sorry, I lost my words for a moment."
+
+greet.start:
+  - "Hello, I am Justina. I am ready to start."
+  - "Hi everyone, I am Justina and I am ready."
+
+greet.person:
+  - "Hello {name}, nice to meet you."
+  - "Hi {name}, it is a pleasure to meet you."
+
+plan.goto:
+  - "I am going to the {location}."
+  - "I will go to the {location} now."
+
+plan.done:
+  - "I have finished my task."
+  - "Task complete."
+
+ask.repeat:
+  - "Sorry, I did not understand. Could you repeat that, please?"
+  - "Could you say that again, please?"
+
+ask.confirm:
+  - "Did you say {answer}? Please say yes or no."
+
+door.open:
+  - "Please open the door for me."
