@@ -1,3 +1,8 @@
+# Topics that Gazebo exchanges with ROS. The ROS side is the hardware contract
+# that the real Robotino base also meets, so nothing above it can tell the two
+# apart. /base/cmd_vel reaches Gazebo through cmd_vel_watchdog, as it reaches
+# the motors through the driver on the real base.
+
 - ros_topic_name: "clock"
   gz_topic_name: "/clock"
   ros_type_name: "rosgraph_msgs/msg/Clock"
@@ -18,11 +23,11 @@
 
 - ros_topic_name: "/base/cmd_vel_limited"
   gz_topic_name: "/justina/cmd_vel"
-  ros_type_name: "geometry_msgs/msg/Twist"
+  ros_type_name: "geometry_msgs/msg/TwistStamped"
   gz_type_name: "gz.msgs.Twist"
   direction: ROS_TO_GZ
 
-- ros_topic_name: "/scan"
+- ros_topic_name: "/base/scan"
   gz_topic_name: "/justina/scan"
   ros_type_name: "sensor_msgs/msg/LaserScan"
   gz_type_name: "gz.msgs.LaserScan"

@@ -12,6 +12,7 @@ services:
     environment:
       - DISPLAY=${DISPLAY:-:0}
       - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+      - JUSTINA_MAPS_DIR=/justina_ws/maps  # save_map writes here; it survives --rm
     network_mode: host  # same DDS network as the robot and the laptop
     ipc: host           # shared memory transport between processes
     stdin_open: true

@@ -19,3 +19,25 @@ ready:
     arm_left_4_joint: 0.67
     arm_left_5_joint: 0.0
     arm_left_6_joint: 1.1
+
+# Safe to drive: torso at its lowest, arms as in ready, head straight ahead.
+navigate:
+  torso_controller:
+    torso_joint: 0.0
+  arm_right_controller:
+    arm_right_1_joint: -0.18
+    arm_right_2_joint: 0.0
+    arm_right_3_joint: 0.0
+    arm_right_4_joint: 0.67
+    arm_right_5_joint: 0.0
+    arm_right_6_joint: 1.1
+  arm_left_controller:
+    arm_left_1_joint: -0.18
+    arm_left_2_joint: 0.0
+    arm_left_3_joint: 0.0
+    arm_left_4_joint: 0.67
+    arm_left_5_joint: 0.0
+    arm_left_6_joint: 1.1
+  head_controller:
+    head_pan_joint: 0.0
+    head_tilt_joint: 0.0

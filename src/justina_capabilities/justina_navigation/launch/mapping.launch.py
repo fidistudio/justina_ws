@@ -1,0 +1,67 @@
+# Copyright 2026 Fidel Martinez
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+r"""
+Map a venue on Setup Day with slam_toolbox. Not a Skill: no Task asks for it.
+
+    ros2 launch justina_navigation mapping.launch.py
+
+Starts only what mapping needs: the hardware layer (Gazebo, with the torso
+down) and slam_toolbox. Drive the robot by hand from another terminal; the
+teleop input of twist_mux wins over Nav2:
+
+    ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args \
+        -r cmd_vel:=/teleop/cmd_vel -p stamped:=true
+
+Then save the map where navigation.launch.py looks for it:
+
+    ros2 run justina_navigation save_map <venue>
+"""
+
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition
+from launch.substitutions import EqualsSubstitution, LaunchConfiguration, PathJoinSubstitution
+from launch_ros.substitutions import FindPackageShare
+
+
+def generate_launch_description():
+    hardware = LaunchConfiguration('hardware')
+
+    return LaunchDescription([
+        DeclareLaunchArgument(
+            'hardware', default_value='gazebo', choices=['gazebo'],
+            description='Hardware layer to start; the real Robotino starts its own'),
+        DeclareLaunchArgument(
+            'world', default_value='biorobotics_lab',
+            description='Gazebo world, with hardware:=gazebo'),
+        IncludeLaunchDescription(
+            PathJoinSubstitution(
+                [FindPackageShare('justina_gazebo'), 'launch', 'sim.launch.py']),
+            launch_arguments={
+                'world': LaunchConfiguration('world'),
+                'initial_pose': 'navigate',
+            }.items(),
+            condition=IfCondition(EqualsSubstitution(hardware, 'gazebo')),
+        ),
+        IncludeLaunchDescription(
+            PathJoinSubstitution(
+                [FindPackageShare('slam_toolbox'), 'launch', 'online_async_launch.py']),
+            launch_arguments={
+                'slam_params_file': PathJoinSubstitution(
+                    [FindPackageShare('justina_navigation'), 'config', 'slam_toolbox.yaml']),
+                'use_sim_time': EqualsSubstitution(hardware, 'gazebo'),
+            }.items(),
+        ),
+    ])

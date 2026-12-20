@@ -1,0 +1,153 @@
+# Copyright 2026 Fidel Martinez
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""
+Nav2 with a saved map, as the tests run it.
+
+    ros2 launch justina_navigation navigation.launch.py venue:=<venue>
+
+Loads <maps dir>/<venue>/map.yaml, written by save_map on Setup Day
+(see mapping.launch.py), or the file given in map:=. The maps dir is
+$JUSTINA_MAPS_DIR, or ~/justina_maps when it is unset.
+
+Every node runs in one process, the 'navigation' container, with
+intra-process communication. One lifecycle manager brings them up in order
+and watches them through bonds; stability_guard is one of them.
+"""
+
+import os
+from pathlib import Path
+from typing import NamedTuple
+
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition
+from launch.substitutions import (
+    EqualsSubstitution,
+    LaunchConfiguration,
+    PathJoinSubstitution,
+)
+from launch_ros.actions import ComposableNodeContainer, SetParameter
+from launch_ros.descriptions import ComposableNode, ParameterFile
+from launch_ros.substitutions import FindPackageShare
+
+MAPS_DIR = Path(os.environ.get('JUSTINA_MAPS_DIR', Path.home() / 'justina_maps'))
+
+
+class ManagedNode(NamedTuple):
+    package: str
+    plugin: str
+    name: str
+    remappings: tuple[tuple[str, str], ...] = ()
+
+
+# Raw commands of the controller and the behaviors go to velocity_smoother.
+TO_SMOOTHER = (('cmd_vel', 'cmd_vel_nav'),)
+
+# In the order the lifecycle manager must bring them up.
+MANAGED_NODES = (
+    ManagedNode('nav2_map_server', 'nav2_map_server::MapServer', 'map_server'),
+    ManagedNode('nav2_amcl', 'nav2_amcl::AmclNode', 'amcl'),
+    ManagedNode(
+        'nav2_controller', 'nav2_controller::ControllerServer', 'controller_server',
+        TO_SMOOTHER),
+    ManagedNode('nav2_planner', 'nav2_planner::PlannerServer', 'planner_server'),
+    ManagedNode(
+        'nav2_behaviors', 'behavior_server::BehaviorServer', 'behavior_server', TO_SMOOTHER),
+    ManagedNode(
+        'nav2_velocity_smoother', 'nav2_velocity_smoother::VelocitySmoother',
+        'velocity_smoother', TO_SMOOTHER),
+    ManagedNode(
+        'nav2_collision_monitor', 'nav2_collision_monitor::CollisionMonitor',
+        'collision_monitor'),
+    ManagedNode('nav2_bt_navigator', 'nav2_bt_navigator::BtNavigator', 'bt_navigator'),
+    ManagedNode('justina_navigation', 'justina_navigation::StabilityGuard', 'stability_guard'),
+)
+
+
+def generate_launch_description():
+    params = ParameterFile(
+        PathJoinSubstitution([FindPackageShare('justina_navigation'), 'config', 'nav2.yaml']),
+        allow_substs=True,
+    )
+    venue = LaunchConfiguration('venue')
+    hardware = LaunchConfiguration('hardware')
+    x, y, yaw = (LaunchConfiguration(name) for name in ('x', 'y', 'yaw'))
+
+    overrides = {
+        'map_server': {'yaml_filename': LaunchConfiguration('map')},
+        'amcl': {
+            'set_initial_pose': True,
+            'initial_pose': {'x': x, 'y': y, 'z': 0.0, 'yaw': yaw},
+        },
+    }
+    managed = [
+        ComposableNode(
+            package=node.package,
+            plugin=node.plugin,
+            name=node.name,
+            parameters=[params, overrides.get(node.name, {})],
+            remappings=node.remappings,
+            extra_arguments=[{'use_intra_process_comms': True}],
+        )
+        for node in MANAGED_NODES
+    ]
+    lifecycle_manager = ComposableNode(
+        package='nav2_lifecycle_manager',
+        plugin='nav2_lifecycle_manager::LifecycleManager',
+        name='lifecycle_manager_navigation',
+        parameters=[{
+            'autostart': True,
+            'node_names': [node.name for node in MANAGED_NODES],
+        }],
+    )
+
+    return LaunchDescription([
+        DeclareLaunchArgument(
+            'hardware', default_value='gazebo', choices=['gazebo'],
+            description='Hardware layer to start; the real Robotino starts its own'),
+        DeclareLaunchArgument(
+            'world', default_value='biorobotics_lab',
+            description='Gazebo world, with hardware:=gazebo'),
+        DeclareLaunchArgument(
+            'venue', default_value='biorobotics_lab', description='Venue whose map to load'),
+        DeclareLaunchArgument(
+            'map', default_value=[str(MAPS_DIR), '/', venue, '/map.yaml'],
+            description='Map file; by default the one save_map wrote for the venue'),
+        DeclareLaunchArgument('x', default_value='0.0', description='Start X in the map [m]'),
+        DeclareLaunchArgument('y', default_value='0.0', description='Start Y in the map [m]'),
+        DeclareLaunchArgument(
+            'yaw', default_value='0.0', description='Start heading in the map [rad]'),
+        IncludeLaunchDescription(
+            PathJoinSubstitution(
+                [FindPackageShare('justina_gazebo'), 'launch', 'sim.launch.py']),
+            launch_arguments={
+                'world': LaunchConfiguration('world'),
+                'x': x,
+                'y': y,
+                'yaw': yaw,
+                'initial_pose': 'navigate',
+            }.items(),
+            condition=IfCondition(EqualsSubstitution(hardware, 'gazebo')),
+        ),
+        SetParameter('use_sim_time', EqualsSubstitution(hardware, 'gazebo')),
+        ComposableNodeContainer(
+            name='navigation',
+            namespace='',
+            package='rclcpp_components',
+            executable='component_container_isolated',
+            composable_node_descriptions=[*managed, lifecycle_manager],
+            output='screen',
+        ),
+    ])
