@@ -1,0 +1,3 @@
+# A point with a meaning, e.g. a grasp point on a garment.
+string name            # highest, left_shoulder, right_hem, ...
+geometry_msgs/PointStamped point

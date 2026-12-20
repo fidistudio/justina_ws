@@ -1,0 +1,29 @@
+# Contract 10: go to a named place or a pose. A new Goal replaces the old one.
+# Gaze is not part of this Goal: the Navigate subtree asks Gaze directly.
+uint8 POSE_NAV=0
+uint8 POSE_MANIP=1
+
+string target                        # knowledge base Location, Room or Person
+geometry_msgs/PoseStamped pose       # used when target is empty
+uint8 pose_kind                      # which pose of the Location to use
+float32 xy_tolerance
+---
+uint8 SUCCEEDED=0
+uint8 UNKNOWN_PLACE=1
+uint8 UNREACHABLE=2
+uint8 BLOCKED=3
+uint8 TIMEOUT=4
+uint8 PREEMPTED=5
+
+uint8 code
+geometry_msgs/PoseStamped final_pose
+string message
+---
+uint8 RESOLVING=0
+uint8 PLANNING=1
+uint8 MOVING=2
+uint8 RECOVERING=3
+
+float32 distance_remaining
+float32 eta_s
+uint8 state

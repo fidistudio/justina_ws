@@ -1,0 +1,6 @@
+# knowledge/query_objects: objects seen in this attempt. Empty fields do not filter.
+string category
+string attribute
+string location_id
+---
+ObjectSighting[] sightings

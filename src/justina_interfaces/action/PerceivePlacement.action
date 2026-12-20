@@ -1,0 +1,25 @@
+# Contract 8: find where to put something. Goal policy: REJECT_IF_BUSY.
+uint8 FREE_SPACE=0
+uint8 NEXT_TO_CATEGORY=1
+uint8 FREE_SEAT=2
+uint8 BREAKFAST_LAYOUT=3
+uint8 DISHWASHER_RACK=4
+uint8 STACK=5
+uint8 INTO_CONTAINER=6
+
+string location_id                   # surface with its manip_frame; floor_here for the floor
+uint8 mode
+string[] items                       # BREAKFAST_LAYOUT: bowl, spoon, cereal, milk
+string category                      # NEXT_TO_CATEGORY
+geometry_msgs/Vector3 footprint      # size of the object to place
+Arm arm                              # limits candidates to that arm's reach
+---
+uint8 OK=0
+uint8 NO_SURFACE=1
+uint8 NO_SPACE=2
+uint8 UNAVAILABLE=3
+
+uint8 code
+geometry_msgs/PoseStamped[] candidates  # best first; BREAKFAST_LAYOUT: one per item
+float32 surface_height
+---

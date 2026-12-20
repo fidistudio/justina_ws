@@ -1,0 +1,16 @@
+# Contract 3: say a sentence. Goal policy: QUEUE; interrupt = true cuts the
+# current sentence, empties the queue and speaks at once.
+string template_key                  # PhraseBank key, e.g. plan.goto; empty to say text
+diagnostic_msgs/KeyValue[] slots     # {location: kitchen}
+string text                          # raw text, used when template_key is empty
+bool interrupt
+---
+uint8 OK=0
+uint8 UNAVAILABLE=1
+uint8 UNKNOWN_TEMPLATE=2
+uint8 MISSING_SLOT=3
+
+uint8 code
+string spoken                        # the final sentence, for the log and Groot2
+---
+float32 progress                     # fraction of the audio already played

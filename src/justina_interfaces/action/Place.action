@@ -1,0 +1,7 @@
+# Contract 12: place the held object at a pose from PerceivePlacement.
+geometry_msgs/PoseStamped placement
+Arm arm
+---
+ManipulationOutcome outcome
+---
+string step

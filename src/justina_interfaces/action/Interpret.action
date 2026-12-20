@@ -1,0 +1,32 @@
+# Contract 5: turn what the operator said into a plan of catalog Tasks.
+# Goal policy: QUEUE, ahead of AskImage.
+uint8 PLAN=0
+uint8 AMEND=1
+uint8 EXTRACT=2
+uint8 ANSWER=3
+
+string text                          # what the operator said
+uint8 mode
+string task_schema_json              # TaskCatalog.to_json_schema(): enabled Tasks only
+string current_plan_json             # AMEND only
+string[] slots                       # EXTRACT only: names to extract, e.g. [name, drink]
+---
+uint8 OK=0
+uint8 UNSUPPORTED=1
+uint8 UNKNOWN_ENTITY=2
+uint8 PARSE_ERROR=3
+uint8 UNAVAILABLE=4
+
+uint8 AMEND_REPLACE=0
+uint8 AMEND_PREPEND=1
+uint8 AMEND_APPEND=2
+uint8 AMEND_PATCH=3
+
+uint8 code
+PlannedTask[] plan
+uint8 amend_mode
+ParamPatch patch                     # AMEND_PATCH only
+diagnostic_msgs/KeyValue[] extracted # EXTRACT only
+string answer                        # ANSWER only, ready for Say
+string explanation                   # what failed and why, for PlanNarrator
+---

@@ -1,0 +1,13 @@
+# Contract 12: give an object to a person or receive one.
+# RECEIVE keeps the gripper still near the wrist and never moves toward the person.
+uint8 GIVE=0
+uint8 RECEIVE=1
+
+uint8 direction
+string person_id
+geometry_msgs/PoseStamped hand       # from PerceivePeople (HANDS)
+Arm arm
+---
+ManipulationOutcome outcome
+---
+string step

@@ -1,0 +1,6 @@
+# Contract 12: move arms and torso to a fixed posture (navigate, look, handover).
+string name
+Arm arm
+---
+ManipulationOutcome outcome
+---

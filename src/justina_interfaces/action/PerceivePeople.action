@@ -1,0 +1,26 @@
+# Contract 7: find, register, recognize or describe people. Goal policy: QUEUE.
+# /perception/people keeps publishing while a Goal runs.
+uint8 FIND=0
+uint8 REGISTER=1
+uint8 MATCH=2
+uint8 DESCRIBE=3
+uint8 HANDS=4
+
+uint8 mode
+string who                           # person_id for MATCH; empty for anyone
+uint32 track_id                      # who to register, describe or look at the hands of
+float32 timeout_s
+bool want_attributes
+---
+uint8 OK=0
+uint8 NOT_FOUND=1
+uint8 NO_FACE=2
+uint8 UNAVAILABLE=3
+
+uint8 code
+Person[] people
+float32[] face_embedding             # REGISTER only
+float32[] body_embedding             # REGISTER only
+string description                   # DESCRIBE only: up to 4 high-confidence attributes
+geometry_msgs/PoseStamped hand       # HANDS only
+---

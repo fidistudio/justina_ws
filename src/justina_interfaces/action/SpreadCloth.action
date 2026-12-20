@@ -1,0 +1,6 @@
+# Contract 12: spread a crumpled garment on the table before folding it.
+NamedPoint[] grasp_points            # from PerceiveCloth
+---
+ManipulationOutcome outcome
+---
+string step

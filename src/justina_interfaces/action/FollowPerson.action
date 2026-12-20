@@ -1,0 +1,18 @@
+# Contract 11: follow a person until canceled or lost. A new Goal replaces the old one.
+string person_id                     # track or knowledge base Person; empty = the person in front
+float32 follow_distance              # 0 = node parameter (1.0 m)
+float32 lost_timeout_s               # 0 = node parameter
+---
+uint8 STOPPED=0                      # the executive canceled it
+uint8 LOST=1
+uint8 PREEMPTED=2
+
+uint8 code
+geometry_msgs/PoseStamped last_person_pose
+---
+uint8 TRACKING=0
+uint8 REACQUIRING=1
+uint8 SEARCHING=2
+
+float32 distance_to_person
+uint8 state

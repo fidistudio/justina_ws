@@ -1,0 +1,18 @@
+# Contract 6: find objects and place them in 3D. Goal policy: PREEMPT.
+uint8 ONCE=0
+uint8 WATCH=1                        # keep reporting until canceled
+
+string[] queries                     # type_id, category or phrase (red cup)
+string location_id                   # optional: crop to that surface
+uint8 mode
+bool want_attributes
+uint16 max_results
+---
+uint8 OK=0
+uint8 NOT_FOUND=1
+uint8 UNAVAILABLE=2
+
+uint8 code
+Detection[] detections               # all of them, so Tasks can count
+---
+Detection[] detections               # WATCH only: every processed frame

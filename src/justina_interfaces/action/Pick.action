@@ -1,0 +1,10 @@
+# Contract 12: pick an object seen by DetectObjects. One Goal per arm.
+string object_id
+geometry_msgs/PoseStamped object_pose
+geometry_msgs/Vector3 object_size
+Arm arm
+string grasp_hint                    # plate, cutlery, cloth_highest_point, basket_handles
+---
+ManipulationOutcome outcome
+---
+string step                          # approach, grasp, lift, retreat
