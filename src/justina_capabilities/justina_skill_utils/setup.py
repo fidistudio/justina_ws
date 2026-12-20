@@ -30,7 +30,7 @@ setup(
     maintainer_email='jorge.martinezram@ingenieria.unam.edu',
     description=(
         'Small reusable pieces for Skill servers: lifecycle-gated action '
-        'server, inference worker and latest-only buffer'
+        'server and plugin loader'
     ),
     license='Apache-2.0',
     extras_require={'test': ['pytest']},
