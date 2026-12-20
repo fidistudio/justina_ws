@@ -1,0 +1,12 @@
+# Parameters of the executive (node /executive).
+/executive:
+  ros__parameters:
+    tick_period_ms: 50          # one tick of the mission tree
+    transition_timeout_s: 60    # time a Skill has to reach the state a Task asks for
+    groot_port: 1667            # Groot2 monitor; 0 turns it off
+    missions_dir: ""            # empty: share/justina_executive/trees/missions
+
+    # Lifecycle node of every Skill that PrepareSkill and the Skill BT nodes
+    # can prepare. Navigation is not here: Nav2's lifecycle manager starts it.
+    skills:
+      say: /hri/say

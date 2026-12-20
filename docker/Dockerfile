@@ -33,20 +33,30 @@ RUN python3 -m pip install --no-cache-dir "piper-tts==${PIPER_VERSION}" \
     && python3 -m piper_tts.download_voices "${PIPER_VOICE}" \
        --download-dir /opt/justina/voices
 
-# Only the package.xml files decide the dependencies, so this layer is rebuilt
-# only when a package.xml changes. The build context is filtered by
-# .dockerignore so that it holds just those files.
-COPY src /tmp/deps/src
+# Packages that Lyrical does not release yet (BehaviorTree.ROS2), built from
+# source into an underlay below the workspace. Rebuilt only when
+# underlay.repos changes.
+COPY docker/underlay.repos docker/build_underlay.sh /tmp/underlay/
 RUN apt-get update \
     && rosdep update --rosdistro "${ROS_DISTRO}" \
+    && /tmp/underlay/build_underlay.sh /opt/justina/underlay \
+    && rm -rf /tmp/underlay /var/lib/apt/lists/*
+
+# Only the package.xml files decide the dependencies, so this layer is rebuilt
+# only when a package.xml changes. The build context is filtered by
+# .dockerignore so that it holds just those files. With the underlay sourced,
+# rosdep skips the packages it already has.
+COPY src /tmp/deps/src
+RUN source /opt/justina/underlay/install/setup.bash \
+    && apt-get update \
     && rosdep install --from-paths /tmp/deps/src --ignore-src -y \
        --rosdistro "${ROS_DISTRO}" \
     && rm -rf /tmp/deps /var/lib/apt/lists/*
 
 WORKDIR /justina_ws
 
-# Every new shell sees ROS and, once built, the workspace.
-RUN echo "source /opt/ros/${ROS_DISTRO}/setup.bash" >> /root/.bashrc \
+# Every new shell sees ROS, the underlay and, once built, the workspace.
+RUN echo "source /opt/justina/underlay/install/setup.bash" >> /root/.bashrc \
     && echo '[ -f /justina_ws/install/setup.bash ] && source /justina_ws/install/setup.bash' \
        >> /root/.bashrc
 

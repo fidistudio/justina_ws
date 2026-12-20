@@ -1,0 +1,8 @@
+# ROS 2 packages that Lyrical does not release yet. build_underlay.sh builds
+# them from source into an underlay, below the workspace. Pin each one to a
+# commit; drop it from here once it has a Lyrical release.
+repositories:
+  BehaviorTree.ROS2:
+    type: git
+    url: https://github.com/BehaviorTree/BehaviorTree.ROS2.git
+    version: 6c6aa078ee7bc52fec98984bed4964556abf5beb  # 0.3.0 and fixes, 2025-11-25

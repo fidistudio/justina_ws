@@ -2,10 +2,75 @@ cmake_minimum_required(VERSION 3.20)
 project(justina_bt_nodes LANGUAGES CXX)
 
 find_package(ament_cmake REQUIRED)
+find_package(behaviortree_cpp REQUIRED)
+find_package(behaviortree_ros2 REQUIRED)
+find_package(diagnostic_msgs REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(justina_interfaces REQUIRED)
+find_package(lifecycle_msgs REQUIRED)
+find_package(nav2_msgs REQUIRED)
+find_package(rclcpp REQUIRED)
+
+set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
+
+# One library with every BT node and the pieces that prepare Skills. The
+# executive links it and calls registerNodes(); no plugin loading at run time.
+add_library(${PROJECT_NAME} SHARED
+  src/navigate_to_action.cpp
+  src/prepare_skill.cpp
+  src/register_nodes.cpp
+  src/say_action.cpp
+  src/skill_lifecycle_client.cpp
+  src/skill_registry.cpp
+)
+target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_20)
+target_compile_options(${PROJECT_NAME} PRIVATE ${warnings})
+target_include_directories(${PROJECT_NAME} PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+)
+target_link_libraries(${PROJECT_NAME} PUBLIC
+  behaviortree_cpp::behaviortree_cpp
+  behaviortree_ros2::behaviortree_ros2
+  rclcpp::rclcpp
+  ${diagnostic_msgs_TARGETS}
+  ${geometry_msgs_TARGETS}
+  ${justina_interfaces_TARGETS}
+  ${lifecycle_msgs_TARGETS}
+  ${nav2_msgs_TARGETS}
+)
+
+install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
+install(TARGETS ${PROJECT_NAME}
+  EXPORT ${PROJECT_NAME}Targets
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION bin
+)
+ament_export_targets(${PROJECT_NAME}Targets HAS_LIBRARY_TARGET)
+ament_export_dependencies(
+  behaviortree_cpp
+  behaviortree_ros2
+  diagnostic_msgs
+  geometry_msgs
+  justina_interfaces
+  lifecycle_msgs
+  nav2_msgs
+  rclcpp
+)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   ament_lint_auto_find_test_dependencies()
+
+  find_package(ament_cmake_gtest REQUIRED)
+  find_package(rclcpp_lifecycle REQUIRED)
+
+  ament_add_gtest(test_conversions test/test_conversions.cpp)
+  target_link_libraries(test_conversions ${PROJECT_NAME})
+
+  ament_add_gtest(test_prepare_skill test/test_prepare_skill.cpp)
+  target_link_libraries(test_prepare_skill ${PROJECT_NAME} rclcpp_lifecycle::rclcpp_lifecycle)
 endif()
 
 ament_package()

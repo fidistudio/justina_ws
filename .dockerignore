@@ -1,3 +1,6 @@
-# The image only needs the package.xml files to install dependencies.
+# The image only needs the package.xml files to install dependencies, and
+# the recipe of the underlay.
 **
 !src/**/package.xml
+!docker/underlay.repos
+!docker/build_underlay.sh
