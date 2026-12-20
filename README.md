@@ -132,6 +132,25 @@ The image installs the dependencies of every `package.xml` with rosdep; the
 repository is mounted at `/justina_ws`. Rebuild the image after changing a
 `package.xml`.
 
+Gazebo and RViz open windows on the host's display. Allow the container to
+use it once per session, on the host:
+
+```bash
+xhost +local:docker
+```
+
+The container renders on the GPU through `/dev/dri` (Mesa, AMD or Intel). To
+render on an NVIDIA GPU instead, install the NVIDIA Container Toolkit and add
+the override file:
+
+```bash
+docker compose -f compose.yaml -f compose.nvidia.yaml run --rm dev
+```
+
+Inside the container the workspace is `/justina_ws`, not your home: RViz
+configs are under `/justina_ws/src`, for example
+`src/justina_capabilities/justina_navigation/rviz/`.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs the same build and tests on every pull request

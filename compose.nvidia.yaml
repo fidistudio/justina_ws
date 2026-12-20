@@ -1,0 +1,11 @@
+# Optional: render Gazebo and RViz on the NVIDIA GPU. Needs the NVIDIA
+# Container Toolkit on the host.
+#
+#   docker compose -f compose.yaml -f compose.nvidia.yaml run --rm dev
+services:
+  dev:
+    gpus: all
+    environment:
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      - __NV_PRIME_RENDER_OFFLOAD=1       # laptops with two GPUs (PRIME)
+      - __GLX_VENDOR_LIBRARY_NAME=nvidia
