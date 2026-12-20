@@ -9,10 +9,12 @@ services:
     volumes:
       - .:/justina_ws
       - /tmp/.X11-unix:/tmp/.X11-unix:rw  # Gazebo and RViz windows
+      - ${XDG_RUNTIME_DIR:-/run/user/1000}/pulse:/run/pulse:ro  # speaker (Say)
     environment:
       - DISPLAY=${DISPLAY:-:0}
       - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
       - JUSTINA_MAPS_DIR=/justina_ws/maps  # save_map writes here; it survives --rm
+      - PULSE_SERVER=unix:/run/pulse/native  # host PulseAudio or PipeWire
     network_mode: host  # same DDS network as the robot and the laptop
     ipc: host           # shared memory transport between processes
     stdin_open: true

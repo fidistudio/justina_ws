@@ -13,6 +13,7 @@ concurrency:
 
 env:
   ROS_DISTRO: lyrical
+  PIP_BREAK_SYSTEM_PACKAGES: 1  # rosdep keys ending in -pip install with pip
 
 jobs:
   build-and-test:
@@ -27,6 +28,7 @@ jobs:
       - name: Install dependencies
         run: |
           apt-get update
+          apt-get install -y --no-install-recommends python3-pip
           rosdep update --rosdistro "$ROS_DISTRO"
           rosdep install --from-paths src --ignore-src -y --rosdistro "$ROS_DISTRO"
 
