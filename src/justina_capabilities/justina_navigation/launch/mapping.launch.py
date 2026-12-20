@@ -18,7 +18,8 @@ Map a venue on Setup Day with slam_toolbox. Not a Skill: no Task asks for it.
     ros2 launch justina_navigation mapping.launch.py
 
 Starts only what mapping needs: the hardware layer (Gazebo, with the torso
-down) and slam_toolbox. Drive the robot by hand from another terminal; the
+down), slam_toolbox and RViz to watch the map grow (rviz:=false to skip it,
+e.g. over SSH). Drive the robot by hand from another terminal; the
 teleop input of twist_mux wins over Nav2:
 
     ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args \
@@ -33,11 +34,13 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import IfCondition
 from launch.substitutions import EqualsSubstitution, LaunchConfiguration, PathJoinSubstitution
+from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description():
     hardware = LaunchConfiguration('hardware')
+    use_sim_time = EqualsSubstitution(hardware, 'gazebo')
 
     return LaunchDescription([
         DeclareLaunchArgument(
@@ -46,6 +49,9 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'world', default_value='biorobotics_lab',
             description='Gazebo world, with hardware:=gazebo'),
+        DeclareLaunchArgument(
+            'rviz', default_value='true', choices=['true', 'false'],
+            description='Open RViz to check the map while driving'),
         IncludeLaunchDescription(
             PathJoinSubstitution(
                 [FindPackageShare('justina_gazebo'), 'launch', 'sim.launch.py']),
@@ -61,7 +67,17 @@ def generate_launch_description():
             launch_arguments={
                 'slam_params_file': PathJoinSubstitution(
                     [FindPackageShare('justina_navigation'), 'config', 'slam_toolbox.yaml']),
-                'use_sim_time': EqualsSubstitution(hardware, 'gazebo'),
+                'use_sim_time': use_sim_time,
             }.items(),
+        ),
+        Node(
+            package='rviz2',
+            executable='rviz2',
+            arguments=['-d', PathJoinSubstitution(
+                [FindPackageShare('justina_navigation'), 'rviz', 'mapping.rviz'])],
+            parameters=[{'use_sim_time': use_sim_time}],
+            # Qt's high-DPI scaling makes RViz flicker on Ubuntu 26.04.
+            additional_env={'QT_ENABLE_HIGHDPI_SCALING': '0'},
+            condition=IfCondition(LaunchConfiguration('rviz')),
         ),
     ])
