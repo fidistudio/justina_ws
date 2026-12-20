@@ -22,7 +22,7 @@ src/
     justina_reasoning/         Interpret, AskImage (Python)
     justina_vision/            DetectObjects, PerceivePeople, PerceivePlacement,
                                PerceiveCloth (Python)
-    justina_navigation/        Nav2 configuration, FollowPerson (C++)
+    justina_navigation/        Nav2, mapping, stability_guard, FollowPerson (C++)
     justina_manipulation/      pick, place, handover and the rest (C++)
     justina_gaze/              Gaze (C++)
     justina_perception/        point cloud pipeline and body filter (C++)
@@ -32,7 +32,52 @@ src/
 ```
 
 The packages under `justina_behavior`, `justina_capabilities` and
-`justina_knowledge` are empty for now; each one gets its code in its own step.
+`justina_knowledge` are empty for now, except `justina_navigation`; each one
+gets its code in its own step.
+
+## Hardware contract
+
+Everything above the hardware layer talks to the base through these topics
+and frames, the same in Gazebo and on the real Robotino:
+
+| Interface | Topic | Type |
+| --- | --- | --- |
+| Velocity command | `/base/cmd_vel` | `geometry_msgs/TwistStamped` |
+| Odometry, `odom -> base_footprint` | `/base/odom` | `nav_msgs/Odometry` |
+| Laser, frame `laser_link`, +-90 degrees | `/base/scan` | `sensor_msgs/LaserScan` |
+| Emergency stop (true = pressed) | `/base/emergency_stop` | `std_msgs/Bool` |
+
+Only `twist_mux` (started by `justina_bringup`) publishes `/base/cmd_vel`. Its
+inputs are `/navigation/cmd_vel` (Nav2) and `/teleop/cmd_vel` (a person, who
+wins); `/base/emergency_stop` blocks both. In Gazebo, `cmd_vel_watchdog` plays
+the part of the Robotino driver: it applies the same velocity limits and
+stops the base when commands stop arriving. To try the emergency stop:
+
+```bash
+ros2 topic pub --once /base/emergency_stop std_msgs/msg/Bool "{data: true}"
+```
+
+## Mapping and navigation
+
+On Setup Day the map is made once per venue, driving the robot by hand:
+
+```bash
+ros2 launch justina_navigation mapping.launch.py
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args \
+    -r cmd_vel:=/teleop/cmd_vel -p stamped:=true
+ros2 run justina_navigation save_map <venue>
+```
+
+`save_map` writes `<venue>/map.yaml` (and the slam_toolbox state) under
+`$JUSTINA_MAPS_DIR`, or `~/justina_maps` when it is unset; in the Docker
+container that is `/justina_ws/maps`. The tests then load it with:
+
+```bash
+ros2 launch justina_navigation navigation.launch.py venue:=<venue>
+```
+
+Both launch files start Gazebo too (`hardware:=gazebo`, the only option until
+the real hardware layer exists).
 
 ## Build and test with Docker
 
