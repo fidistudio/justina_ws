@@ -1,9 +1,7 @@
-# One object seen by DetectObjects.
-string type_id
+# One object seen by DetectObjects: the standard 3D detection plus what it lacks.
+vision_msgs/Detection3D detection    # header in the map frame; type_id and score in
+                                     # results; center and oriented size in bbox
 string category
-float32 score
-geometry_msgs/PoseStamped pose       # center, in the map frame
-geometry_msgs/Vector3 size           # oriented 3D box
 vision_msgs/BoundingBox2D box
 sensor_msgs/Image mask               # empty unless requested
 diagnostic_msgs/KeyValue[] attributes
