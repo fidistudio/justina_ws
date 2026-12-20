@@ -50,7 +50,7 @@ class PoseSender(Node):
 
         self.declare_parameter('pose_file', '')
         self.declare_parameter('pose', 'ready')
-        self.declare_parameter('duration', 5.0)
+        self.declare_parameter('duration', 10.0)
         self.declare_parameter('startup_delay', 3.0)
         self.declare_parameter('timeout', 90.0)
 
