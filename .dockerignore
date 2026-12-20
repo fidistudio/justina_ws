@@ -1,0 +1,3 @@
+# The image only needs the package.xml files to install dependencies.
+**
+!src/**/package.xml

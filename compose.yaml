@@ -1,0 +1,18 @@
+# Development container for Justina. The repository is mounted at
+# /justina_ws, so build, install and log stay on the host.
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: justina:lyrical
+    volumes:
+      - .:/justina_ws
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw  # Gazebo and RViz windows
+    environment:
+      - DISPLAY=${DISPLAY:-:0}
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+    network_mode: host  # same DDS network as the robot and the laptop
+    ipc: host           # shared memory transport between processes
+    stdin_open: true
+    tty: true
