@@ -24,7 +24,9 @@ from launch_ros.substitutions import FindPackageShare
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('pose', default_value='ready', description='Name in poses.yaml'),
-        DeclareLaunchArgument('duration', default_value='5.0', description='Seconds to reach it'),
+        DeclareLaunchArgument(
+            'duration', default_value='10.0',
+            description='Seconds to reach it; the torso moves at most 0.028 m/s'),
         DeclareLaunchArgument('startup_delay', default_value='3.0',
                               description='Seconds to wait after controllers are active'),
         Node(
