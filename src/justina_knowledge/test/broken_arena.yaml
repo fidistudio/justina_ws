@@ -1,0 +1,8 @@
+# A location in a room that does not exist: loadArena must refuse it.
+rooms:
+  - id: kitchen
+locations:
+  - id: fridge
+    room: bedroom
+    nav_poses:
+      - [1.0, 2.0, 0.0]

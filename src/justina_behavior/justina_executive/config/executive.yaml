@@ -10,3 +10,4 @@
     # can prepare. Navigation is not here: Nav2's lifecycle manager starts it.
     skills:
       say: /hri/say
+      listen: /hri/listen

@@ -25,9 +25,10 @@
 namespace justina_bt_nodes
 {
 
-/// Registers every node of this package in factory: PrepareSkill, Say and
-/// NavigateTo. The ROS nodes create their clients on node. registry is kept
-/// by reference, so it must outlive every tree the factory creates.
+/// Registers every node of this package in factory: PrepareSkill, Say,
+/// Listen, NavigateTo and ResolveLocation. The ROS nodes create their clients
+/// on node. registry is kept by reference, so it must outlive every tree the
+/// factory creates.
 void registerNodes(
   BT::BehaviorTreeFactory & factory, const std::shared_ptr<rclcpp::Node> & node,
   SkillRegistry & registry);
