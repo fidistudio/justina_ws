@@ -22,7 +22,7 @@ src/
     justina_reasoning/         Interpret, AskImage (Python)
     justina_vision/            DetectObjects, PerceivePeople, PerceivePlacement,
                                PerceiveCloth (Python)
-    justina_navigation/        NavigateTo, FollowPerson, Nav2 configuration (C++)
+    justina_navigation/        Nav2 configuration, FollowPerson (C++)
     justina_manipulation/      pick, place, handover and the rest (C++)
     justina_gaze/              Gaze (C++)
     justina_perception/        point cloud pipeline and body filter (C++)
