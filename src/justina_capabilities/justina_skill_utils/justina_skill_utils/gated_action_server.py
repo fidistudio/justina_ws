@@ -69,7 +69,7 @@ class LifecycleGatedActionServer:
     ) -> None:
         self._execute_callback = execute
         self._policy = policy
-        self._is_urgent = is_urgent or (lambda _goal: policy is GoalPolicy.PREEMPT)
+        self._is_urgent = is_urgent or (lambda _goal: False)
         self._lock = threading.Lock()
         self._active = False
         self._current: ServerGoalHandle | None = None
@@ -123,7 +123,7 @@ class LifecycleGatedActionServer:
             if self._current is None:
                 self._current = goal_handle
                 to_run.append(goal_handle)
-            elif self._is_urgent(goal_handle.request):
+            elif self._policy is GoalPolicy.PREEMPT or self._is_urgent(goal_handle.request):
                 to_run.extend(self._stop_all())
                 self._queue.appendleft(goal_handle)
             else:
