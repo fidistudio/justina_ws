@@ -19,7 +19,7 @@
 #include <string>
 #include <utility>
 
-#include "behaviortree_ros2/bt_action_node.hpp"
+#include "justina_bt_nodes/drained_action_node.hpp"
 #include "justina_bt_nodes/skill_registry.hpp"
 
 namespace justina_bt_nodes
@@ -36,13 +36,13 @@ namespace justina_bt_nodes
 /// is built: a Skill serves its action only after configure, and
 /// RosActionNode would otherwise wait for it, and log an error, per node.
 template<class ActionT>
-class SkillActionNode : public BT::RosActionNode<ActionT>
+class SkillActionNode : public DrainedActionNode<ActionT>
 {
 public:
   SkillActionNode(
     const std::string & name, const BT::NodeConfig & config, const BT::RosNodeParams & params,
     SkillRegistry & registry, std::string skill)
-  : BT::RosActionNode<ActionT>(name, config, withoutDefaultAction(params)),
+  : DrainedActionNode<ActionT>(name, config, withoutDefaultAction(params)),
     m_registry{registry},
     m_skill{std::move(skill)},
     m_defaultAction{params.default_port_value}
@@ -74,7 +74,7 @@ public:
         this->setActionName(m_defaultAction);
       }
     }
-    return BT::RosActionNode<ActionT>::tick();
+    return DrainedActionNode<ActionT>::tick();
   }
 
   void halt() override

@@ -18,8 +18,8 @@
 
 #include <string>
 
-#include "behaviortree_ros2/bt_action_node.hpp"
 #include "geometry_msgs/msg/pose_stamped.hpp"
+#include "justina_bt_nodes/drained_action_node.hpp"
 #include "nav2_msgs/action/navigate_to_pose.hpp"
 
 namespace BT
@@ -41,8 +41,8 @@ namespace justina_bt_nodes
 ///   <NavigateTo goal="{pose}"/>
 ///
 /// Navigation is not prepared on demand: Nav2's own lifecycle manager starts
-/// it with the robot, so this is a plain RosActionNode.
-class NavigateToAction : public BT::RosActionNode<nav2_msgs::action::NavigateToPose>
+/// it with the robot, so this is a plain DrainedActionNode.
+class NavigateToAction : public DrainedActionNode<nav2_msgs::action::NavigateToPose>
 {
 public:
   NavigateToAction(

@@ -47,7 +47,7 @@ namespace justina_bt_nodes
 
 NavigateToAction::NavigateToAction(
   const std::string & name, const BT::NodeConfig & config, const BT::RosNodeParams & params)
-: BT::RosActionNode<nav2_msgs::action::NavigateToPose>(name, config, params)
+: DrainedActionNode<nav2_msgs::action::NavigateToPose>(name, config, params)
 {
 }
 

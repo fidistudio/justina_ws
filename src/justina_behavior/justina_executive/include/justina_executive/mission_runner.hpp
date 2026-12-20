@@ -32,10 +32,9 @@ namespace justina_executive
 /// that the rest of the executive does not depend on its API.
 ///
 /// Each mission's tree is built the first time it runs and kept: running it
-/// again reuses its nodes and, above all, their ROS action clients. A client
-/// created just before its Goal may lose the server's answer while DDS
-/// discovery is still going on (BehaviorTree.ROS2 then fails with
-/// SEND_GOAL_TIMEOUT). Restart the executive after editing a mission's XML.
+/// again reuses its nodes and their ROS action clients instead of parsing
+/// the XML and creating the clients again. Restart the executive after
+/// editing a mission's XML.
 class MissionRunner
 {
 public:

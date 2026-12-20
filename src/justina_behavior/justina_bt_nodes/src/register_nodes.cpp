@@ -15,10 +15,7 @@
 
 #include "justina_bt_nodes/register_nodes.hpp"
 
-#include <chrono>
 #include <functional>
-#include <memory>
-#include <string>
 
 #include "behaviortree_ros2/ros_node_params.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
@@ -27,23 +24,6 @@
 
 namespace justina_bt_nodes
 {
-
-namespace
-{
-
-/// Time a server has to accept a Goal. BehaviorTree.ROS2 waits 1 s by
-/// default, which a loaded Gazebo simulation can exceed.
-constexpr std::chrono::milliseconds kServerTimeout{5000};
-
-[[nodiscard]] BT::RosNodeParams actionParams(
-  const std::shared_ptr<rclcpp::Node> & node, const std::string & action)
-{
-  BT::RosNodeParams params{node, action};
-  params.server_timeout = kServerTimeout;
-  return params;
-}
-
-}  // namespace
 
 void registerNodes(
   BT::BehaviorTreeFactory & factory, const std::shared_ptr<rclcpp::Node> & node,
@@ -54,9 +34,9 @@ void registerNodes(
   // a tree can change it with the action_name port.
   factory.registerNodeType<PrepareSkill>("PrepareSkill", std::ref(registry));
   factory.registerNodeType<SayAction>(
-    "Say", actionParams(node, "/hri/say"), std::ref(registry));
+    "Say", BT::RosNodeParams{node, "/hri/say"}, std::ref(registry));
   factory.registerNodeType<NavigateToAction>(
-    "NavigateTo", actionParams(node, "/navigate_to_pose"));
+    "NavigateTo", BT::RosNodeParams{node, "/navigate_to_pose"});
 }
 
 }  // namespace justina_bt_nodes
