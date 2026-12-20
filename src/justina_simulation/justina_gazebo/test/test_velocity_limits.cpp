@@ -14,11 +14,18 @@
 
 #include <gtest/gtest.h>
 
+#include <stdexcept>
+
 #include "justina_gazebo/velocity_limits.hpp"
 
 using justina_gazebo::VelocityLimits;
 
-constexpr VelocityLimits kLimits{0.02, 3.0};
+namespace
+{
+
+const VelocityLimits kLimits{0.02, 3.0};
+
+}  // namespace
 
 TEST(VelocityLimits, ZeroStaysZero)
 {
@@ -40,4 +47,10 @@ TEST(VelocityLimits, RaisesTinyCommandsToTheMinimum)
 TEST(VelocityLimits, LeavesValuesInRangeUntouched)
 {
   EXPECT_DOUBLE_EQ(kLimits.apply(0.5), 0.5);
+}
+
+TEST(VelocityLimits, RejectsInvalidRanges)
+{
+  EXPECT_THROW(VelocityLimits(-0.1, 1.0), std::invalid_argument);
+  EXPECT_THROW(VelocityLimits(2.0, 1.0), std::invalid_argument);
 }
