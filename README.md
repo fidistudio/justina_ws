@@ -62,7 +62,7 @@ ros2 topic pub --once /base/emergency_stop std_msgs/msg/Bool "{data: true}"
 On Setup Day the map is made once per venue, driving the robot by hand:
 
 ```bash
-ros2 launch justina_navigation mapping.launch.py
+ros2 launch justina_navigation mapping.launch.py    # rviz:=false to skip RViz
 ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args \
     -r cmd_vel:=/teleop/cmd_vel -p stamped:=true
 ros2 run justina_navigation save_map <venue>

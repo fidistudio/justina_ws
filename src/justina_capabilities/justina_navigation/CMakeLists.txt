@@ -45,7 +45,7 @@ install(TARGETS stability_guard_component
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin
 )
-install(DIRECTORY config launch DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY config launch rviz DESTINATION share/${PROJECT_NAME})
 install(PROGRAMS scripts/save_map.py
   DESTINATION lib/${PROJECT_NAME}
   RENAME save_map
