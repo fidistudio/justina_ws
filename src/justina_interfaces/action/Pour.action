@@ -1,0 +1,7 @@
+# Contract 12: pour from the held object into a container.
+geometry_msgs/PoseStamped container_pose
+Arm arm
+---
+ManipulationOutcome outcome
+---
+string step

@@ -1,0 +1,13 @@
+# Contract 1: run a mission (a test's fixed tree or gpsr). One at a time.
+string mission         # gpsr, hri, pick_and_place, laundry
+---
+uint8 SUCCEEDED=0
+uint8 FAILED=1
+uint8 CANCELED=2
+
+uint8 code
+string message
+---
+string current_task
+uint32 task_index
+uint32 task_count

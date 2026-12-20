@@ -1,0 +1,8 @@
+# knowledge/update_object: record where an object is now (runtime layer).
+ObjectSighting sighting
+---
+uint8 OK=0
+uint8 UNKNOWN_TYPE=1
+
+uint8 code
+string message

@@ -1,0 +1,13 @@
+# knowledge/resolve: turn a spoken name or alias into a knowledge base entity.
+string kind                          # location, room, person, object
+string spoken                        # "the entrance", "kitchen table"
+---
+uint8 OK=0
+uint8 NOT_FOUND=1
+
+uint8 code
+string entity_id
+string display_name
+geometry_msgs/PoseStamped[] nav_poses
+bool has_manip_frame
+geometry_msgs/PoseStamped manip_frame

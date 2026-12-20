@@ -1,0 +1,12 @@
+# Contract 4: wait for a known sound. Goal policy: PREEMPT.
+string sound_class                   # doorbell
+float32 timeout_s
+---
+uint8 DETECTED=0
+uint8 TIMEOUT=1
+uint8 UNAVAILABLE=2
+
+uint8 code
+builtin_interfaces/Time stamp
+float32 score
+---

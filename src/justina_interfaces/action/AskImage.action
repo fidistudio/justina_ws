@@ -1,0 +1,13 @@
+# Ask the vision-language model about an image. Served by llm_server.
+sensor_msgs/Image image              # crop already made by the caller
+string question
+bool want_boxes
+---
+uint8 OK=0
+uint8 TIMEOUT=1
+uint8 UNAVAILABLE=2
+
+uint8 code
+string answer
+vision_msgs/BoundingBox2D[] boxes
+---

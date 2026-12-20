@@ -1,0 +1,4 @@
+# knowledge/get_vocabulary: every entity of one kind with its spoken aliases.
+string kind                          # locations, rooms, persons, objects, drinks
+---
+VocabularyEntry[] entries

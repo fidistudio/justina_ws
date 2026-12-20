@@ -1,0 +1,16 @@
+# Contract 9: find garments and where to grasp them. Goal policy: REJECT_IF_BUSY.
+uint8 FIND_GARMENTS=0
+uint8 FIRST_GRASP=1
+uint8 KEYPOINTS=2
+
+uint8 mode
+string location_id                   # washing machine, basket or table
+---
+uint8 OK=0
+uint8 NOT_FOUND=1
+uint8 LOW_CONFIDENCE=2
+uint8 UNAVAILABLE=3
+
+uint8 code
+Garment[] garments
+---

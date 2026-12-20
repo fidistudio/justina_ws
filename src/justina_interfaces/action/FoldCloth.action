@@ -1,0 +1,7 @@
+# Contract 12: fold a spread garment.
+NamedPoint[] grasp_points            # from PerceiveCloth (KEYPOINTS)
+string garment_type
+---
+ManipulationOutcome outcome
+---
+string step

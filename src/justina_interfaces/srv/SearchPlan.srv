@@ -1,0 +1,9 @@
+# knowledge/search_plan: where to look for an object, best place first.
+string object_or_category
+string room                          # optional: only places in this room
+---
+uint8 OK=0
+uint8 NOT_FOUND=1
+
+uint8 code
+string[] location_ids

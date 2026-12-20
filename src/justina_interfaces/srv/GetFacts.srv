@@ -1,0 +1,4 @@
+# knowledge/get_facts: data announced for the current test (TestFacts),
+# e.g. trash_category, instruction_point, start_position.
+---
+diagnostic_msgs/KeyValue[] facts

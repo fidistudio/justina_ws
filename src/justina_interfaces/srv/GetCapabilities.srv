@@ -1,0 +1,4 @@
+# knowledge/get_capabilities: what this robot can do, measured on it,
+# e.g. reach_floor, max_carry_speed.
+---
+diagnostic_msgs/KeyValue[] capabilities

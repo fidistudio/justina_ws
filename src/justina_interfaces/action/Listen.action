@@ -1,0 +1,26 @@
+# Contract 2: listen to one utterance. Goal policy: REJECT_IF_BUSY.
+uint8 FREE_TEXT=0
+uint8 CLOSED_SET=1
+uint8 YES_NO=2
+
+uint8 mode
+string vocabulary_kind               # locations, persons, objects, drinks (CLOSED_SET)
+float32 timeout_s
+uint16 min_silence_ms                # 0 = node parameter
+float32 max_utterance_s              # 0 = node parameter
+---
+uint8 OK=0
+uint8 TIMEOUT=1
+uint8 NO_MATCH=2
+uint8 UNAVAILABLE=3
+
+uint8 code
+string text                          # transcription
+string entity_id                     # canonical knowledge base id (CLOSED_SET, YES_NO)
+float32 confidence
+---
+uint8 WAITING_SPEECH=0
+uint8 HEARING=1
+uint8 TRANSCRIBING=2
+
+uint8 state

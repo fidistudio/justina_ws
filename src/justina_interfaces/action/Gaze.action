@@ -1,0 +1,32 @@
+# Contract 13: point the head. One active Goal; a Goal with equal or higher
+# priority replaces it, a lower one is rejected. Continuous modes never end
+# on their own.
+uint8 FIXED=0                        # given pan and tilt
+uint8 LOOK_AT_POINT=1
+uint8 TRACK_PERSON=2                 # a track of /perception/people
+uint8 LOOK_AT_NAV_GOAL=3
+uint8 LOOK_ALONG_PATH=4              # a point lookahead metres along /plan
+uint8 SCAN=5
+uint8 GUIDE=6                        # the path, with a glance at person_id every few seconds
+
+uint8 PRIORITY_LOW=0
+uint8 PRIORITY_NORMAL=1
+uint8 PRIORITY_HIGH=2
+
+uint8 mode
+float32 pan
+float32 tilt
+geometry_msgs/PointStamped point
+string person_id
+uint8 priority
+---
+uint8 SUCCEEDED=0
+uint8 TARGET_LOST=1
+uint8 PREEMPTED=2
+uint8 OUT_OF_RANGE=3
+
+uint8 code
+---
+float32 pan
+float32 tilt
+bool on_target
