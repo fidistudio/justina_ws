@@ -172,6 +172,12 @@ navigation poses `[x, y, yaw]` in the map. The poses of `biorobotics_lab` were
 picked on `maps/biorobotics_lab`; after a new map, check them in RViz and
 edit the YAML. In a competition this file is rewritten in the Setup Days.
 
+With `publish_tf: true` (`justina_knowledge/config/knowledge.yaml`, on by
+default) every place is also on `/tf_static`: `nav/<location>` is where the
+robot stands to reach it and `room/<room>` where it looks around the room.
+Add a TF display in RViz to see them on the map and check that the robot
+really goes there.
+
 ## Executive
 
 The executive serves `/executive/run_mission` (`justina_interfaces/RunMission`)

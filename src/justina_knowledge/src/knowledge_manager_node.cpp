@@ -16,9 +16,11 @@
 #include "justina_knowledge/knowledge_manager_node.hpp"
 
 #include <cmath>
+#include <cstddef>
 #include <exception>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "rclcpp_components/register_node_macro.hpp"
 
@@ -39,12 +41,30 @@ geometry_msgs::msg::PoseStamped toPoseStamped(const Pose2D & pose, const std::st
   return stamped;
 }
 
+// A frame per pose: the first one keeps the bare name, the rest get _2, _3...
+void addFrames(
+  const std::string & prefix, const Entity & entity, const std::vector<Pose2D> & poses,
+  const std::string & frameId, std::vector<geometry_msgs::msg::TransformStamped> & frames)
+{
+  for (std::size_t index = 0; index < poses.size(); ++index) {
+    const auto pose = toPoseStamped(poses[index], frameId);
+    geometry_msgs::msg::TransformStamped frame;
+    frame.header.frame_id = frameId;
+    frame.child_frame_id = prefix + entity.id + (index == 0 ? "" : "_" + std::to_string(index + 1));
+    frame.transform.translation.x = pose.pose.position.x;
+    frame.transform.translation.y = pose.pose.position.y;
+    frame.transform.rotation = pose.pose.orientation;
+    frames.push_back(std::move(frame));
+  }
+}
+
 }  // namespace
 
 KnowledgeManagerNode::KnowledgeManagerNode(const rclcpp::NodeOptions & options)
 : rclcpp_lifecycle::LifecycleNode("knowledge", options)
 {
   declare_parameter("arena_file", std::string{});
+  declare_parameter("publish_tf", false);
 }
 
 KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_configure(
@@ -81,12 +101,39 @@ KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_activate(
   changed.kinds = {"rooms", "locations", "persons", "objects", "drinks"};
   changed.revision = ++m_revision;
   m_changedPublisher->publish(changed);
+
+  if (get_parameter("publish_tf").as_bool()) {
+    publishPlaces();
+  }
   return CallbackReturn::SUCCESS;
+}
+
+void KnowledgeManagerNode::publishPlaces()
+{
+  // The places never move while the node is active, so they go once to
+  // /tf_static (latched) and cost nothing after that.
+  std::vector<geometry_msgs::msg::TransformStamped> frames;
+  const auto & frameId = m_world->frameId();
+  for (const auto & entity : m_world->vocabulary(Kind::Locations)) {
+    addFrames("nav/", entity, m_world->resolve(Kind::Locations, entity.id)->navPoses, frameId,
+      frames);
+  }
+  for (const auto & entity : m_world->vocabulary(Kind::Rooms)) {
+    addFrames("room/", entity, m_world->resolve(Kind::Rooms, entity.id)->navPoses, frameId, frames);
+  }
+  const auto stamp = now();
+  for (auto & frame : frames) {
+    frame.header.stamp = stamp;
+  }
+  m_placesBroadcaster = std::make_unique<tf2_ros::StaticTransformBroadcaster>(*this);
+  m_placesBroadcaster->sendTransform(frames);
+  RCLCPP_INFO(get_logger(), "%zu places on /tf_static", frames.size());
 }
 
 KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_deactivate(
   const rclcpp_lifecycle::State & state)
 {
+  m_placesBroadcaster.reset();
   m_resolveService.reset();
   m_vocabularyService.reset();
   return LifecycleNode::on_deactivate(state);
@@ -108,6 +155,7 @@ KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_shutdown(
 
 void KnowledgeManagerNode::release()
 {
+  m_placesBroadcaster.reset();
   m_resolveService.reset();
   m_vocabularyService.reset();
   m_changedPublisher.reset();

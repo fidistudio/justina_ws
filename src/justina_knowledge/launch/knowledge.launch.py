@@ -25,7 +25,11 @@ def generate_launch_description() -> LaunchDescription:
     default_arena = PathJoinSubstitution([
         FindPackageShare('justina_knowledge'), 'config', 'arenas',
         [LaunchConfiguration('venue'), '.yaml']])
+    default_params = PathJoinSubstitution([
+        FindPackageShare('justina_knowledge'), 'config', 'knowledge.yaml'])
     return LaunchDescription([
+        DeclareLaunchArgument('params_file', default_value=default_params,
+                              description='Parameters of the knowledge base'),
         DeclareLaunchArgument('venue', default_value='biorobotics_lab',
                               description='Arena file in share/justina_knowledge/config/arenas'),
         DeclareLaunchArgument('arena_file', default_value=default_arena,
@@ -38,7 +42,8 @@ def generate_launch_description() -> LaunchDescription:
             executable='knowledge',
             name='knowledge',
             namespace='',
-            parameters=[{'arena_file': LaunchConfiguration('arena_file'),
+            parameters=[LaunchConfiguration('params_file'),
+                        {'arena_file': LaunchConfiguration('arena_file'),
                          'use_sim_time': LaunchConfiguration('use_sim_time')}],
             autostart=True,
             output='screen',

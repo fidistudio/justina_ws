@@ -7,6 +7,7 @@ find_package(justina_interfaces REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
+find_package(tf2_ros REQUIRED)
 find_package(yaml-cpp REQUIRED)
 
 set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
@@ -33,6 +34,7 @@ target_link_libraries(knowledge_component PRIVATE
   rclcpp::rclcpp
   rclcpp_components::component
   rclcpp_lifecycle::rclcpp_lifecycle
+  tf2_ros::tf2_ros
   ${geometry_msgs_TARGETS}
   ${justina_interfaces_TARGETS}
 )

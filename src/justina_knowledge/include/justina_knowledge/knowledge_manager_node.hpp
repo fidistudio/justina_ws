@@ -26,13 +26,16 @@
 #include "justina_knowledge/world_state_service.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
+#include "tf2_ros/static_transform_broadcaster.hpp"
 
 namespace justina_knowledge
 {
 
 /// The knowledge base as a lifecycle node (/knowledge). Configure reads the
 /// arena file; activate opens the services and announces the data on
-/// /knowledge/changed so readers drop their caches.
+/// /knowledge/changed so readers drop their caches. With publish_tf it also
+/// puts every place on /tf_static (nav/<location>, room/<room>), so RViz shows
+/// where the robot will stand.
 ///
 ///   ros2 service call /knowledge/resolve justina_interfaces/srv/Resolve
 ///     "{kind: location, spoken: fridge}"   (one line)
@@ -58,6 +61,7 @@ private:
   void onGetVocabulary(
     const std::shared_ptr<GetVocabulary::Request> request,
     std::shared_ptr<GetVocabulary::Response> response) const;
+  void publishPlaces();
   void release();
 
   std::optional<WorldStateService> m_world;
@@ -65,6 +69,7 @@ private:
   rclcpp_lifecycle::LifecyclePublisher<KnowledgeChanged>::SharedPtr m_changedPublisher;
   rclcpp::Service<Resolve>::SharedPtr m_resolveService;
   rclcpp::Service<GetVocabulary>::SharedPtr m_vocabularyService;
+  std::unique_ptr<tf2_ros::StaticTransformBroadcaster> m_placesBroadcaster;
 };
 
 }  // namespace justina_knowledge
