@@ -22,6 +22,7 @@
         <NavigateTo goal="{goal}"/>
       </Parallel>
       <Say template_key="nav.arrived" slots="location=hallway"/>
+      <ReleaseSkill skill="say"/>
     </Sequence>
   </BehaviorTree>
 </root>

@@ -25,8 +25,10 @@ Everything the missions need in Gazebo: simulation, Nav2, knowledge, hri and the
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: voice_goto}"
 
-Say and Listen start unconfigured on purpose: the missions' PrepareSkill
-brings them up. The knowledge base starts active, like Nav2.
+Say and Listen start unconfigured on purpose: the executive brings them to
+what the profile keeps (profile:=default makes Say hot and Listen warm), and
+the missions' PrepareSkill and ReleaseSkill move them from there. The
+knowledge base starts active, like Nav2.
 """
 
 from launch import LaunchDescription
@@ -49,6 +51,8 @@ def generate_launch_description() -> LaunchDescription:
                               description='Gazebo world'),
         DeclareLaunchArgument('venue', default_value='biorobotics_lab',
                               description='Venue: Nav2 map and knowledge base arena'),
+        DeclareLaunchArgument('profile', default_value='default',
+                              description='hot/warm/cold profile of the Skills'),
         # Scoped, so that navigation's own launch arguments stay inside.
         GroupAction([
             include('justina_navigation', 'navigation.launch.py',
@@ -62,5 +66,6 @@ def generate_launch_description() -> LaunchDescription:
             include('justina_knowledge', 'knowledge.launch.py',
                     venue=LaunchConfiguration('venue'), use_sim_time='true'),
         ]),
-        include('justina_executive', 'executive.launch.py', use_sim_time='true'),
+        include('justina_executive', 'executive.launch.py', use_sim_time='true',
+                profile=LaunchConfiguration('profile')),
     ])

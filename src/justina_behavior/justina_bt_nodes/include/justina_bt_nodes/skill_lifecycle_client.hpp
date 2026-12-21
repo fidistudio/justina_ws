@@ -40,9 +40,11 @@ enum class RequestStatus { Pending, Done, Failed };
 /// Moves one Skill (a lifecycle node) to a target state without blocking.
 ///
 /// Chains the transitions it needs, for example configure and then activate
-/// to go from Unconfigured to Active. Each call to reach() checks the pending
-/// service answer without waiting and sends the next request; the answers
-/// arrive through the executor of the node that owns this client.
+/// to go from Unconfigured to Active, or deactivate and then cleanup to go
+/// from Active to Unconfigured (cold: the Skill frees its model). Each call
+/// to reach() checks the pending service answer without waiting and sends
+/// the next request; the answers arrive through the executor of the node
+/// that owns this client.
 class SkillLifecycleClient
 {
 public:
@@ -55,8 +57,15 @@ public:
   /// reached within the timeout or a transition is refused.
   [[nodiscard]] RequestStatus reach(SkillState target);
 
+  /// Asks the Skill its state when it is Unknown and reach() is not running.
+  /// Never blocks: the answer shows in state() after a later call.
+  void refresh();
+
   /// Last state the Skill reported; Unknown until it answers.
   [[nodiscard]] SkillState state() const noexcept;
+
+  /// The state it is moving to; empty when idle (reached or failed).
+  [[nodiscard]] std::optional<SkillState> target() const noexcept;
 
 private:
   using ChangeState = lifecycle_msgs::srv::ChangeState;

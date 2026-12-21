@@ -71,6 +71,11 @@ void MissionServer::tick()
   }
 }
 
+bool MissionServer::isRunning() const noexcept
+{
+  return m_goal != nullptr;
+}
+
 rclcpp_action::GoalResponse MissionServer::handleGoal(
   const rclcpp_action::GoalUUID & /*uuid*/, std::shared_ptr<const RunMission::Goal> goal)
 {

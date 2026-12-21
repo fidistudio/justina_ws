@@ -32,7 +32,15 @@ namespace justina_executive
 ///   missions_dir          folder of <mission>.xml (default share/justina_executive/trees/missions)
 ///   transition_timeout_s  time a Skill has to reach a lifecycle state (default 60)
 ///   groot_port            Groot2 monitor port, 0 to turn it off (default 1667)
-///   skills.<name>         lifecycle node of each Skill, e.g. skills.say: /hri/say
+///   skills.<name>.node    lifecycle node of each Skill, e.g. /hri/say
+///   skills.<name>.vram_mb VRAM its model takes while loaded (default 0)
+///   vram_budget_mb        VRAM the loaded Skills may take together (default 7000)
+///   profile               which profiles.<profile> to apply (default "default")
+///   profiles.<profile>.<name>  hot, warm or cold: what the Skill keeps loaded
+///                         while no Task needs it (default cold)
+///
+/// While no mission runs, every tick also takes each Skill to the state its
+/// keep asks for.
 class ExecutiveNode : public rclcpp::Node
 {
 public:
