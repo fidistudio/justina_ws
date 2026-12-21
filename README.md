@@ -231,7 +231,10 @@ repository is mounted at `/justina_ws`. Rebuild the image after changing a
 Packages that Lyrical does not release yet (today only BehaviorTree.ROS2)
 are listed, pinned, in `docker/underlay.repos`. The image builds them into an
 underlay, `/opt/justina/underlay`, that every shell sources before the
-workspace. To do the same on a host without Docker:
+workspace. `docker/behaviortree_ros2.patch` fixes a BehaviorTree.ROS2 bug: a
+reused tree whose action node is halted before its new goal is accepted
+cancels the previous run's goal and throws "Goal handle is not known to this
+client". To do the same on a host without Docker:
 
 ```bash
 docker/build_underlay.sh ~/justina_underlay

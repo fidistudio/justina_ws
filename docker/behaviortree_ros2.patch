@@ -1,0 +1,53 @@
+diff --git a/behaviortree_ros2/include/behaviortree_ros2/bt_action_node.hpp b/behaviortree_ros2/include/behaviortree_ros2/bt_action_node.hpp
+index 11bfc96..1c7643e 100644
+--- a/behaviortree_ros2/include/behaviortree_ros2/bt_action_node.hpp
++++ b/behaviortree_ros2/include/behaviortree_ros2/bt_action_node.hpp
+@@ -15,6 +15,7 @@
+ 
+ #pragma once
+ 
++#include <cstdint>
+ #include <memory>
+ #include <string>
+ #include <optional>
+@@ -238,6 +239,7 @@ protected:
+ private:
+   std::shared_future<typename GoalHandle::SharedPtr> future_goal_handle_;
+   typename GoalHandle::SharedPtr goal_handle_;
++  std::uint64_t goal_generation_ = 0;
+ 
+   rclcpp::Time time_goal_sent_;
+   NodeStatus on_feedback_state_change_;
+@@ -395,6 +397,8 @@ inline NodeStatus RosActionNode<T>::tick()
+ 
+     goal_received_ = false;
+     future_goal_handle_ = {};
++    goal_handle_ = {};  // the last run's handle: halt() would cancel it
++    ++goal_generation_;
+     on_feedback_state_change_ = NodeStatus::RUNNING;
+     result_ = {};
+ 
+@@ -419,8 +423,10 @@ inline NodeStatus RosActionNode<T>::tick()
+           emitWakeUpSignal();
+         };
+     //--------------------
+-    goal_options.result_callback = [this](const WrappedResult& result) {
+-      if(goal_handle_->get_goal_id() == result.goal_id)
++    goal_options.result_callback = [this, generation = goal_generation_](
++                                       const WrappedResult& result) {
++      // Only the result of the current goal; it may come before goal_handle_ is set.
++      if(generation == goal_generation_)
+       {
+         RCLCPP_DEBUG(logger(), "result_callback");
+         result_ = result;
+@@ -547,6 +553,10 @@ inline void RosActionNode<T>::cancelGoal()
+       {
+         goal_handle_ = future_goal_handle_.get();
+         future_goal_handle_ = {};
++        if(!goal_handle_)
++        {
++          return;  // the server rejected the goal: nothing to cancel
++        }
+       }
+     }
+     else

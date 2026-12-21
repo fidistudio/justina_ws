@@ -57,8 +57,9 @@ ENV HF_HUB_OFFLINE=1
 
 # Packages that Lyrical does not release yet (BehaviorTree.ROS2), built from
 # source into an underlay below the workspace. Rebuilt only when
-# underlay.repos changes.
-COPY docker/underlay.repos docker/build_underlay.sh /tmp/underlay/
+# underlay.repos or the patch changes.
+COPY docker/underlay.repos docker/build_underlay.sh docker/behaviortree_ros2.patch \
+     /tmp/underlay/
 RUN apt-get update \
     && rosdep update --rosdistro "${ROS_DISTRO}" \
     && /tmp/underlay/build_underlay.sh /opt/justina/underlay \
