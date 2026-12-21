@@ -1,0 +1,34 @@
+# Parameters of the hri process: the Say and Listen Skills and the microphone.
+
+/hri/say:
+  ros__parameters:
+    backend: piper            # justina_hri.tts_backends entry point: piper or silent
+    voice_model: /opt/justina/voices/en_US-lessac-medium.onnx
+    phrases_file: phrases_en.yaml  # relative paths are looked up in share/justina_hri/config
+    audio_device: default     # sounddevice name or index, default, or null for no sound
+    volume: 1.0
+    length_scale: 1.0         # speaking speed: below 1 is faster
+
+/hri/listen:
+  ros__parameters:
+    backend: faster_whisper   # justina_hri.asr_backends entry point
+    device: auto              # auto: the GPU if CTranslate2 sees one, else the CPU
+    model_gpu: small          # medium if VRAM is left over
+    model_cpu: base.en        # the lightest that still gets short commands right
+    compute_type: int8
+    download_root: /opt/justina/models/whisper  # the image downloads both models here
+    language: en
+    beam_size: 1              # greedy: short commands, lowest latency
+    vad_threshold: 0.5        # Silero speech probability that starts an utterance
+    min_silence_ms: 700       # silence that ends it (a goal may ask for more)
+    max_utterance_s: 15.0
+    default_timeout_s: 8.0    # when a goal says 0: wait this long for speech to start
+    denoise: true             # noisereduce on each utterance before Whisper
+    match_threshold: 0.75     # below this a closed-set answer is NO_MATCH
+    ready_earcon: true        # two short tones when the robot starts listening
+    earcon_volume: 0.6
+    post_speech_margin_ms: 300  # ignore the microphone this long after Say talks
+
+/hri/audio_capture:
+  ros__parameters:
+    device: default           # sounddevice name or index, default, or null for no microphone

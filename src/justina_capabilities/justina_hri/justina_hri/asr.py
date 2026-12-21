@@ -1,0 +1,101 @@
+# Copyright 2026 Fidel Martinez
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
+"""Speech recognition backends: the Strategy that Listen picks by parameter."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+import math
+from typing import Any, Protocol
+
+import numpy as np
+
+
+@dataclass(frozen=True, slots=True)
+class Transcript:
+    """What was said and how sure the recognizer is, from 0 to 1."""
+
+    text: str
+    confidence: float
+
+
+class AsrBackend(Protocol):
+    """What Listen needs from a speech recognizer."""
+
+    description: str  # for the log: which model on which device
+
+    def load(self, params: Mapping[str, Any]) -> None:
+        """Load and warm up the model; raise if it cannot run."""
+
+    def transcribe(self, audio: np.ndarray, prompt: str | None) -> Transcript:
+        """Transcribe 16 kHz mono float32 audio; prompt hints at expected words."""
+
+    def unload(self) -> None:
+        """Free the model and its memory."""
+
+
+class FasterWhisperBackend:
+    """
+    Whisper through faster-whisper (CTranslate2).
+
+    With ``device: auto`` it takes the GPU when CTranslate2 sees one and the
+    model runs there, and otherwise falls back to the CPU with the smaller
+    model: the same parameters work on the Aurora, a laptop and the CI.
+    """
+
+    def __init__(self) -> None:
+        self.description = 'not loaded'
+        self._model = None
+        self._options: dict[str, Any] = {}
+
+    def load(self, params: Mapping[str, Any]) -> None:
+        import ctranslate2  # imported here: the package works without it
+
+        device = params['device']
+        if device == 'auto':
+            device = 'cuda' if ctranslate2.get_cuda_device_count() > 0 else 'cpu'
+        try:
+            self._load(device, params)
+        except (RuntimeError, ValueError, OSError) as error:  # e.g. no cuBLAS or cuDNN
+            if params['device'] != 'auto' or device == 'cpu':
+                raise
+            self._load('cpu', params)
+            self.description += f' (the GPU failed: {error})'
+
+    def _load(self, device: str, params: Mapping[str, Any]) -> None:
+        from faster_whisper import WhisperModel
+
+        name = params['model_gpu'] if device == 'cuda' else params['model_cpu']
+        self._model = WhisperModel(name, device=device, compute_type=params['compute_type'],
+                                   download_root=params['download_root'] or None)
+        self._options = {'language': params['language'] or None,
+                         'beam_size': params['beam_size']}
+        self.description = f'whisper {name} on {device}'
+        self.transcribe(np.zeros(16000, np.float32), None)  # warm-up; fails here, not later
+
+    def transcribe(self, audio: np.ndarray, prompt: str | None) -> Transcript:
+        segments, _info = self._model.transcribe(
+            audio, initial_prompt=prompt, condition_on_previous_text=False,
+            vad_filter=False, without_timestamps=True, **self._options)
+        segments = list(segments)  # the generator does the work
+        if not segments:
+            return Transcript('', 0.0)
+        text = ' '.join(segment.text.strip() for segment in segments).strip()
+        mean_logprob = sum(segment.avg_logprob for segment in segments) / len(segments)
+        return Transcript(text, math.exp(mean_logprob))
+
+    def unload(self) -> None:
+        self._model = None
+        self.description = 'not loaded'

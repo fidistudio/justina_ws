@@ -5,8 +5,8 @@
 #   docker compose build
 #   docker compose run --rm dev
 #
-# CUDA and TensorRT come in later, together with the first Skill that uses
-# the GPU.
+# The GPU is optional: with compose.nvidia.yaml the Skills that can use it
+# (Listen) run on CUDA; without it they fall back to the CPU.
 
 ARG ROS_DISTRO=lyrical
 FROM ros:${ROS_DISTRO}-ros-base
@@ -32,6 +32,28 @@ ARG PIPER_VOICE=en_US-lessac-medium
 RUN python3 -m pip install --no-cache-dir "piper-tts==${PIPER_VERSION}" \
     && python3 -m piper_tts.download_voices "${PIPER_VOICE}" \
        --download-dir /opt/justina/voices
+
+# Listen recognizes speech with faster-whisper (CTranslate2), which also
+# brings onnxruntime and the Silero VAD model. CTranslate2 loads cuBLAS and
+# cuDNN at run time when there is a GPU, so their pip wheels go in too (about
+# 2 GB) and ldconfig makes them visible. The models are downloaded now, so the
+# robot never downloads at run time; HF_HUB_OFFLINE keeps it that way.
+# A newer typing_extensions is needed and Debian's copy cannot be uninstalled,
+# hence the first --ignore-installed.
+ARG FASTER_WHISPER_VERSION=1.2.1
+ARG WHISPER_MODELS="small base.en"
+ENV JUSTINA_WHISPER_DIR=/opt/justina/models/whisper
+RUN python3 -m pip install --no-cache-dir --ignore-installed typing_extensions \
+    && python3 -m pip install --no-cache-dir "faster-whisper==${FASTER_WHISPER_VERSION}" \
+       nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*" \
+    && python3 -c "import nvidia.cublas.lib as b, nvidia.cudnn.lib as d; \
+print(b.__path__[0]); print(d.__path__[0])" > /etc/ld.so.conf.d/nvidia-pip.conf \
+    && ldconfig \
+    && for model in ${WHISPER_MODELS}; do \
+         python3 -c "from faster_whisper import download_model; \
+download_model('${model}', cache_dir='${JUSTINA_WHISPER_DIR}')"; \
+       done
+ENV HF_HUB_OFFLINE=1
 
 # Packages that Lyrical does not release yet (BehaviorTree.ROS2), built from
 # source into an underlay below the workspace. Rebuilt only when

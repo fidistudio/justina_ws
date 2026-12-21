@@ -45,5 +45,9 @@ setup(
             'piper = justina_hri.tts:PiperBackend',
             'silent = justina_hri.tts:SilentBackend',
         ],
+        # Listen picks its speech recognizer the same way.
+        'justina_hri.asr_backends': [
+            'faster_whisper = justina_hri.asr:FasterWhisperBackend',
+        ],
     },
 )

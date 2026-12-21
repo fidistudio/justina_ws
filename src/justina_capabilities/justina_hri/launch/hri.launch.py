@@ -12,29 +12,32 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Start the hri process with the Say Skill, configured and active by default."""
+
+"""Start the hri process: microphone, Say and Listen, configured and active by default."""
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
-from launch_ros.actions import LifecycleNode
+from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description() -> LaunchDescription:
-    default_params = PathJoinSubstitution([FindPackageShare('justina_hri'), 'config', 'say.yaml'])
+    default_params = PathJoinSubstitution([FindPackageShare('justina_hri'), 'config', 'hri.yaml'])
     return LaunchDescription([
         DeclareLaunchArgument('params_file', default_value=default_params,
-                              description='Parameters of the Say Skill'),
+                              description='Parameters of Say, Listen and the microphone'),
         DeclareLaunchArgument('autostart', default_value='true',
-                              description='Configure and activate Say right away'),
-        LifecycleNode(
+                              description='Configure and activate Say and Listen right away'),
+        # One process, several nodes, so this is a plain Node action: the
+        # process itself brings its Skills up when autostart is true. The
+        # nodes keep their own names (say, listen, audio_capture) under /hri.
+        Node(
             package='justina_hri',
             executable='hri',
-            name='say',
             namespace='hri',
             parameters=[LaunchConfiguration('params_file')],
-            autostart=LaunchConfiguration('autostart'),
+            arguments=['--autostart', LaunchConfiguration('autostart')],
             output='screen',
         ),
     ])

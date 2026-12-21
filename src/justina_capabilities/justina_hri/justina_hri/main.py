@@ -15,27 +15,51 @@
 
 """The hri process: the Skills that own the microphone and the speaker."""
 
+import argparse
+
+from justina_hri.audio_capture import AudioCapture
 from justina_hri.audio_sink import AudioSink
+from justina_hri.listen_server import ListenServer
 from justina_hri.say_server import SayServer
 import rclpy
 from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
+from rclpy.lifecycle import TransitionCallbackReturn
 
 
 def main(args: list[str] | None = None) -> None:
     rclpy.init(args=args)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--autostart', choices=('true', 'false'), default='false',
+                        help='configure and activate Say and Listen right away')
+    options = parser.parse_args(rclpy.utilities.remove_ros_args(args)[1:])
+
     sink = AudioSink()  # shared by every Skill of the process that plays sound
-    say = SayServer(sink)
-    # Several threads: a long sentence must not block cancels or transitions.
+    capture = AudioCapture()
+    skills = [SayServer(sink), ListenServer(sink)]
+    capture.start()
+    if options.autostart == 'true':
+        for skill in skills:
+            _bring_up(skill)
+    # Several threads: a long sentence or a transcription must not block
+    # cancels, transitions or the other Skill.
     executor = MultiThreadedExecutor()
-    executor.add_node(say)
+    for node in (capture, *skills):
+        executor.add_node(node)
     try:
         executor.spin()
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
+        capture.stop()
         sink.stop()
-        say.destroy_node()
+        for node in (capture, *skills):
+            node.destroy_node()
         rclpy.try_shutdown()
+
+
+def _bring_up(skill) -> None:
+    if skill.trigger_configure() == TransitionCallbackReturn.SUCCESS:
+        skill.trigger_activate()
 
 
 if __name__ == '__main__':

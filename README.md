@@ -31,11 +31,11 @@ src/
   justina_simulation/          Gazebo worlds and simulation
 ```
 
-The packages under `justina_behavior`, `justina_capabilities` and
-`justina_knowledge` are empty for now, except `justina_navigation`,
-`justina_skill_utils`, the Say Skill of `justina_hri` and a minimal
-executive (`justina_executive` and `justina_bt_nodes`); each one gets its
-code in its own step.
+Some packages under `justina_capabilities` are still empty: so far there are
+`justina_navigation`, `justina_skill_utils`, Say and Listen in `justina_hri`,
+the arena layer of `justina_knowledge` and a minimal executive
+(`justina_executive` and `justina_bt_nodes`); each one gets its code in its
+own step.
 
 ## Hardware contract
 
@@ -88,13 +88,14 @@ The map starts at that pose, so the start pose of `navigation.launch.py`
 (`x`, `y`, `yaw` in the map) stays 0 as long as the spawn pose does not change.
 A new world gets its entry in `spawn.yaml`.
 
-## Say
+## Say and Listen
 
 The Say Skill speaks with [Piper](https://github.com/OHF-Voice/piper1-gpl)
-on the CPU. It is a lifecycle node, `/hri/say`, in the `hri` process:
+on the CPU. It is a lifecycle node, `/hri/say`, in the `hri` process, next to
+Listen and the microphone node:
 
 ```bash
-ros2 launch justina_hri say.launch.py             # configures and activates it
+ros2 launch justina_hri hri.launch.py             # configures and activates Say and Listen
 ros2 action send_goal /hri/say justina_interfaces/action/Say \
     "{template_key: plan.goto, slots: [{key: location, value: kitchen}]}"
 ros2 action send_goal /hri/say justina_interfaces/action/Say "{text: 'Hello.'}"
@@ -102,7 +103,7 @@ ros2 topic echo /hri/said
 ```
 
 Phrases live in `justina_hri/config/phrases_en.yaml`, parameters in
-`say.yaml`. With `backend: silent` and `audio_device: null` it runs without
+`hri.yaml`. With `backend: silent` and `audio_device: null` it runs without
 Piper or a sound card, which is how CI tests it.
 
 The Docker image already has Piper and the default voice. Its sound goes to
@@ -119,6 +120,58 @@ python3 -m piper_tts.download_voices en_US-lessac-medium \
     --download-dir /opt/justina/voices
 ```
 
+Listen turns one phrase into text and, when asked, into a place, a name or a
+drink of the knowledge base. `/hri/audio_capture` publishes the microphone on
+`/hri/audio` in 32 ms blocks; Listen cuts the phrase with Silero VAD, cleans
+it with noisereduce and transcribes it with faster-whisper:
+
+```bash
+ros2 action send_goal --feedback /hri/listen justina_interfaces/action/Listen \
+    "{mode: 1, vocabulary_kind: locations, timeout_s: 8.0}"   # 1 = CLOSED_SET
+ros2 action send_goal /hri/listen justina_interfaces/action/Listen "{mode: 0}"   # free text
+ros2 topic echo /hri/listen/state
+```
+
+With `device: auto` Listen runs Whisper `small` on the GPU when CTranslate2
+sees one, and `base.en` on the CPU otherwise; the log says which. For the GPU,
+enter the container with the NVIDIA file:
+
+```bash
+docker compose -f compose.yaml -f compose.nvidia.yaml run --rm dev
+```
+
+The image already has faster-whisper, the CUDA libraries it loads and both
+models in `/opt/justina/models/whisper`. Closed-set answers need the
+knowledge base running, because the vocabulary comes from there. To run Listen
+on a host without Docker:
+
+```bash
+pip install --break-system-packages faster-whisper==1.2.1
+pip install --break-system-packages nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"  # GPU only
+```
+
+and set `download_root` to a folder of yours: the models download there the
+first time.
+
+## Knowledge base
+
+`justina_knowledge` is the single source of truth for rooms, places, objects
+and names. It reads the arena of the venue,
+`justina_knowledge/config/arenas/<venue>.yaml`, and serves:
+
+```bash
+ros2 launch justina_knowledge knowledge.launch.py   # venue:=biorobotics_lab
+ros2 service call /knowledge/resolve justina_interfaces/srv/Resolve \
+    "{kind: location, spoken: the refrigerator}"
+ros2 service call /knowledge/get_vocabulary justina_interfaces/srv/GetVocabulary \
+    "{kind: locations}"
+```
+
+Places have aliases ("refrigerator" is the fridge) and one or more
+navigation poses `[x, y, yaw]` in the map. The poses of `biorobotics_lab` were
+picked on `maps/biorobotics_lab`; after a new map, check them in RViz and
+edit the YAML. In a competition this file is rewritten in the Setup Days.
+
 ## Executive
 
 The executive serves `/executive/run_mission` (`justina_interfaces/RunMission`)
@@ -130,22 +183,28 @@ BT nodes live in `justina_bt_nodes`:
 | --- | --- |
 | `PrepareSkill skill state` | takes a Skill to `inactive` or `active` through its lifecycle, without blocking the tick |
 | `Say template_key slots text interrupt` | calls the Say Skill; activates it first if nobody did |
-| `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is `x;y;yaw` in the map |
+| `Listen mode vocabulary timeout_s` | calls the Listen Skill; outputs `text`, `entity_id`, `code` |
+| `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` |
+| `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
 
 Which lifecycle node is each Skill comes from `skills.<name>` in
 `justina_executive/config/executive.yaml`. The `demo` mission greets, drives
-to the hallway of the lab while saying so, and says it arrived:
+to the hallway of the lab while saying so, and says it arrived. The
+`voice_goto` mission asks where to go, listens for a place of the knowledge
+base ("the fridge", "the white table", "the entrance"...) and drives there:
 
 ```bash
-ros2 launch justina_executive demo.launch.py   # Gazebo, Nav2, Say and the executive
+ros2 launch justina_executive demo.launch.py   # Gazebo, Nav2, knowledge, hri, executive
 # once Nav2 says 'Managed nodes are active':
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: demo}"
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: voice_goto}"
 ros2 topic echo /executive/status
 ```
 
-Say starts unconfigured in the demo, so the mission's `PrepareSkill` is what
-brings it up. Each mission's tree is built the first time it runs and then
+Say and Listen start unconfigured in the demo, so the missions' `PrepareSkill`
+is what brings them up (Listen takes a few seconds: it loads Whisper). Each mission's tree is built the first time it runs and then
 reused, so restart the executive after editing a mission's XML. To watch the tree live, connect Groot2 to port 1667
 (`groot_port`, 0 turns it off).
 
