@@ -32,7 +32,8 @@ TEST(Missions, EveryTreeBuilds)
   rclcpp::init(0, nullptr);
   {
     auto node = std::make_shared<rclcpp::Node>("executive");
-    justina_bt_nodes::SkillRegistry registry{*node, {{"say", "/hri/say"}}, std::chrono::seconds{1}};
+    justina_bt_nodes::SkillRegistry registry{
+      *node, {{"say", "/hri/say"}, {"listen", "/hri/listen"}}, std::chrono::seconds{1}};
     BT::BehaviorTreeFactory factory;
     justina_bt_nodes::registerNodes(factory, node, registry);
 

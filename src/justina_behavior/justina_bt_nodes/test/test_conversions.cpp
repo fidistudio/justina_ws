@@ -17,9 +17,11 @@
 
 #include <cmath>
 
+#include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
 #include "justina_bt_nodes/say_action.hpp"
 
+using justina_bt_nodes::listenModeFromString;
 using justina_bt_nodes::parseSlots;
 
 TEST(ParseSlots, ReadsEveryPair)
@@ -61,4 +63,13 @@ TEST(ConvertPose, RejectsAnythingButThreeNumbers)
 {
   EXPECT_THROW(BT::convertFromString<geometry_msgs::msg::PoseStamped>("1.0;2.0"), BT::RuntimeError);
   EXPECT_ANY_THROW(BT::convertFromString<geometry_msgs::msg::PoseStamped>("a;b;c"));
+}
+
+TEST(ListenMode, ReadsTheThreeModes)
+{
+  using Goal = justina_interfaces::action::Listen::Goal;
+  EXPECT_EQ(listenModeFromString("free_text"), Goal::FREE_TEXT);
+  EXPECT_EQ(listenModeFromString("closed_set"), Goal::CLOSED_SET);
+  EXPECT_EQ(listenModeFromString("yes_no"), Goal::YES_NO);
+  EXPECT_FALSE(listenModeFromString("CLOSED_SET"));
 }

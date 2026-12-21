@@ -8,18 +8,23 @@
   <license>Apache-2.0</license>
 
   <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>audio_common_msgs</exec_depend>
   <exec_depend>justina_interfaces</exec_depend>
   <exec_depend>justina_skill_utils</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>portaudio19-dev</exec_depend>
+  <exec_depend>python3-noisereduce-pip</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-rapidfuzz-pip</exec_depend>
   <exec_depend>python3-sounddevice-pip</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>std_msgs</exec_depend>
-  <!-- Piper (piper-tts) has no rosdep key: docker/Dockerfile installs it
-       with pip, and the README explains how to install it on a host. -->
+  <!-- Piper (piper-tts) and faster-whisper have no rosdep key:
+       docker/Dockerfile installs them with pip, and the README explains how
+       to install them on a host. faster-whisper brings onnxruntime and the
+       Silero VAD model. -->
 
   <test_depend>action_msgs</test_depend>
   <test_depend>ament_copyright</test_depend>

@@ -8,12 +8,17 @@
 set -euo pipefail
 
 underlay=${1:-/opt/justina/underlay}
-repos="$(dirname "$(realpath "$0")")/underlay.repos"
+here="$(dirname "$(realpath "$0")")"
+repos="${here}/underlay.repos"
 
 mkdir -p "${underlay}/src"
 vcs import --input "${repos}" "${underlay}/src"
 # Only the library and its interfaces; the samples are not needed.
 touch "${underlay}/src/BehaviorTree.ROS2/btcpp_ros2_samples/COLCON_IGNORE"
+# RosActionNode keeps the last goal handle when a cached tree runs again, so
+# halting it before the new goal is accepted cancels the old one and throws
+# "Goal handle is not known to this client". Drop the patch once upstream fixes it.
+git -C "${underlay}/src/BehaviorTree.ROS2" apply "${here}/behaviortree_ros2.patch"
 
 # setup.bash reads unset variables.
 set +u

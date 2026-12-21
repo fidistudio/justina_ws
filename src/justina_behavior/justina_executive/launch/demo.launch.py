@@ -14,15 +14,19 @@
 
 
 r"""
-Everything the demo mission needs in Gazebo: simulation, Nav2, Say and the executive.
+Everything the missions need in Gazebo: simulation, Nav2, knowledge, hri and the executive.
 
     ros2 launch justina_executive demo.launch.py
     # once Nav2 is active (the robot shows up localized in RViz or the log
     # says 'Managed nodes are active'):
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: demo}"
+    # or, to tell Justina by voice where to go:
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: voice_goto}"
 
-Say starts unconfigured on purpose: the mission's PrepareSkill brings it up.
+Say and Listen start unconfigured on purpose: the missions' PrepareSkill
+brings them up. The knowledge base starts active, like Nav2.
 """
 
 from launch import LaunchDescription
@@ -44,7 +48,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument('world', default_value='biorobotics_lab',
                               description='Gazebo world'),
         DeclareLaunchArgument('venue', default_value='biorobotics_lab',
-                              description='Venue whose map Nav2 loads'),
+                              description='Venue: Nav2 map and knowledge base arena'),
         # Scoped, so that navigation's own launch arguments stay inside.
         GroupAction([
             include('justina_navigation', 'navigation.launch.py',
@@ -52,7 +56,11 @@ def generate_launch_description() -> LaunchDescription:
         ]),
         GroupAction([
             SetParameter('use_sim_time', True),
-            include('justina_hri', 'say.launch.py', autostart='false'),
+            include('justina_hri', 'hri.launch.py', autostart='false'),
+        ]),
+        GroupAction([
+            include('justina_knowledge', 'knowledge.launch.py',
+                    venue=LaunchConfiguration('venue'), use_sim_time='true'),
         ]),
         include('justina_executive', 'executive.launch.py', use_sim_time='true'),
     ])

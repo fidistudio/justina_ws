@@ -18,8 +18,10 @@
 #include <functional>
 
 #include "behaviortree_ros2/ros_node_params.hpp"
+#include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
 #include "justina_bt_nodes/prepare_skill.hpp"
+#include "justina_bt_nodes/resolve_location.hpp"
 #include "justina_bt_nodes/say_action.hpp"
 
 namespace justina_bt_nodes
@@ -35,8 +37,12 @@ void registerNodes(
   factory.registerNodeType<PrepareSkill>("PrepareSkill", std::ref(registry));
   factory.registerNodeType<SayAction>(
     "Say", BT::RosNodeParams{node, "/hri/say"}, std::ref(registry));
+  factory.registerNodeType<ListenAction>(
+    "Listen", BT::RosNodeParams{node, "/hri/listen"}, std::ref(registry));
   factory.registerNodeType<NavigateToAction>(
     "NavigateTo", BT::RosNodeParams{node, "/navigate_to_pose"});
+  factory.registerNodeType<ResolveLocation>(
+    "ResolveLocation", BT::RosNodeParams{node, "/knowledge/resolve"});
 }
 
 }  // namespace justina_bt_nodes

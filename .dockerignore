@@ -4,3 +4,4 @@
 !src/**/package.xml
 !docker/underlay.repos
 !docker/build_underlay.sh
+!docker/behaviortree_ros2.patch

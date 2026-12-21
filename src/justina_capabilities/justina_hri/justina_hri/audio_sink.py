@@ -39,6 +39,11 @@ class AudioSink:
         self._open = False
         self._sample_rate = 0
 
+    @property
+    def sample_rate(self) -> int:
+        """Sample rate of the open stream; 0 while closed."""
+        return self._sample_rate if self._open else 0
+
     def start(self, device: str, sample_rate: int) -> None:
         """Open the device; raise if it cannot be opened."""
         stream = None

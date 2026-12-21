@@ -1,0 +1,102 @@
+# Copyright 2026 Fidel Martinez
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
+"""Map what was heard to a knowledge base entity: 'the fridge' -> fridge."""
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+import re
+
+from rapidfuzz import fuzz
+
+YES = 'yes'
+NO = 'no'
+_YES_WORDS = frozenset({'yes', 'yeah', 'yep', 'correct', 'right', 'sure', 'affirmative'})
+_NO_WORDS = frozenset({'no', 'nope', 'wrong', 'incorrect', 'negative'})
+_NOT_A_LETTER = re.compile(r"[^a-z0-9' ]+")
+
+
+@dataclass(frozen=True, slots=True)
+class VocabEntry:
+    """One entity and every way to say it (display name and aliases)."""
+
+    entity_id: str
+    names: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Match:
+    entity_id: str
+    confidence: float  # from 0 to 1
+
+
+def normalize(text: str) -> str:
+    """Lower case, no punctuation, single spaces: 'The White-Table!' -> 'the white table'."""
+    text = text.lower().replace('_', ' ').replace('-', ' ')
+    return ' '.join(_NOT_A_LETTER.sub(' ', text).split())
+
+
+class VocabularyMatcher:
+    """
+    Compares a transcription with the vocabulary of one kind.
+
+    A name may appear anywhere in the sentence ("go to the fridge please"),
+    so the score is rapidfuzz's partial ratio. When two names score the same,
+    the longer one wins: "white table" beats "table".
+    """
+
+    def __init__(self, threshold: float) -> None:
+        self._threshold = threshold
+        self._vocabularies: dict[str, list[VocabEntry]] = {}
+
+    def __contains__(self, kind: str) -> bool:
+        return kind in self._vocabularies
+
+    def update(self, kind: str, entries: Iterable[VocabEntry]) -> None:
+        self._vocabularies[kind] = list(entries)
+
+    def forget(self, kinds: Iterable[str]) -> None:
+        for kind in kinds:
+            self._vocabularies.pop(kind, None)
+
+    def prompt(self, kind: str) -> str:
+        """Return the names of a kind, as a hint for the recognizer."""
+        names = (entry.names[0] for entry in self._vocabularies.get(kind, []) if entry.names)
+        return ', '.join(names)
+
+    def match(self, text: str, kind: str) -> Match | None:
+        """Return the best entity above the threshold, or None."""
+        heard = normalize(text)
+        if not heard:
+            return None
+        best: tuple[float, int, str] | None = None
+        for entry in self._vocabularies.get(kind, []):
+            for name in map(normalize, entry.names):
+                score = fuzz.partial_ratio(name, heard) / 100.0
+                candidate = (score, len(name), entry.entity_id)
+                if best is None or candidate[:2] > best[:2]:
+                    best = candidate
+        if best is None or best[0] < self._threshold:
+            return None
+        return Match(best[2], best[0])
+
+
+def match_yes_no(text: str) -> Match | None:
+    """Return yes or no when exactly one of them was said."""
+    words = set(normalize(text).split())
+    said_yes, said_no = bool(words & _YES_WORDS), bool(words & _NO_WORDS)
+    if said_yes == said_no:
+        return None
+    return Match(YES if said_yes else NO, 1.0)

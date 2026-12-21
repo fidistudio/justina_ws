@@ -25,6 +25,10 @@ plan.done:
   - "I have finished my task."
   - "Task complete."
 
+ask.where:
+  - "Where should I go?"
+  - "Where would you like me to go?"
+
 ask.repeat:
   - "Sorry, I did not understand. Could you repeat that, please?"
   - "Could you say that again, please?"

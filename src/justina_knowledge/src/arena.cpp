@@ -1,0 +1,170 @@
+// Copyright 2026 Fidel Martinez
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+
+#include "justina_knowledge/arena.hpp"
+
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "yaml-cpp/yaml.h"
+
+namespace justina_knowledge
+{
+
+namespace
+{
+
+// Fills the fields every entity shares. display_name defaults to the id.
+void readEntity(const YAML::Node & yaml, Entity & entity)
+{
+  entity.id = yaml["id"].as<std::string>();
+  entity.displayName = yaml["display_name"].as<std::string>(entity.id);
+  if (yaml["aliases"]) {
+    entity.aliases = yaml["aliases"].as<std::vector<std::string>>();
+  }
+}
+
+// A pose is written [x, y, yaw].
+std::vector<Pose2D> readPoses(const YAML::Node & yaml)
+{
+  std::vector<Pose2D> poses;
+  if (!yaml) {
+    return poses;
+  }
+  for (const auto & item : yaml) {
+    const auto values = item.as<std::vector<double>>();
+    if (values.size() != 3) {
+      throw std::runtime_error{"a pose is written [x, y, yaw]"};
+    }
+    poses.push_back({values[0], values[1], values[2]});
+  }
+  return poses;
+}
+
+template<typename T>
+std::vector<T> readList(const YAML::Node & yaml, void (* readExtra)(const YAML::Node &, T &))
+{
+  std::vector<T> items;
+  if (!yaml) {
+    return items;
+  }
+  for (const auto & item : yaml) {
+    T entity;
+    readEntity(item, entity);
+    if (readExtra != nullptr) {
+      readExtra(item, entity);
+    }
+    items.push_back(std::move(entity));
+  }
+  return items;
+}
+
+void readRoom(const YAML::Node & yaml, Room & room)
+{
+  room.searchPoses = readPoses(yaml["search_poses"]);
+}
+
+void readLocation(const YAML::Node & yaml, Location & location)
+{
+  location.roomId = yaml["room"].as<std::string>();
+  location.locationClass = yaml["class"].as<std::string>("");
+  location.navPoses = readPoses(yaml["nav_poses"]);
+  if (location.navPoses.empty()) {
+    throw std::runtime_error{"location '" + location.id + "' has no nav_poses"};
+  }
+}
+
+void readObject(const YAML::Node & yaml, ObjectType & object)
+{
+  object.categoryId = yaml["category"].as<std::string>();
+}
+
+// Person names may be plain strings: "- Alex".
+std::vector<Entity> readNames(const YAML::Node & yaml)
+{
+  std::vector<Entity> names;
+  if (!yaml) {
+    return names;
+  }
+  for (const auto & item : yaml) {
+    Entity name;
+    if (item.IsScalar()) {
+      name.displayName = item.as<std::string>();
+      name.id = name.displayName;
+    } else {
+      readEntity(item, name);
+    }
+    names.push_back(std::move(name));
+  }
+  return names;
+}
+
+template<typename T>
+std::set<std::string> uniqueIds(const std::vector<T> & entities, const char * kind)
+{
+  std::set<std::string> ids;
+  for (const auto & entity : entities) {
+    if (!ids.insert(entity.id).second) {
+      throw std::runtime_error{std::string{kind} + " id '" + entity.id + "' repeats"};
+    }
+  }
+  return ids;
+}
+
+void validate(const Arena & arena)
+{
+  const auto rooms = uniqueIds(arena.rooms, "room");
+  uniqueIds(arena.locations, "location");
+  const auto categories = uniqueIds(arena.categories, "category");
+  uniqueIds(arena.objects, "object");
+  uniqueIds(arena.personNames, "person name");
+  for (const auto & location : arena.locations) {
+    if (!rooms.contains(location.roomId)) {
+      throw std::runtime_error{
+              "location '" + location.id + "' is in unknown room '" + location.roomId + "'"};
+    }
+  }
+  for (const auto & object : arena.objects) {
+    if (!categories.contains(object.categoryId)) {
+      throw std::runtime_error{
+              "object '" + object.id + "' has unknown category '" + object.categoryId + "'"};
+    }
+  }
+}
+
+}  // namespace
+
+Arena loadArena(const std::filesystem::path & file)
+{
+  try {
+    const YAML::Node yaml = YAML::LoadFile(file.string());
+    Arena arena;
+    arena.frameId = yaml["frame_id"].as<std::string>("map");
+    arena.rooms = readList<Room>(yaml["rooms"], readRoom);
+    arena.locations = readList<Location>(yaml["locations"], readLocation);
+    arena.categories = readList<Entity>(yaml["categories"], nullptr);
+    arena.objects = readList<ObjectType>(yaml["objects"], readObject);
+    arena.personNames = readNames(yaml["person_names"]);
+    validate(arena);
+    return arena;
+  } catch (const std::exception & error) {
+    throw std::runtime_error{file.string() + ": " + error.what()};
+  }
+}
+
+}  // namespace justina_knowledge

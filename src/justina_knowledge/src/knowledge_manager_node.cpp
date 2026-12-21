@@ -1,0 +1,208 @@
+// Copyright 2026 Fidel Martinez
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+
+#include "justina_knowledge/knowledge_manager_node.hpp"
+
+#include <cmath>
+#include <cstddef>
+#include <exception>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "rclcpp_components/register_node_macro.hpp"
+
+namespace justina_knowledge
+{
+
+namespace
+{
+
+geometry_msgs::msg::PoseStamped toPoseStamped(const Pose2D & pose, const std::string & frameId)
+{
+  geometry_msgs::msg::PoseStamped stamped;
+  stamped.header.frame_id = frameId;  // stamp 0: the latest transform
+  stamped.pose.position.x = pose.x;
+  stamped.pose.position.y = pose.y;
+  stamped.pose.orientation.z = std::sin(pose.yaw / 2.0);
+  stamped.pose.orientation.w = std::cos(pose.yaw / 2.0);
+  return stamped;
+}
+
+// A frame per pose: the first one keeps the bare name, the rest get _2, _3...
+void addFrames(
+  const std::string & prefix, const Entity & entity, const std::vector<Pose2D> & poses,
+  const std::string & frameId, std::vector<geometry_msgs::msg::TransformStamped> & frames)
+{
+  for (std::size_t index = 0; index < poses.size(); ++index) {
+    const auto pose = toPoseStamped(poses[index], frameId);
+    geometry_msgs::msg::TransformStamped frame;
+    frame.header.frame_id = frameId;
+    frame.child_frame_id = prefix + entity.id + (index == 0 ? "" : "_" + std::to_string(index + 1));
+    frame.transform.translation.x = pose.pose.position.x;
+    frame.transform.translation.y = pose.pose.position.y;
+    frame.transform.rotation = pose.pose.orientation;
+    frames.push_back(std::move(frame));
+  }
+}
+
+}  // namespace
+
+KnowledgeManagerNode::KnowledgeManagerNode(const rclcpp::NodeOptions & options)
+: rclcpp_lifecycle::LifecycleNode("knowledge", options)
+{
+  declare_parameter("arena_file", std::string{});
+  declare_parameter("publish_tf", false);
+}
+
+KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_configure(
+  const rclcpp_lifecycle::State & /*state*/)
+{
+  const auto file = get_parameter("arena_file").as_string();
+  try {
+    m_world.emplace(loadArena(file));
+  } catch (const std::exception & error) {
+    RCLCPP_ERROR(get_logger(), "cannot load the arena: %s", error.what());
+    return CallbackReturn::FAILURE;
+  }
+  // Late readers still get the last announcement.
+  m_changedPublisher = create_publisher<KnowledgeChanged>(
+    "~/changed", rclcpp::QoS{1}.transient_local());
+  RCLCPP_INFO(get_logger(), "arena loaded from %s", file.c_str());
+  return CallbackReturn::SUCCESS;
+}
+
+KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_activate(
+  const rclcpp_lifecycle::State & state)
+{
+  LifecycleNode::on_activate(state);  // activates the publisher
+  m_resolveService = create_service<Resolve>(
+    "~/resolve", [this](
+      const std::shared_ptr<Resolve::Request> request,
+      std::shared_ptr<Resolve::Response> response) {onResolve(request, response);});
+  m_vocabularyService = create_service<GetVocabulary>(
+    "~/get_vocabulary", [this](
+      const std::shared_ptr<GetVocabulary::Request> request,
+      std::shared_ptr<GetVocabulary::Response> response) {onGetVocabulary(request, response);});
+
+  KnowledgeChanged changed;
+  changed.kinds = {"rooms", "locations", "persons", "objects", "drinks"};
+  changed.revision = ++m_revision;
+  m_changedPublisher->publish(changed);
+
+  if (get_parameter("publish_tf").as_bool()) {
+    publishPlaces();
+  }
+  return CallbackReturn::SUCCESS;
+}
+
+void KnowledgeManagerNode::publishPlaces()
+{
+  // The places never move while the node is active, so they go once to
+  // /tf_static (latched) and cost nothing after that.
+  std::vector<geometry_msgs::msg::TransformStamped> frames;
+  const auto & frameId = m_world->frameId();
+  for (const auto & entity : m_world->vocabulary(Kind::Locations)) {
+    addFrames("nav/", entity, m_world->resolve(Kind::Locations, entity.id)->navPoses, frameId,
+      frames);
+  }
+  for (const auto & entity : m_world->vocabulary(Kind::Rooms)) {
+    addFrames("room/", entity, m_world->resolve(Kind::Rooms, entity.id)->navPoses, frameId, frames);
+  }
+  const auto stamp = now();
+  for (auto & frame : frames) {
+    frame.header.stamp = stamp;
+  }
+  m_placesBroadcaster = std::make_unique<tf2_ros::StaticTransformBroadcaster>(*this);
+  m_placesBroadcaster->sendTransform(frames);
+  RCLCPP_INFO(get_logger(), "%zu places on /tf_static", frames.size());
+}
+
+KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_deactivate(
+  const rclcpp_lifecycle::State & state)
+{
+  m_placesBroadcaster.reset();
+  m_resolveService.reset();
+  m_vocabularyService.reset();
+  return LifecycleNode::on_deactivate(state);
+}
+
+KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_cleanup(
+  const rclcpp_lifecycle::State & /*state*/)
+{
+  release();
+  return CallbackReturn::SUCCESS;
+}
+
+KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_shutdown(
+  const rclcpp_lifecycle::State & /*state*/)
+{
+  release();
+  return CallbackReturn::SUCCESS;
+}
+
+void KnowledgeManagerNode::release()
+{
+  m_placesBroadcaster.reset();
+  m_resolveService.reset();
+  m_vocabularyService.reset();
+  m_changedPublisher.reset();
+  m_world.reset();
+}
+
+void KnowledgeManagerNode::onResolve(
+  const std::shared_ptr<Resolve::Request> request,
+  std::shared_ptr<Resolve::Response> response) const
+{
+  response->code = Resolve::Response::NOT_FOUND;
+  const auto kind = kindFromString(request->kind);
+  if (!kind) {
+    RCLCPP_WARN(get_logger(), "resolve: unknown kind '%s'", request->kind.c_str());
+    return;
+  }
+  const auto found = m_world->resolve(*kind, request->spoken);
+  if (!found) {
+    return;
+  }
+  response->code = Resolve::Response::OK;
+  response->entity_id = found->entityId;
+  response->display_name = found->displayName;
+  for (const auto & pose : found->navPoses) {
+    response->nav_poses.push_back(toPoseStamped(pose, m_world->frameId()));
+  }
+  response->has_manip_frame = false;  // comes with Manipulation
+}
+
+void KnowledgeManagerNode::onGetVocabulary(
+  const std::shared_ptr<GetVocabulary::Request> request,
+  std::shared_ptr<GetVocabulary::Response> response) const
+{
+  const auto kind = kindFromString(request->kind);
+  if (!kind) {
+    RCLCPP_WARN(get_logger(), "get_vocabulary: unknown kind '%s'", request->kind.c_str());
+    return;
+  }
+  for (const auto & entity : m_world->vocabulary(*kind)) {
+    justina_interfaces::msg::VocabularyEntry entry;
+    entry.id = entity.id;
+    entry.display_name = entity.displayName;
+    entry.aliases = entity.aliases;
+    response->entries.push_back(std::move(entry));
+  }
+}
+
+}  // namespace justina_knowledge
+
+RCLCPP_COMPONENTS_REGISTER_NODE(justina_knowledge::KnowledgeManagerNode)

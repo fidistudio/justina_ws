@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+<!--
+  Closes the voice loop in Gazebo (biorobotics_lab): Justina asks where to
+  go, listens for a place of the knowledge base, drives there while saying
+  so, and says that it arrived.
+
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: voice_goto}"
+
+  Places come from justina_knowledge (config/arenas/biorobotics_lab.yaml):
+  "the fridge", "the white table", "the entrance"... Listen matches what it
+  heard against their names and aliases, so any of them works.
+
+  AskWhere asks up to three times: when nobody answers or the answer is not
+  a known place, Justina says so and asks again.
+-->
+<root BTCPP_format="4" main_tree_to_execute="VoiceGoTo">
+  <BehaviorTree ID="VoiceGoTo">
+    <Sequence>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="say" state="active"/>
+        <PrepareSkill skill="listen" state="active"/>
+      </Parallel>
+      <SubTree ID="AskWhere" place="{place}"/>
+      <ResolveLocation spoken="{place}" pose="{goal}" display_name="{place_name}"/>
+      <Script code="slots := 'location=' .. place_name"/>
+      <Parallel success_count="-1" failure_count="1">
+        <Say template_key="plan.goto" slots="{slots}"/>
+        <NavigateTo goal="{goal}"/>
+      </Parallel>
+      <Say template_key="nav.arrived" slots="{slots}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="AskWhere">
+    <RetryUntilSuccessful num_attempts="3">
+      <Fallback>
+        <Sequence>
+          <Say template_key="ask.where"/>
+          <Listen mode="closed_set" vocabulary="locations" entity_id="{place}"/>
+        </Sequence>
+        <ForceFailure>
+          <Say template_key="ask.repeat"/>
+        </ForceFailure>
+      </Fallback>
+    </RetryUntilSuccessful>
+  </BehaviorTree>
+</root>

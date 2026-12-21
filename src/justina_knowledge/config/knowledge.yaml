@@ -1,0 +1,8 @@
+# Parameters of the knowledge base (node /knowledge). The launch file sets
+# arena_file from the venue argument.
+/knowledge:
+  ros__parameters:
+    # Put every place on /tf_static: nav/<location> is where the robot stands
+    # to reach it, room/<room> where it looks around the room. Add a TF
+    # display in RViz to check that the robot really goes there.
+    publish_tf: true
