@@ -23,9 +23,11 @@ from typing import Any, Protocol
 import numpy as np
 
 # Every WhisperModel this process created, by (name, device, compute type,
-# folder). Creating one per configure leaks VRAM (about 9 MiB a time with
-# CTranslate2 4.x), so cleanup only unloads the weights and the next
-# configure loads them back into the same model.
+# folder). Do not create a new one per configure: with CTranslate2 4.x each
+# new model leaks about 9 MiB of VRAM (196 to 362 MiB in 20 cycles), while
+# reusing one stays flat (206 MiB in cold) and reloads faster. So cleanup only
+# unloads the weights and the next configure loads them back into the same
+# model.
 _models: dict[tuple[str, str, str, str], Any] = {}
 
 
