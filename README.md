@@ -88,6 +88,14 @@ The map starts at that pose, so the start pose of `navigation.launch.py`
 (`x`, `y`, `yaw` in the map) stays 0 as long as the spawn pose does not change.
 A new world gets its entry in `spawn.yaml`.
 
+To check that the costmaps loaded `nav2.yaml` (without it they run on Nav2's
+defaults, a radius of 0.1 m and no laser):
+
+```bash
+ros2 param get /local_costmap/local_costmap robot_radius    # 0.27
+ros2 param get /global_costmap/global_costmap robot_radius  # 0.27
+```
+
 ## Say and Listen
 
 The Say Skill speaks with [Piper](https://github.com/OHF-Voice/piper1-gpl)

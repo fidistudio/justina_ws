@@ -12,7 +12,7 @@ rooms:
     display_name: lab
     aliases: [laboratory, biorobotics lab, robotics lab]
     search_poses:
-      - [-0.5, 0.0, 0.0]
+      - [0.0, 0.0, 0.0]
 
 locations:
   - id: hallway
@@ -21,42 +21,42 @@ locations:
     room: lab
     class: place
     nav_poses:
-      - [2.0, -1.2, 0.0]
+      - [2.5, -1.2, 0.0]
   - id: fridge
     display_name: fridge
     aliases: [refrigerator]
     room: lab
     class: appliance
     nav_poses:
-      - [-4.3, -1.7, -1.5708]
+      - [-3.8, -1.7, -1.5708]
   - id: white_table
     display_name: white table
     aliases: [table]
     room: lab
     class: table
     nav_poses:
-      - [0.13, 1.5, 1.5708]
+      - [0.63, 1.5, 1.5708]
   - id: desk
     display_name: computer desk
     aliases: [pc desk, computer]
     room: lab
     class: table
     nav_poses:
-      - [1.27, 1.5, 1.5708]
+      - [1.77, 1.5, 1.5708]
   - id: shelf
     display_name: shelf
     aliases: [bookshelf, shelves]
     room: lab
     class: shelf
     nav_poses:
-      - [-1.94, 1.4, 1.5708]
+      - [-1.44, 1.4, 1.5708]
   - id: entrance
     display_name: entrance
     aliases: [door, lab door, exit]
     room: lab
     class: door
     nav_poses:
-      - [3.9, 1.5, 1.0]
+      - [4.4, 1.5, 1.0]
 
 categories:
   - id: drinks
