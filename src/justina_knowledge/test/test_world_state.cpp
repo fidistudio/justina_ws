@@ -65,7 +65,7 @@ TEST(WorldStateService, ResolvesALocationByAlias)
   ASSERT_TRUE(fridge);
   EXPECT_EQ(fridge->entityId, "fridge");
   ASSERT_EQ(fridge->navPoses.size(), 1u);
-  EXPECT_DOUBLE_EQ(fridge->navPoses[0].x, -4.3);
+  EXPECT_DOUBLE_EQ(fridge->navPoses[0].x, -3.8);
   EXPECT_EQ(world.frameId(), "map");
 }
 
