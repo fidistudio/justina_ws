@@ -1,0 +1,5 @@
+# Parameters of the point cloud pipeline.
+/points_filter:
+  ros__parameters:
+    pixel_step: 4       # one of every 4 pixels per row and column: 2 cm apart at 3 m
+    body_padding: 0.05  # m around each link; covers noise and small errors of the TF

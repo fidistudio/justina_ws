@@ -33,17 +33,21 @@
   gz_type_name: "gz.msgs.LaserScan"
   direction: GZ_TO_ROS
 
+# Gazebo labels the images with the body of the camera (camera_link); their
+# pixels are in the optical frame, as in a real driver.
 - ros_topic_name: "/camera/color/image_raw"
   gz_topic_name: "/justina/camera/image"
   ros_type_name: "sensor_msgs/msg/Image"
   gz_type_name: "gz.msgs.Image"
   direction: GZ_TO_ROS
+  frame_id: "camera_color_optical_frame"
 
 - ros_topic_name: "/camera/depth/image_raw"
   gz_topic_name: "/justina/camera/depth_image"
   ros_type_name: "sensor_msgs/msg/Image"
   gz_type_name: "gz.msgs.Image"
   direction: GZ_TO_ROS
+  frame_id: "camera_color_optical_frame"
 
 - ros_topic_name: "/camera/color/camera_info"
   gz_topic_name: "/justina/camera/camera_info"
