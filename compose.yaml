@@ -15,6 +15,7 @@ services:
       - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
       - JUSTINA_MAPS_DIR=/justina_ws/maps  # save_map writes here; it survives --rm
       - PULSE_SERVER=unix:/run/pulse/native  # host PulseAudio or PipeWire
+      - FASTDDS_DEFAULT_PROFILES_FILE=/justina_ws/docker/fastdds.xml  # see the file
     devices:
       - /dev/dri:/dev/dri  # GPU rendering for Gazebo and RViz (Mesa: AMD or Intel)
     network_mode: host  # same DDS network as the robot and the laptop

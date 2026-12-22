@@ -10,7 +10,7 @@
   with action_msgs but never the ones typed with nav2_msgs or
   controller_manager_msgs. Disabling it keeps matching by type name and hash.
 
-  Used through FASTDDS_DEFAULT_PROFILES_FILE.
+  Used through FASTDDS_DEFAULT_PROFILES_FILE, which compose.yaml sets.
 -->
 <dds xmlns="http://www.eprosima.com">
   <profiles>

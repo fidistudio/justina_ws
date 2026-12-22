@@ -20,8 +20,6 @@
 #include <mutex>
 #include <string>
 
-#include "rclcpp/rclcpp.hpp"
-
 #include "behaviortree_ros2/bt_action_node.hpp"
 
 namespace justina_bt_nodes
@@ -46,36 +44,11 @@ public:
     if (this->client_instance_) {
       std::scoped_lock lock{BT::RosActionNode<ActionT>::getMutex()};
       this->client_instance_->callback_executor.spin_all(kDrainBudget);
-      if (this->status() == BT::NodeStatus::IDLE &&
-        !this->client_instance_->action_client->action_server_is_ready())
-      {
-        logWhatTheGraphSees();
-      }
     }
     return BT::RosActionNode<ActionT>::tick();
   }
 
 private:
-  // TEMPORARY diagnostic for SERVER_UNREACHABLE: what this process's graph
-  // sees of the action, next to what the client has matched. Remove before
-  // merging.
-  void logWhatTheGraphSees()
-  {
-    const auto node = this->node_.lock();
-    if (!node) {
-      return;
-    }
-    const std::string action = this->action_name_ + "/_action/";
-    RCLCPP_WARN(
-      node->get_logger(),
-      "%s: %s not ready. This process sees servers: send_goal=%zu cancel_goal=%zu "
-      "get_result=%zu; publishers: feedback=%zu status=%zu",
-      this->name().c_str(), this->action_name_.c_str(),
-      node->count_services(action + "send_goal"), node->count_services(action + "cancel_goal"),
-      node->count_services(action + "get_result"), node->count_publishers(action + "feedback"),
-      node->count_publishers(action + "status"));
-  }
-
   /// Upper bound on the time spent emptying the queue in one tick.
   static constexpr std::chrono::milliseconds kDrainBudget{5};
 };

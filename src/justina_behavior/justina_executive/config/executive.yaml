@@ -35,11 +35,6 @@
     # executive takes every Skill to its keep; during a mission, ReleaseSkill
     # does it for one Skill. Choose with profile:=<name> at launch.
     profile: default
-    # The hot and warm Skills load only once Nav2 is active (or after the
-    # timeout): loading models while Nav2 starts left some of its Actions
-    # undiscovered by the executive. Empty: load them right away.
-    apply_profile_after: /lifecycle_manager_navigation/is_active
-    apply_profile_timeout_s: 120
     profiles:
       default:                  # the voice demos in Gazebo
         say: hot

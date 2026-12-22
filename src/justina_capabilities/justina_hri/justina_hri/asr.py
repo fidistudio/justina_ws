@@ -111,9 +111,10 @@ class FasterWhisperBackend:
 
     def unload(self) -> None:
         if self._model is not None:
-            # Frees the weights but keeps the model for the next load (see
+            # Frees the weights without keeping a copy in RAM (to_cpu=False):
+            # the next load reads them from disk into the same model (see
             # _models). The CUDA context (a few hundred MB) stays while the
             # process lives.
-            self._model.model.unload_model()
+            self._model.model.unload_model(to_cpu=False)
         self._model = None
         self.description = 'not loaded'

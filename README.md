@@ -258,6 +258,12 @@ docker/build_underlay.sh ~/justina_underlay
 source ~/justina_underlay/install/setup.bash   # instead of /opt/ros/lyrical
 ```
 
+`compose.yaml` points Fast DDS at `docker/fastdds.xml`, which turns off type
+propagation. With it on, a lost TypeLookup reply at startup left some
+clients matched with only part of a server (the executive without NavigateTo,
+the spawner without `load_controller`). Outside Docker, export
+`FASTDDS_DEFAULT_PROFILES_FILE=<repo>/docker/fastdds.xml` too.
+
 Gazebo and RViz open windows on the host's display. Allow the container to
 use it once per session, on the host:
 

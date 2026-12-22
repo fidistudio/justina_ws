@@ -19,7 +19,6 @@
 #include "justina_bt_nodes/skill_registry.hpp"
 #include "justina_executive/mission_runner.hpp"
 #include "justina_executive/mission_server.hpp"
-#include "justina_executive/startup_gate.hpp"
 #include "rclcpp/rclcpp.hpp"
 
 namespace justina_executive
@@ -40,13 +39,8 @@ namespace justina_executive
 ///   profiles.<profile>.<name>  hot, warm or cold: what the Skill keeps loaded
 ///                         while no Task needs it (default cold)
 ///
-///   apply_profile_after   Trigger service that must answer success before the
-///                         hot and warm Skills load; empty: right away
-///                         (default /lifecycle_manager_navigation/is_active)
-///   apply_profile_timeout_s  load them anyway after this long (default 120)
-///
 /// While no mission runs, every tick also takes each Skill to the state its
-/// keep asks for, once apply_profile_after allows it.
+/// keep asks for.
 class ExecutiveNode : public rclcpp::Node
 {
 public:
@@ -56,7 +50,6 @@ private:
   justina_bt_nodes::SkillRegistry m_registry;
   MissionRunner m_runner;
   MissionServer m_missionServer;
-  StartupGate m_startupGate;
   rclcpp::TimerBase::SharedPtr m_timer;
 };
 
