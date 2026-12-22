@@ -97,5 +97,9 @@ class FasterWhisperBackend:
         return Transcript(text, math.exp(mean_logprob))
 
     def unload(self) -> None:
+        if self._model is not None:
+            # Frees the weights now, even if something still holds the model.
+            # The CUDA context (a few hundred MB) stays while the process lives.
+            self._model.model.unload_model()
         self._model = None
         self.description = 'not loaded'
