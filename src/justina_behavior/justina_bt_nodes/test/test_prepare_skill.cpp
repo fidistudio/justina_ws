@@ -43,7 +43,7 @@ protected:
   PrepareSkillTest()
   : m_skill{std::make_shared<rclcpp_lifecycle::LifecycleNode>("fake_skill")},
     m_executive{std::make_shared<rclcpp::Node>("executive")},
-    m_registry{*m_executive, {{"fake", "/fake_skill"}}, 5s}
+    m_registry{*m_executive, {{"fake", {.lifecycleNode = "/fake_skill"}}}, 0, 5s}
   {
     m_executor.add_node(m_skill->get_node_base_interface());
     m_executor.add_node(m_executive);

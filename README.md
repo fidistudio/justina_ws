@@ -188,13 +188,28 @@ BT nodes live in `justina_bt_nodes`:
 | Node | Does |
 | --- | --- |
 | `PrepareSkill skill state` | takes a Skill to `inactive` or `active` through its lifecycle, without blocking the tick |
+| `ReleaseSkill skill` | hands a Skill back to its profile's keep (hot, warm or cold) once no Task needs it |
 | `Say template_key slots text interrupt` | calls the Say Skill; activates it first if nobody did |
 | `Listen mode vocabulary timeout_s` | calls the Listen Skill; outputs `text`, `entity_id`, `code` |
 | `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
 
-Which lifecycle node is each Skill comes from `skills.<name>` in
-`justina_executive/config/executive.yaml`. The `demo` mission greets, drives
+Which lifecycle node is each Skill, and the VRAM its model takes, comes from
+`skills.<name>` in `justina_executive/config/executive.yaml`. The same file
+has one profile per test (`profile:=<name>` at launch) that says what each
+Skill keeps while no Task needs it:
+
+| Keep | State | Next use |
+| --- | --- | --- |
+| `hot` | Active all the time | immediate |
+| `warm` | Inactive: model loaded | milliseconds (activate) |
+| `cold` | Unconfigured: model freed | seconds (configure loads the model) |
+
+While no mission runs, the executive takes every Skill to its keep; during a
+mission, `ReleaseSkill` does it for one Skill. Before loading a Skill that
+does not fit in `vram_budget_mb`, the executive unloads Inactive Skills that
+are not hot. The `vram_mb` values are estimates until they are measured on
+the Aurora. The `demo` mission greets, drives
 to the hallway of the lab while saying so, and says it arrived. The
 `voice_goto` mission asks where to go, listens for a place of the knowledge
 base ("the fridge", "the white table", "the entrance"...) and drives there:
@@ -209,8 +224,10 @@ ros2 action send_goal /executive/run_mission \
 ros2 topic echo /executive/status
 ```
 
-Say and Listen start unconfigured in the demo, so the missions' `PrepareSkill`
-is what brings them up (Listen takes a few seconds: it loads Whisper). Each mission's tree is built the first time it runs and then
+Say and Listen start unconfigured in the demo and the executive brings them
+to the profile's keep: with `profile:=default` Say is hot and Listen warm, so
+Whisper loads while Nav2 starts; with `profile:=low_vram` Listen is cold and
+the mission's `PrepareSkill` loads it (a few seconds). Each mission's tree is built the first time it runs and then
 reused, so restart the executive after editing a mission's XML. To watch the tree live, connect Groot2 to port 1667
 (`groot_port`, 0 turns it off).
 
@@ -240,6 +257,12 @@ client". To do the same on a host without Docker:
 docker/build_underlay.sh ~/justina_underlay
 source ~/justina_underlay/install/setup.bash   # instead of /opt/ros/lyrical
 ```
+
+`compose.yaml` points Fast DDS at `docker/fastdds.xml`, which turns off type
+propagation. With it on, a lost TypeLookup reply at startup left some
+clients matched with only part of a server (the executive without NavigateTo,
+the spawner without `load_controller`). Outside Docker, export
+`FASTDDS_DEFAULT_PROFILES_FILE=<repo>/docker/fastdds.xml` too.
 
 Gazebo and RViz open windows on the host's display. Allow the container to
 use it once per session, on the host:

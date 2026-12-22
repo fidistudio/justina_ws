@@ -20,6 +20,7 @@ add_library(${PROJECT_NAME} SHARED
   src/navigate_to_action.cpp
   src/prepare_skill.cpp
   src/register_nodes.cpp
+  src/release_skill.cpp
   src/resolve_location.cpp
   src/say_action.cpp
   src/skill_lifecycle_client.cpp
@@ -73,6 +74,9 @@ if(BUILD_TESTING)
 
   ament_add_gtest(test_prepare_skill test/test_prepare_skill.cpp)
   target_link_libraries(test_prepare_skill ${PROJECT_NAME} rclcpp_lifecycle::rclcpp_lifecycle)
+
+  ament_add_gtest(test_skill_policy test/test_skill_policy.cpp)
+  target_link_libraries(test_skill_policy ${PROJECT_NAME} rclcpp_lifecycle::rclcpp_lifecycle)
 endif()
 
 ament_package()

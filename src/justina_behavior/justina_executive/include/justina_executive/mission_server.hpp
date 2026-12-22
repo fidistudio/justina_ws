@@ -45,6 +45,9 @@ public:
   /// Advances the current mission one tick and ends its Goal when it is over.
   void tick();
 
+  /// True from the moment a Goal is accepted until it ends.
+  [[nodiscard]] bool isRunning() const noexcept;
+
 private:
   using RunMission = justina_interfaces::action::RunMission;
   using GoalHandle = rclcpp_action::ServerGoalHandle<RunMission>;

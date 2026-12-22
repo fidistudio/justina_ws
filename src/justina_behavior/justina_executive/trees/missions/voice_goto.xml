@@ -13,6 +13,10 @@
 
   AskWhere asks up to three times: when nobody answers or the answer is not
   a known place, Justina says so and asks again.
+
+  ReleaseSkill hands Listen back to the profile as soon as the answer is in
+  (cold in low_vram frees Whisper while the robot drives), and Say at the
+  end. If the mission fails before that, the executive does it once idle.
 -->
 <root BTCPP_format="4" main_tree_to_execute="VoiceGoTo">
   <BehaviorTree ID="VoiceGoTo">
@@ -22,6 +26,7 @@
         <PrepareSkill skill="listen" state="active"/>
       </Parallel>
       <SubTree ID="AskWhere" place="{place}"/>
+      <ReleaseSkill skill="listen"/>
       <ResolveLocation spoken="{place}" pose="{goal}" display_name="{place_name}"/>
       <Script code="slots := 'location=' .. place_name"/>
       <Parallel success_count="-1" failure_count="1">
@@ -29,6 +34,7 @@
         <NavigateTo goal="{goal}"/>
       </Parallel>
       <Say template_key="nav.arrived" slots="{slots}"/>
+      <ReleaseSkill skill="say"/>
     </Sequence>
   </BehaviorTree>
 
