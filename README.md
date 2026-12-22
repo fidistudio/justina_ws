@@ -32,8 +32,8 @@ src/
 ```
 
 Some packages under `justina_capabilities` are still empty: so far there are
-`justina_navigation`, `justina_skill_utils`, Say and Listen in `justina_hri`,
-the arena layer of `justina_knowledge` and a minimal executive
+`justina_navigation`, `justina_skill_utils`, `justina_gaze`, Say and Listen in
+`justina_hri`, the arena layer of `justina_knowledge` and a minimal executive
 (`justina_executive` and `justina_bt_nodes`); each one gets its code in its
 own step.
 
@@ -186,6 +186,34 @@ robot stands to reach it and `room/<room>` where it looks around the room.
 Add a TF display in RViz to see them on the map and check that the robot
 really goes there.
 
+## Gaze
+
+Gaze (`/gaze`, C++) is the only node that moves the head. It serves one Goal
+at a time: a Goal with equal or higher priority replaces the current one, a
+lower one is rejected.
+
+| Mode | Looks at | Ends |
+| --- | --- | --- |
+| 0 `FIXED` | the given `pan` and `tilt` | when it gets there |
+| 1 `LOOK_AT_POINT` | `point`, in any frame | when it gets there |
+| 2 `TRACK_PERSON` | the head of `person_id` in `/perception/people` | `TARGET_LOST` after 2 s without the person |
+| 3 `LOOK_AT_NAV_GOAL` | the end of Nav2's `/plan` | when canceled or replaced |
+| 4 `LOOK_ALONG_PATH` | the floor 1.5 m ahead on `/plan`; without a plan, where the base moves | when canceled or replaced |
+| 5 `SCAN` | one sweep between the pan limits at `tilt` | at the end of the sweep |
+| 6 `GUIDE` | the path, with a glance at `person_id` every 3 s | when canceled or replaced |
+
+After a Goal succeeds the head stays there for `hold_time_s` (10 s), so the
+Task can use the camera, and then goes back to `idle_pose`. When a Goal is
+canceled or loses its target it goes back at once. The parameters are in
+`justina_gaze/config/gaze.yaml`. The executive starts Gaze with the missions;
+to try it alone, with Gazebo running:
+
+```bash
+ros2 launch justina_gaze gaze.launch.py use_sim_time:=true
+ros2 action send_goal --feedback /gaze justina_interfaces/action/Gaze \
+    "{mode: 1, point: {header: {frame_id: base_footprint}, point: {x: 1.0, y: 1.0, z: 0.8}}}"
+```
+
 ## Executive
 
 The executive serves `/executive/run_mission` (`justina_interfaces/RunMission`)
@@ -200,7 +228,12 @@ BT nodes live in `justina_bt_nodes`:
 | `Say template_key slots text interrupt` | calls the Say Skill; activates it first if nobody did |
 | `Listen mode vocabulary timeout_s` | calls the Listen Skill; outputs `text`, `entity_id`, `code` |
 | `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` |
+| `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
+
+A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`
+(`trees/subtrees/navigate.xml`), which runs `NavigateTo` with the head looking
+along the path.
 
 Which lifecycle node is each Skill, and the VRAM its model takes, comes from
 `skills.<name>` in `justina_executive/config/executive.yaml`. The same file

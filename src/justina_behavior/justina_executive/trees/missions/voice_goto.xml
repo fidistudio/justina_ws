@@ -19,6 +19,8 @@
   end. If the mission fails before that, the executive does it once idle.
 -->
 <root BTCPP_format="4" main_tree_to_execute="VoiceGoTo">
+  <include path="../subtrees/navigate.xml"/>
+
   <BehaviorTree ID="VoiceGoTo">
     <Sequence>
       <Parallel success_count="-1" failure_count="1">
@@ -31,7 +33,7 @@
       <Script code="slots := 'location=' .. place_name"/>
       <Parallel success_count="-1" failure_count="1">
         <Say template_key="plan.goto" slots="{slots}"/>
-        <NavigateTo goal="{goal}"/>
+        <SubTree ID="Navigate" goal="{goal}"/>
       </Parallel>
       <Say template_key="nav.arrived" slots="{slots}"/>
       <ReleaseSkill skill="say"/>

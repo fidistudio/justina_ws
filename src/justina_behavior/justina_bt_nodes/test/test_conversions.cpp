@@ -17,10 +17,12 @@
 
 #include <cmath>
 
+#include "justina_bt_nodes/gaze_action.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
 #include "justina_bt_nodes/say_action.hpp"
 
+using justina_bt_nodes::gazeModeFromString;
 using justina_bt_nodes::listenModeFromString;
 using justina_bt_nodes::parseSlots;
 
@@ -72,4 +74,24 @@ TEST(ListenMode, ReadsTheThreeModes)
   EXPECT_EQ(listenModeFromString("closed_set"), Goal::CLOSED_SET);
   EXPECT_EQ(listenModeFromString("yes_no"), Goal::YES_NO);
   EXPECT_FALSE(listenModeFromString("CLOSED_SET"));
+}
+
+TEST(ConvertPoint, ReadsXYZInTheMapFrame)
+{
+  const auto point = BT::convertFromString<geometry_msgs::msg::PointStamped>("2.0;-1.5;0.8");
+  EXPECT_EQ(point.header.frame_id, "map");
+  EXPECT_DOUBLE_EQ(point.point.x, 2.0);
+  EXPECT_DOUBLE_EQ(point.point.y, -1.5);
+  EXPECT_DOUBLE_EQ(point.point.z, 0.8);
+  EXPECT_THROW(
+    BT::convertFromString<geometry_msgs::msg::PointStamped>("1.0;2.0"), BT::RuntimeError);
+}
+
+TEST(GazeMode, ReadsTheNames)
+{
+  using Goal = justina_interfaces::action::Gaze::Goal;
+  EXPECT_EQ(gazeModeFromString("fixed"), Goal::FIXED);
+  EXPECT_EQ(gazeModeFromString("look_along_path"), Goal::LOOK_ALONG_PATH);
+  EXPECT_EQ(gazeModeFromString("guide"), Goal::GUIDE);
+  EXPECT_FALSE(gazeModeFromString("LOOK_ALONG_PATH"));
 }

@@ -19,6 +19,9 @@
         node: /hri/listen
         vram_mb: 500            # Whisper small int8 on CUDA: 288 MiB measured after a
                                 # transcription (RTX 5080); margin for the peak of a long one
+      gaze:
+        node: /gaze
+        vram_mb: 0              # no model, only the CPU
 
     # VRAM the loaded Skills may take together. Before loading a Skill that
     # does not fit, the executive unloads Inactive Skills that are not hot.
@@ -37,8 +40,10 @@
     profile: default
     profiles:
       default:                  # the voice demos in Gazebo
+        gaze: hot
         say: hot
         listen: warm
       low_vram:                 # frees Whisper between uses
+        gaze: hot
         say: warm
         listen: cold

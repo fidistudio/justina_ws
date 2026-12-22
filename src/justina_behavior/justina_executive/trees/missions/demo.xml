@@ -12,6 +12,8 @@
   biorobotics_lab); NavigateTo also takes a pose written x;y;yaw.
 -->
 <root BTCPP_format="4" main_tree_to_execute="Demo">
+  <include path="../subtrees/navigate.xml"/>
+
   <BehaviorTree ID="Demo">
     <Sequence>
       <PrepareSkill skill="say" state="active"/>
@@ -19,7 +21,7 @@
       <Say template_key="greet.start"/>
       <Parallel success_count="-1" failure_count="1">
         <Say template_key="plan.goto" slots="location=hallway"/>
-        <NavigateTo goal="{goal}"/>
+        <SubTree ID="Navigate" goal="{goal}"/>
       </Parallel>
       <Say template_key="nav.arrived" slots="location=hallway"/>
       <ReleaseSkill skill="say"/>
