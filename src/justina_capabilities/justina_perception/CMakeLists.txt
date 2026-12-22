@@ -1,6 +1,12 @@
 cmake_minimum_required(VERSION 3.20)
 project(justina_perception LANGUAGES CXX)
 
+# geometric_shapes looks for Boost: use the config file that Boost installs, not
+# the FindBoost module, which CMake 3.30 removed.
+if(POLICY CMP0167)
+  cmake_policy(SET CMP0167 NEW)
+endif()
+
 find_package(ament_cmake REQUIRED)
 find_package(Eigen3 REQUIRED)
 find_package(geometric_shapes REQUIRED)
