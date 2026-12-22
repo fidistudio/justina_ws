@@ -32,14 +32,15 @@ src/
 ```
 
 Some packages under `justina_capabilities` are still empty: so far there are
-`justina_navigation`, `justina_skill_utils`, `justina_gaze`, Say and Listen in
+`justina_navigation`, `justina_skill_utils`, `justina_gaze`, the point cloud
+filter of `justina_perception`, Say and Listen in
 `justina_hri`, the arena layer of `justina_knowledge` and a minimal executive
 (`justina_executive` and `justina_bt_nodes`); each one gets its code in its
 own step.
 
 ## Hardware contract
 
-Everything above the hardware layer talks to the base through these topics
+Everything above the hardware layer talks to the robot through these topics
 and frames, the same in Gazebo and on the real Robotino:
 
 | Interface | Topic | Type |
@@ -47,6 +48,8 @@ and frames, the same in Gazebo and on the real Robotino:
 | Velocity command | `/base/cmd_vel` | `geometry_msgs/TwistStamped` |
 | Odometry, `odom -> base_footprint` | `/base/odom` | `nav_msgs/Odometry` |
 | Laser, frame `laser_link`, +-90 degrees | `/base/scan` | `sensor_msgs/LaserScan` |
+| Depth of the head camera, frame `camera_color_optical_frame` | `/camera/depth/image_raw` | `sensor_msgs/Image` |
+| Its calibration | `/camera/color/camera_info` | `sensor_msgs/CameraInfo` |
 | Emergency stop (true = pressed) | `/base/emergency_stop` | `std_msgs/Bool` |
 
 Only `twist_mux` (started by `justina_bringup`) publishes `/base/cmd_vel`. Its
@@ -95,6 +98,29 @@ defaults, a radius of 0.1 m and no laser):
 ros2 param get /local_costmap/local_costmap robot_radius    # 0.27
 ros2 param get /global_costmap/global_costmap robot_radius  # 0.27
 ```
+
+### What the head camera adds
+
+The laser sees only a plane 20 cm above the floor. `points_filter`
+(`justina_perception`, started by `navigation.launch.py`) turns the depth image
+of the head camera into `/perception/points_filtered`: one of every 4 pixels
+per row and column, without the points of the robot itself. The body comes from
+the collision meshes of the URDF, one box per link plus 5 cm.
+
+The `voxel_layer` of both costmaps marks what that cloud has between 8 cm and
+1.6 m of height, such as table tops and low boxes. The floor is not marked, but
+seeing it clears what is gone. What leaves the view of the camera stays marked
+until the head looks there again, so drive with Gaze in `LOOK_ALONG_PATH`, as
+the `Navigate` subtree does. `collision_monitor` still brakes with the laser only.
+
+```bash
+ros2 topic hz /perception/points_filtered
+ros2 param get /local_costmap/local_costmap plugins   # must list voxel_layer
+```
+
+In RViz, add a PointCloud2 display of `/perception/points_filtered` (best
+effort) to see it over the costmaps. The parameters are in
+`justina_perception/config/perception.yaml` and `nav2.yaml`.
 
 ## Say and Listen
 

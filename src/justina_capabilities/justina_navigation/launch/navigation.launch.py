@@ -24,6 +24,9 @@ $JUSTINA_MAPS_DIR, or ~/justina_maps when it is unset.
 Every node runs in one process, the 'navigation' container, with
 intra-process communication. One lifecycle manager brings them up in order
 and watches them through bonds; stability_guard is one of them.
+
+The head camera feeds the costmaps through justina_perception, in its own
+process: if it stops, Nav2 goes on with the laser.
 """
 
 import os
@@ -146,6 +149,14 @@ def generate_launch_description():
             launch_configurations={'world': LaunchConfiguration('world')},
             condition=IfCondition(EqualsSubstitution(hardware, 'gazebo')),
         ),
+        GroupAction([
+            IncludeLaunchDescription(
+                PathJoinSubstitution(
+                    [FindPackageShare('justina_perception'), 'launch', 'perception.launch.py']),
+                launch_arguments={
+                    'use_sim_time': EqualsSubstitution(hardware, 'gazebo')}.items(),
+            ),
+        ]),
         SetParameter('use_sim_time', EqualsSubstitution(hardware, 'gazebo')),
         ComposableNodeContainer(
             name='navigation',
