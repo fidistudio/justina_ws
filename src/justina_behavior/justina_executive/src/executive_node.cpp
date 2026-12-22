@@ -94,11 +94,15 @@ ExecutiveNode::ExecutiveNode(const rclcpp::NodeOptions & options)
     std::chrono::seconds{declare_parameter<int>("transition_timeout_s", 60)}},
   m_runner{*this, m_registry, static_cast<unsigned>(declare_parameter<int>("groot_port", 1667))},
   m_missionServer{*this, m_runner, declareMissionsDir(*this)},
+  m_startupGate{*this,
+    declare_parameter<std::string>(
+      "apply_profile_after", "/lifecycle_manager_navigation/is_active"),
+    std::chrono::seconds{declare_parameter<int>("apply_profile_timeout_s", 120)}},
   m_timer{create_wall_timer(
       std::chrono::milliseconds {declare_parameter<int>("tick_period_ms", 50)},
       [this] {
         m_missionServer.tick();
-        if (!m_missionServer.isRunning()) {
+        if (!m_missionServer.isRunning() && m_startupGate.isOpen()) {
           m_registry.applyProfile();
         }
       })}

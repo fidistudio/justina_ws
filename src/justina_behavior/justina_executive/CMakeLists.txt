@@ -9,6 +9,7 @@ find_package(justina_interfaces REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_action REQUIRED)
 find_package(rclcpp_components REQUIRED)
+find_package(std_srvs REQUIRED)
 
 set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
 
@@ -18,6 +19,7 @@ add_library(executive_component SHARED
   src/executive_node.cpp
   src/mission_runner.cpp
   src/mission_server.cpp
+  src/startup_gate.cpp
 )
 target_compile_features(executive_component PUBLIC cxx_std_20)
 target_compile_options(executive_component PRIVATE ${warnings})
@@ -31,6 +33,7 @@ target_link_libraries(executive_component PUBLIC
   rclcpp::rclcpp
   rclcpp_action::rclcpp_action
   rclcpp_components::component
+  ${std_srvs_TARGETS}
   ${justina_interfaces_TARGETS}
 )
 rclcpp_components_register_node(executive_component
