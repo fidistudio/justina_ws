@@ -152,6 +152,9 @@ def generate_launch_description():
             namespace='',
             package='rclcpp_components',
             executable='component_container_isolated',
+            # controller_server and planner_server create their costmaps inside, so
+            # a component's own parameters never reach them; the container's do.
+            parameters=[params],
             composable_node_descriptions=[*managed, lifecycle_manager],
             output='screen',
         ),
