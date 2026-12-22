@@ -94,7 +94,7 @@ private:
   rclcpp::Time m_arrival;             // when the last command should be done
   bool m_isClipped{false};
   std::optional<PanTilt> m_lastMoved;  // position when the head last moved
-  rclcpp::Time m_lastMovedTime;
+  rclcpp::Time m_lastMovedTime{m_arrival};
 };
 
 }  // namespace justina_gaze

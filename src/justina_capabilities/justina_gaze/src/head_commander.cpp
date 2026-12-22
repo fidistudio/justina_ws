@@ -55,8 +55,7 @@ HeadCommander::HeadCommander(
   m_subscription{node.create_subscription<JointState>(
       "joint_states", rclcpp::SensorDataQoS{}.keep_last(1),
       [this](const JointState & jointState) {storePosition(jointState);})},
-  m_arrival{node.now()},
-  m_lastMovedTime{node.now()}
+  m_arrival{node.now()}
 {
 }
 
