@@ -1,0 +1,26 @@
+# Parameters of the Gaze Skill (node /gaze).
+/gaze:
+  ros__parameters:
+    pan_joint: head_pan_joint
+    tilt_joint: head_tilt_joint
+    neck_frame: neck_link             # does not move with the head
+    tilt_frame: head_frame_link
+    camera_frame: camera_color_frame  # x along the optical axis
+    base_frame: base_footprint
+    fixed_frame: odom                 # where LOOK_AT_POINT keeps its point
+
+    # Radians; pan grows to the left and tilt upwards. Pan is the limit of the
+    # URDF. TODO(robot): check the tilt limits and the speed on the real head.
+    pan_limits: [-1.57, 1.57]
+    tilt_limits: [-0.9, 0.5]
+    idle_pose: [0.0, -0.3]            # pan and tilt while nobody asks for anything
+    max_velocity: 1.0                 # rad/s
+    tolerance: 0.05                   # rad; closer than this, the head is on target
+
+    track_rate_hz: 10.0
+    path_lookahead_m: 1.5             # LOOK_ALONG_PATH and GUIDE
+    glance_period_s: 3.0              # GUIDE: time between two glances at the person
+    glance_duration_s: 0.5            # GUIDE: counted once the head is on the person
+    target_lost_timeout_s: 2.0        # time without the target before TARGET_LOST
+    stuck_timeout_s: 2.0              # head not moving nor on target: abort the Goal
+    hold_time_s: 10.0                 # after a Goal succeeds, time before going idle

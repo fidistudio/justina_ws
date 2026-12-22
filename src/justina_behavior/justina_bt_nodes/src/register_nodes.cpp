@@ -18,6 +18,7 @@
 #include <functional>
 
 #include "behaviortree_ros2/ros_node_params.hpp"
+#include "justina_bt_nodes/gaze_action.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
 #include "justina_bt_nodes/prepare_skill.hpp"
@@ -41,6 +42,8 @@ void registerNodes(
     "Say", BT::RosNodeParams{node, "/hri/say"}, std::ref(registry));
   factory.registerNodeType<ListenAction>(
     "Listen", BT::RosNodeParams{node, "/hri/listen"}, std::ref(registry));
+  factory.registerNodeType<GazeAction>(
+    "Gaze", BT::RosNodeParams{node, "/gaze"}, std::ref(registry));
   factory.registerNodeType<NavigateToAction>(
     "NavigateTo", BT::RosNodeParams{node, "/navigate_to_pose"});
   factory.registerNodeType<ResolveLocation>(

@@ -16,6 +16,7 @@ set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
 # One library with every BT node and the pieces that prepare Skills. The
 # executive links it and calls registerNodes(); no plugin loading at run time.
 add_library(${PROJECT_NAME} SHARED
+  src/gaze_action.cpp
   src/listen_action.cpp
   src/navigate_to_action.cpp
   src/prepare_skill.cpp

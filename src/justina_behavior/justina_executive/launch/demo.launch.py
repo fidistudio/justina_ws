@@ -14,7 +14,7 @@
 
 
 r"""
-Everything the missions need in Gazebo: simulation, Nav2, knowledge, hri and the executive.
+Everything the missions need in Gazebo: simulation, Nav2, knowledge, hri, gaze and the executive.
 
     ros2 launch justina_executive demo.launch.py
     # once Nav2 is active (the robot shows up localized in RViz or the log
@@ -25,10 +25,10 @@ Everything the missions need in Gazebo: simulation, Nav2, knowledge, hri and the
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: voice_goto}"
 
-Say and Listen start unconfigured on purpose: the executive brings them to
-what the profile keeps (profile:=default makes Say hot and Listen warm), and
-the missions' PrepareSkill and ReleaseSkill move them from there. The
-knowledge base starts active, like Nav2.
+Say, Listen and Gaze start unconfigured on purpose: the executive brings them
+to what the profile keeps (Gaze is always hot; profile:=default makes Say hot
+and Listen warm), and the missions' PrepareSkill and ReleaseSkill move them
+from there. The knowledge base starts active, like Nav2.
 """
 
 from launch import LaunchDescription
@@ -61,6 +61,9 @@ def generate_launch_description() -> LaunchDescription:
         GroupAction([
             SetParameter('use_sim_time', True),
             include('justina_hri', 'hri.launch.py', autostart='false'),
+        ]),
+        GroupAction([
+            include('justina_gaze', 'gaze.launch.py', autostart='false', use_sim_time='true'),
         ]),
         GroupAction([
             include('justina_knowledge', 'knowledge.launch.py',
