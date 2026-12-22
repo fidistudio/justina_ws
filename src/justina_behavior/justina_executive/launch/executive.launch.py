@@ -16,7 +16,7 @@
 r"""
 Start the executive, which serves /executive/run_mission.
 
-    ros2 launch justina_executive executive.launch.py
+    ros2 launch justina_executive executive.launch.py [profile:=low_vram]
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: demo}"
 """
@@ -36,13 +36,16 @@ def generate_launch_description() -> LaunchDescription:
                               description='Parameters of the executive'),
         DeclareLaunchArgument('use_sim_time', default_value='false',
                               description='Use the Gazebo clock'),
+        DeclareLaunchArgument('profile', default_value='default',
+                              description='hot/warm/cold profile of the Skills (profiles.<name>)'),
         Node(
             package='justina_executive',
             executable='executive',
             name='executive',
             parameters=[
                 LaunchConfiguration('params_file'),
-                {'use_sim_time': LaunchConfiguration('use_sim_time')},
+                {'use_sim_time': LaunchConfiguration('use_sim_time'),
+                 'profile': LaunchConfiguration('profile')},
             ],
             output='screen',
         ),

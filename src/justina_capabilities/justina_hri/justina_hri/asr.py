@@ -22,6 +22,14 @@ from typing import Any, Protocol
 
 import numpy as np
 
+# Every WhisperModel this process created, by (name, device, compute type,
+# folder). Do not create a new one per configure: with CTranslate2 4.x each
+# new model leaks about 9 MiB of VRAM (196 to 362 MiB in 20 cycles), while
+# reusing one stays flat (206 MiB in cold) and reloads faster. So cleanup only
+# unloads the weights and the next configure loads them back into the same
+# model.
+_models: dict[tuple[str, str, str, str], Any] = {}
+
 
 @dataclass(frozen=True, slots=True)
 class Transcript:
@@ -78,8 +86,13 @@ class FasterWhisperBackend:
         from faster_whisper import WhisperModel
 
         name = params['model_gpu'] if device == 'cuda' else params['model_cpu']
-        self._model = WhisperModel(name, device=device, compute_type=params['compute_type'],
-                                   download_root=params['download_root'] or None)
+        key = (name, device, params['compute_type'], params['download_root'] or '')
+        if key in _models:
+            _models[key].model.load_model()  # from disk again, into the same model
+        else:
+            _models[key] = WhisperModel(name, device=device, compute_type=params['compute_type'],
+                                        download_root=params['download_root'] or None)
+        self._model = _models[key]
         self._options = {'language': params['language'] or None,
                          'beam_size': params['beam_size']}
         self.description = f'whisper {name} on {device}'
@@ -97,5 +110,11 @@ class FasterWhisperBackend:
         return Transcript(text, math.exp(mean_logprob))
 
     def unload(self) -> None:
+        if self._model is not None:
+            # Frees the weights without keeping a copy in RAM (to_cpu=False):
+            # the next load reads them from disk into the same model (see
+            # _models). The CUDA context (a few hundred MB) stays while the
+            # process lives.
+            self._model.model.unload_model(to_cpu=False)
         self._model = None
         self.description = 'not loaded'

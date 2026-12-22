@@ -6,8 +6,39 @@
     groot_port: 1667            # Groot2 monitor; 0 turns it off
     missions_dir: ""            # empty: share/justina_executive/trees/missions
 
-    # Lifecycle node of every Skill that PrepareSkill and the Skill BT nodes
-    # can prepare. Navigation is not here: Nav2's lifecycle manager starts it.
+    # Lifecycle node of every Skill that PrepareSkill, ReleaseSkill and the
+    # Skill BT nodes can move, and the VRAM its model takes while loaded
+    # (Inactive or Active) and gives back on cleanup; 0 for a Skill that runs
+    # on the CPU. Navigation is not here: Nav2's lifecycle manager starts it.
+    # TODO(step 7): measure them again on the Aurora.
     skills:
-      say: /hri/say
-      listen: /hri/listen
+      say:
+        node: /hri/say
+        vram_mb: 0              # Piper runs on the CPU
+      listen:
+        node: /hri/listen
+        vram_mb: 500            # Whisper small int8 on CUDA: 288 MiB measured after a
+                                # transcription (RTX 5080); margin for the peak of a long one
+
+    # VRAM the loaded Skills may take together. Before loading a Skill that
+    # does not fit, the executive unloads Inactive Skills that are not hot.
+    # The Aurora has 8 GB: 7000 for models, minus what each process that uses
+    # the GPU keeps while it lives (CUDA context, about 250 MB measured for
+    # hri) since cleanup cannot free it. Today only hri.
+    vram_budget_mb: 6750
+
+    # What each Skill keeps loaded while no Task needs it, per test:
+    #   hot   Active all the time (the executive activates it at start)
+    #   warm  Inactive: model loaded, Action closed; activating takes ms
+    #   cold  Unconfigured: model freed; loading it takes seconds
+    # A Skill missing from the profile is cold. While no mission runs, the
+    # executive takes every Skill to its keep; during a mission, ReleaseSkill
+    # does it for one Skill. Choose with profile:=<name> at launch.
+    profile: default
+    profiles:
+      default:                  # the voice demos in Gazebo
+        say: hot
+        listen: warm
+      low_vram:                 # frees Whisper between uses
+        say: warm
+        listen: cold

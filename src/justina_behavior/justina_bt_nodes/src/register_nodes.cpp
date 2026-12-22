@@ -21,6 +21,7 @@
 #include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
 #include "justina_bt_nodes/prepare_skill.hpp"
+#include "justina_bt_nodes/release_skill.hpp"
 #include "justina_bt_nodes/resolve_location.hpp"
 #include "justina_bt_nodes/say_action.hpp"
 
@@ -35,6 +36,7 @@ void registerNodes(
   // registry goes through std::ref. RosNodeParams names the default action;
   // a tree can change it with the action_name port.
   factory.registerNodeType<PrepareSkill>("PrepareSkill", std::ref(registry));
+  factory.registerNodeType<ReleaseSkill>("ReleaseSkill", std::ref(registry));
   factory.registerNodeType<SayAction>(
     "Say", BT::RosNodeParams{node, "/hri/say"}, std::ref(registry));
   factory.registerNodeType<ListenAction>(

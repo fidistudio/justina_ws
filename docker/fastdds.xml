@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Default Fast DDS participant for every ROS 2 process of Justina.
+
+  Every package is built from the same workspace, so all processes already
+  know every message type. Type propagation (XTypes TypeLookup) only adds a
+  request/reply round trip per remote type during discovery, and when that
+  reply is lost the endpoint is never matched (eProsima/Fast-DDS#6594). That
+  is the partial discovery seen at startup: a client sees the services typed
+  with action_msgs but never the ones typed with nav2_msgs or
+  controller_manager_msgs. Disabling it keeps matching by type name and hash.
+
+  Used through FASTDDS_DEFAULT_PROFILES_FILE, which compose.yaml sets.
+-->
+<dds xmlns="http://www.eprosima.com">
+  <profiles>
+    <participant profile_name="justina_participant" is_default_profile="true">
+      <rtps>
+        <propertiesPolicy>
+          <properties>
+            <property>
+              <name>fastdds.type_propagation</name>
+              <value>disabled</value>
+            </property>
+          </properties>
+        </propertiesPolicy>
+      </rtps>
+    </participant>
+  </profiles>
+</dds>

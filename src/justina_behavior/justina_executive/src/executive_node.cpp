@@ -17,7 +17,10 @@
 
 #include <chrono>
 #include <filesystem>
+#include <stdexcept>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "ament_index_cpp/get_package_share_path.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
@@ -29,21 +32,46 @@ namespace
 {
 
 constexpr std::string_view kSkillsPrefix{"skills."};
+constexpr std::string_view kNodeSuffix{".node"};
 
-/// skills.<name>: <lifecycle node>, from the parameter file. The names are
-/// not known in advance, so every override under skills. is declared here.
-[[nodiscard]] justina_bt_nodes::SkillNodes declareSkills(rclcpp::Node & node)
+/// skills.<name>.node and skills.<name>.vram_mb of every Skill, and its keep
+/// in the chosen profile: profiles.<profile>.<name>, cold if missing. The
+/// names are not known in advance, so they come from the parameter file.
+[[nodiscard]] justina_bt_nodes::SkillConfigs declareSkills(rclcpp::Node & node)
 {
-  justina_bt_nodes::SkillNodes skills;
+  const auto profile = node.declare_parameter<std::string>("profile", "default");
+  const std::string profilePrefix = "profiles." + profile + ".";
+  bool isProfileKnown = false;
+  justina_bt_nodes::SkillConfigs skills;
+
   const auto & overrides = node.get_node_parameters_interface()->get_parameter_overrides();
-  for (const auto & override : overrides) {
-    const std::string & name = override.first;
-    if (name.starts_with(kSkillsPrefix)) {
-      skills.emplace(name.substr(kSkillsPrefix.size()), node.declare_parameter<std::string>(name));
+  for (const auto & [parameter, value] : overrides) {
+    isProfileKnown = isProfileKnown || parameter.starts_with(profilePrefix);
+    if (!parameter.starts_with(kSkillsPrefix) || !parameter.ends_with(kNodeSuffix)) {
+      continue;
     }
+    const std::string skill = parameter.substr(
+      kSkillsPrefix.size(), parameter.size() - kSkillsPrefix.size() - kNodeSuffix.size());
+    const auto keepName = node.declare_parameter<std::string>(profilePrefix + skill, "cold");
+    const auto keep = justina_bt_nodes::keepFromString(keepName);
+    if (!keep) {
+      throw std::invalid_argument{
+              profilePrefix + skill + " must be hot, warm or cold, not '" + keepName + "'"};
+    }
+    justina_bt_nodes::SkillConfig config;
+    config.lifecycleNode = node.declare_parameter<std::string>(parameter);
+    config.keep = *keep;
+    config.vramMb = static_cast<int>(
+      node.declare_parameter<int>(std::string{kSkillsPrefix} + skill + ".vram_mb", 0));
+    skills.emplace(skill, std::move(config));
+    RCLCPP_INFO(node.get_logger(), "skill %s: keep %s", skill.c_str(), keepName.c_str());
+  }
+
+  if (!isProfileKnown) {
+    throw std::invalid_argument{"no profiles." + profile + ".<skill> parameters"};
   }
   if (skills.empty()) {
-    RCLCPP_WARN(node.get_logger(), "no skills.<name> parameters: no Skill can be prepared");
+    RCLCPP_WARN(node.get_logger(), "no skills.<name>.node parameters: no Skill can be prepared");
   }
   return skills;
 }
@@ -62,12 +90,18 @@ constexpr std::string_view kSkillsPrefix{"skills."};
 ExecutiveNode::ExecutiveNode(const rclcpp::NodeOptions & options)
 : rclcpp::Node("executive", options),
   m_registry{*this, declareSkills(*this),
+    static_cast<int>(declare_parameter<int>("vram_budget_mb", 7000)),
     std::chrono::seconds{declare_parameter<int>("transition_timeout_s", 60)}},
   m_runner{*this, m_registry, static_cast<unsigned>(declare_parameter<int>("groot_port", 1667))},
   m_missionServer{*this, m_runner, declareMissionsDir(*this)},
   m_timer{create_wall_timer(
       std::chrono::milliseconds {declare_parameter<int>("tick_period_ms", 50)},
-      [this] {m_missionServer.tick();})}
+      [this] {
+        m_missionServer.tick();
+        if (!m_missionServer.isRunning()) {
+          m_registry.applyProfile();
+        }
+      })}
 {
 }
 

@@ -19,6 +19,7 @@
 #include <future>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <utility>
 
 #include "lifecycle_msgs/msg/state.hpp"
@@ -42,14 +43,20 @@ struct Step
 /// The one transition that brings from closer to to, if there is one.
 [[nodiscard]] std::optional<Step> nextStep(SkillState from, SkillState to)
 {
-  if (from == SkillState::Unconfigured) {
-    return Step{Transition::TRANSITION_CONFIGURE, SkillState::Inactive};
+  if (from == to) {
+    return std::nullopt;
   }
-  if (from == SkillState::Inactive && to == SkillState::Active) {
-    return Step{Transition::TRANSITION_ACTIVATE, SkillState::Active};
-  }
-  if (from == SkillState::Active && to == SkillState::Inactive) {
-    return Step{Transition::TRANSITION_DEACTIVATE, SkillState::Inactive};
+  switch (from) {
+    case SkillState::Unconfigured:
+      return Step{Transition::TRANSITION_CONFIGURE, SkillState::Inactive};
+    case SkillState::Inactive:
+      return to == SkillState::Active ?
+             Step{Transition::TRANSITION_ACTIVATE, SkillState::Active} :
+             Step{Transition::TRANSITION_CLEANUP, SkillState::Unconfigured};
+    case SkillState::Active:
+      return Step{Transition::TRANSITION_DEACTIVATE, SkillState::Inactive};
+    case SkillState::Unknown:
+      break;
   }
   return std::nullopt;
 }
@@ -108,9 +115,29 @@ RequestStatus SkillLifecycleClient::reach(SkillState target)
   return advance();
 }
 
+void SkillLifecycleClient::refresh()
+{
+  if (m_target) {
+    return;
+  }
+  if (m_stateRequest) {
+    std::ignore = takeAnswer();
+    return;
+  }
+  if (m_state == SkillState::Unknown && m_getStateClient->service_is_ready()) {
+    m_stateRequest.emplace(
+      m_getStateClient->async_send_request(std::make_shared<GetState::Request>()));
+  }
+}
+
 SkillState SkillLifecycleClient::state() const noexcept
 {
   return m_state;
+}
+
+std::optional<SkillState> SkillLifecycleClient::target() const noexcept
+{
+  return m_target;
 }
 
 void SkillLifecycleClient::start(SkillState target)
