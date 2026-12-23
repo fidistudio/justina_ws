@@ -113,14 +113,12 @@ seeing it clears what is gone. What leaves the view of the camera stays marked
 until the head looks there again, so drive with Gaze in `LOOK_ALONG_PATH`, as
 the `Navigate` subtree does.
 
-`collision_monitor` brakes with the same cloud, between 10 cm and 1.6 m, and with
-the laser. If either one stops for 1 s, the robot stops and goes on when the data
-returns; the log says `Robot to stop due to invalid source` and which one. To
-drive without the camera, with the laser only:
-
-```bash
-ros2 param set /collision_monitor camera.enabled false
-```
+`collision_monitor` brakes with the laser and with the same cloud, between 10 cm
+and 1.6 m. If either one stops for 1 s, the robot stops, and goes on when the data
+returns. If the cloud does not return in 7 s (`cloud_timeout`), `camera_guard` says
+so with Say and the robot goes on with the laser only, at 35 % of its speed
+(`laser_only_percent`), until the cloud is back. `/navigation/laser_only` tells
+which mode it is in. The laser has no such fallback.
 
 To check the cloud and the costmap:
 

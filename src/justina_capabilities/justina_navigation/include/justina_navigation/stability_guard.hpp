@@ -24,6 +24,7 @@
 #include "nav2_ros_common/lifecycle_node.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/joint_state.hpp"
+#include "std_msgs/msg/bool.hpp"
 
 namespace justina_navigation
 {
@@ -35,6 +36,9 @@ namespace justina_navigation
 /// from /manipulation/status, and publishes /speed_limit, which the Nav2
 /// controller_server already obeys. Until the torso height is known it
 /// assumes the torso is at the top of the curve.
+///
+/// It also holds the speed down while /navigation/laser_only is true, because
+/// /speed_limit can have only one publisher.
 ///
 /// A Nav2 lifecycle node, so the same lifecycle manager that starts Nav2
 /// starts it and watches it through a bond.
@@ -63,10 +67,13 @@ private:
   std::optional<SpeedLimitPolicy> m_policy;
   std::optional<double> m_torsoHeight;
   bool m_isCarrying{false};
+  double m_laserOnlyPercent{0.0};
+  bool m_isLaserOnly{false};
 
   nav2::Publisher<SpeedLimit>::SharedPtr m_publisher;
   nav2::Subscription<JointState>::SharedPtr m_jointStateSubscription;
   nav2::Subscription<ManipulationStatus>::SharedPtr m_manipulationSubscription;
+  nav2::Subscription<std_msgs::msg::Bool>::SharedPtr m_laserOnlySubscription;
   rclcpp::TimerBase::SharedPtr m_timer;
 };
 

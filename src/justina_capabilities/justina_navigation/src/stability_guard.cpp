@@ -42,6 +42,7 @@ StabilityGuard::StabilityGuard(const rclcpp::NodeOptions & options)
   declare_parameter("torso_height_points", std::vector<double>{0.0, 0.15, 0.30});
   declare_parameter("speed_percent_points", std::vector<double>{100.0, 60.0, 35.0});
   declare_parameter("carrying_object_percent", 70.0);
+  declare_parameter("laser_only_percent", 35.0);
   declare_parameter("publish_rate_hz", 10.0);
 }
 
@@ -51,6 +52,11 @@ nav2::CallbackReturn StabilityGuard::on_configure(const rclcpp_lifecycle::State 
   m_publishRateHz = get_parameter("publish_rate_hz").as_double();
   if (m_publishRateHz <= 0.0) {
     RCLCPP_ERROR(get_logger(), "publish_rate_hz must be positive");
+    return nav2::CallbackReturn::FAILURE;
+  }
+  m_laserOnlyPercent = get_parameter("laser_only_percent").as_double();
+  if (m_laserOnlyPercent <= 0.0 || m_laserOnlyPercent > 100.0) {
+    RCLCPP_ERROR(get_logger(), "laser_only_percent must be in (0, 100]");
     return nav2::CallbackReturn::FAILURE;
   }
 
@@ -73,6 +79,10 @@ nav2::CallbackReturn StabilityGuard::on_configure(const rclcpp_lifecycle::State 
   m_manipulationSubscription = create_subscription<ManipulationStatus>(
     "manipulation/status",
     [this](const ManipulationStatus & status) {storeCarrying(status);},
+    nav2::qos::LatchedSubscriptionQoS{1});
+  m_laserOnlySubscription = create_subscription<std_msgs::msg::Bool>(
+    "navigation/laser_only",
+    [this](const std_msgs::msg::Bool & laserOnly) {m_isLaserOnly = laserOnly.data;},
     nav2::qos::LatchedSubscriptionQoS{1});
 
   return nav2::CallbackReturn::SUCCESS;
@@ -99,10 +109,12 @@ nav2::CallbackReturn StabilityGuard::on_cleanup(const rclcpp_lifecycle::State & 
 {
   m_jointStateSubscription.reset();
   m_manipulationSubscription.reset();
+  m_laserOnlySubscription.reset();
   m_publisher.reset();
   m_policy.reset();
   m_torsoHeight.reset();
   m_isCarrying = false;
+  m_isLaserOnly = false;
   return nav2::CallbackReturn::SUCCESS;
 }
 
@@ -128,6 +140,9 @@ void StabilityGuard::publishSpeedLimit()
   limit.percentage = true;
   limit.speed_limit =
     m_policy->speedPercent(m_torsoHeight.value_or(kUnknownTorsoHeight), m_isCarrying);
+  if (m_isLaserOnly) {
+    limit.speed_limit = std::min(limit.speed_limit, m_laserOnlyPercent);
+  }
   m_publisher->publish(limit);
 }
 
