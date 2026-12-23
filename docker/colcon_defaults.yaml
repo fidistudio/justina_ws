@@ -1,0 +1,7 @@
+# Defaults of colcon for this workspace; compose.yaml and CI point
+# COLCON_DEFAULTS_FILE here. Without a build type CMake does not optimize, and
+# code that uses Eigen, such as points_filter, runs hundreds of times slower.
+# RelWithDebInfo is -O2 with debug symbols. --cmake-args on the command line
+# replaces this list.
+build:
+  cmake-args: ["-DCMAKE_BUILD_TYPE=RelWithDebInfo"]

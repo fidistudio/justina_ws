@@ -304,13 +304,18 @@ reused, so restart the executive after editing a mission's XML. To watch the tre
 docker compose build
 docker compose run --rm dev
 # inside the container
-colcon build --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo
+colcon build
 colcon test && colcon test-result --verbose
 ```
 
 The image installs the dependencies of every `package.xml` with rosdep; the
 repository is mounted at `/justina_ws`. Rebuild the image after changing a
 `package.xml`.
+
+`docker/colcon_defaults.yaml` makes `colcon build` optimize (`RelWithDebInfo`);
+without it `points_filter` takes a whole core and falls to 3 Hz. Outside Docker,
+export `COLCON_DEFAULTS_FILE=<repo>/docker/colcon_defaults.yaml`. If you pass your
+own `--cmake-args`, add `-DCMAKE_BUILD_TYPE=RelWithDebInfo` to them.
 
 Packages that Lyrical does not release yet (today only BehaviorTree.ROS2)
 are listed, pinned, in `docker/underlay.repos`. The image builds them into an

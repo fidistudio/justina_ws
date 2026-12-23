@@ -36,10 +36,11 @@ jobs:
           rosdep install --from-paths src --ignore-src -y --rosdistro "$ROS_DISTRO"
 
       - name: Build
+        env:
+          COLCON_DEFAULTS_FILE: docker/colcon_defaults.yaml
         run: |
           source "$UNDERLAY/install/setup.bash"
-          colcon build --event-handlers console_cohesion+ \
-            --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          colcon build --event-handlers console_cohesion+
 
       - name: Test
         run: |
