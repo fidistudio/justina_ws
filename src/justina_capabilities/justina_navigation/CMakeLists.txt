@@ -9,6 +9,7 @@ find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
 find_package(sensor_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
 
 set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
 
@@ -34,13 +35,33 @@ target_link_libraries(stability_guard_component PRIVATE
   ${justina_interfaces_TARGETS}
   ${nav2_msgs_TARGETS}
   ${sensor_msgs_TARGETS}
+  ${std_msgs_TARGETS}
 )
 rclcpp_components_register_node(stability_guard_component
   PLUGIN "justina_navigation::StabilityGuard"
   EXECUTABLE stability_guard
 )
 
-install(TARGETS stability_guard_component
+add_library(camera_guard_component SHARED src/camera_guard.cpp)
+target_compile_options(camera_guard_component PRIVATE ${warnings})
+target_include_directories(camera_guard_component PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+)
+target_link_libraries(camera_guard_component
+  PUBLIC
+    nav2_ros_common::nav2_ros_common
+    rclcpp::rclcpp
+    ${justina_interfaces_TARGETS}
+    ${std_msgs_TARGETS}
+  PRIVATE
+    rclcpp_components::component
+)
+rclcpp_components_register_node(camera_guard_component
+  PLUGIN "justina_navigation::CameraGuard"
+  EXECUTABLE camera_guard
+)
+
+install(TARGETS stability_guard_component camera_guard_component
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin
@@ -58,6 +79,9 @@ if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_speed_limit_policy test/test_speed_limit_policy.cpp)
   target_link_libraries(test_speed_limit_policy speed_limit_policy)
+
+  ament_add_gtest(test_camera_guard test/test_camera_guard.cpp)
+  target_link_libraries(test_camera_guard camera_guard_component ${sensor_msgs_TARGETS})
 endif()
 
 ament_package()

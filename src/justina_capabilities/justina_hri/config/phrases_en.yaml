@@ -21,6 +21,10 @@ nav.arrived:
   - "I have arrived at the {location}."
   - "Here I am, at the {location}."
 
+nav.no_camera:
+  - "I cannot see well right now, so I will move slowly."
+  - "My camera is not working. I will move slowly and carefully."
+
 plan.done:
   - "I have finished my task."
   - "Task complete."

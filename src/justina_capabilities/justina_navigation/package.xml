@@ -3,7 +3,7 @@
 <package format="3">
   <name>justina_navigation</name>
   <version>0.1.0</version>
-  <description>Skill level: Nav2 configuration, mapping with SLAM, stability_guard and, later, FollowPerson; navigation itself is nav2_msgs/NavigateToPose</description>
+  <description>Skill level: Nav2 configuration, mapping with SLAM, stability_guard, camera_guard and, later, FollowPerson; navigation itself is nav2_msgs/NavigateToPose</description>
   <maintainer email="jorge.martinezram@ingenieria.unam.edu">Fidel Martinez</maintainer>
   <license>Apache-2.0</license>
 
@@ -16,6 +16,7 @@
   <depend>rclcpp_components</depend>
   <depend>rclcpp_lifecycle</depend>
   <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
 
   <exec_depend>justina_gazebo</exec_depend>
   <exec_depend>justina_perception</exec_depend>

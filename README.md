@@ -111,7 +111,16 @@ The `voxel_layer` of both costmaps marks what that cloud has between 8 cm and
 1.6 m of height, such as table tops and low boxes. The floor is not marked, but
 seeing it clears what is gone. What leaves the view of the camera stays marked
 until the head looks there again, so drive with Gaze in `LOOK_ALONG_PATH`, as
-the `Navigate` subtree does. `collision_monitor` still brakes with the laser only.
+the `Navigate` subtree does.
+
+`collision_monitor` brakes with the laser and with the same cloud, between 10 cm
+and 1.6 m. If either one stops for 1 s, the robot stops, and goes on when the data
+returns. If the cloud does not return in 7 s (`cloud_timeout`), `camera_guard` says
+so with Say and the robot goes on with the laser only, at 35 % of its speed
+(`laser_only_percent`), until the cloud is back. `/navigation/laser_only` tells
+which mode it is in. The laser has no such fallback.
+
+To check the cloud and the costmap:
 
 ```bash
 ros2 topic hz /perception/points_filtered

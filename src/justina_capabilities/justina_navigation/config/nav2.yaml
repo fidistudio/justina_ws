@@ -397,7 +397,7 @@ collision_monitor:
     cmd_vel_out_topic: "/navigation/cmd_vel"
     state_topic: "collision_monitor_state"
     transform_tolerance: 0.2
-    source_timeout: 1.0
+    source_timeout: 1.0 # without a source for this long the robot stops
     base_shift_correction: true
     stop_pub_timeout: 2.0
     polygons: ["FootprintApproach"]
@@ -410,12 +410,18 @@ collision_monitor:
       min_points: 6
       visualize: false
       enabled: true
-    observation_sources: ["scan"]
+    observation_sources: ["scan", "camera"]
     scan:
       type: "scan"
       topic: /base/scan
       min_height: 0.15
       max_height: 2.0
+      enabled: true
+    camera:
+      type: "pointcloud"
+      topic: /perception/points_filtered
+      min_height: 0.1 # above the voxel_layer: never brake for what the planner ignores
+      max_height: 1.6
       enabled: true
 
 # stability_guard (justina_navigation): speed limit by torso height.
@@ -426,4 +432,12 @@ stability_guard:
     torso_height_points: [0.00, 0.15, 0.30] # m
     speed_percent_points: [100.0, 60.0, 35.0] # % of the controller maximum
     carrying_object_percent: 70.0 # multiplies the above while a gripper holds something
+    laser_only_percent: 35.0 # the most while camera_guard has no cloud
     publish_rate_hz: 10.0
+
+# camera_guard (justina_navigation): goes on with the laser if the cloud does not
+# return. Less than movement_time_allowance, or the goal fails first; the rulebook
+# takes a robot out after 30 s without moving.
+camera_guard:
+  ros__parameters:
+    cloud_timeout: 7.0 # s
