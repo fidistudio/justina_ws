@@ -212,9 +212,9 @@ def test_shows_the_last_result_to_a_late_screen(harness):
     pictures = []
     harness.peer.create_subscription(CompressedImage, RESULT_TOPIC, pictures.append, LATCHED)
     wait_for(lambda: pictures)
-    picture = cv2.imdecode(np.frombuffer(pictures[0].data, np.uint8), cv2.IMREAD_COLOR_RGB)
+    picture = cv2.imdecode(np.frombuffer(pictures[0].data, np.uint8), cv2.IMREAD_COLOR)
     assert picture.shape == (HEIGHT, WIDTH, 3)
-    red, green, _ = np.moveaxis(picture.astype(int), -1, 0)
+    _, green, red = np.moveaxis(picture.astype(int), -1, 0)
     is_green = green > red + 50  # the image itself is red
     assert is_green[:, 110:].any()  # the chips, the chosen one
     assert not is_green[:, :100].any()  # the coke, only seen
