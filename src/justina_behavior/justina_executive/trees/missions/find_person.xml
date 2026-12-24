@@ -7,8 +7,11 @@
         justina_interfaces/action/RunMission "{mission: find_person}"
 
   The base does not move. The world has no people: the README says how to add
-  one and move it. If the person leaves, Gaze gives up after 2 s (TARGET_LOST)
-  and the mission fails.
+  one and move it. If the person is lost, Gaze gives up after 2 s (TARGET_LOST)
+  and Justina looks around again, twice at most. She then follows whoever she
+  sees: she cannot tell yet whether it is the same person. If nobody comes
+  back she says so and the mission ends well; it fails only if she never sees
+  anybody.
 -->
 <root BTCPP_format="4" main_tree_to_execute="FindPerson">
   <BehaviorTree ID="FindPerson">
@@ -23,13 +26,16 @@
           <Say template_key="person.not_found"/>
         </ForceFailure>
       </Fallback>
-      <Parallel success_count="1" failure_count="1">
-        <Sequence>
-          <Say template_key="person.found"/>
-          <Sleep msec="20000"/>
-        </Sequence>
-        <Gaze mode="track_person" person_id="{person}" priority="2"/>
-      </Parallel>
+      <Fallback>
+        <SubTree ID="Follow" person="{person}"/>
+        <RetryUntilSuccessful num_attempts="2">
+          <Sequence>
+            <SubTree ID="LookAround" person="{person}"/>
+            <SubTree ID="Follow" person="{person}"/>
+          </Sequence>
+        </RetryUntilSuccessful>
+        <Say template_key="person.not_found"/>
+      </Fallback>
       <ReleaseSkill skill="perceive_people"/>
       <ReleaseSkill skill="say"/>
     </Sequence>
@@ -47,6 +53,17 @@
           <Sleep msec="500"/>
         </Sequence>
       </KeepRunningUntilFailure>
+    </Parallel>
+  </BehaviorTree>
+
+  <!-- Keeps the head on the person for 20 s; fails if the person is lost. -->
+  <BehaviorTree ID="Follow">
+    <Parallel success_count="1" failure_count="1">
+      <Sequence>
+        <Say template_key="person.found"/>
+        <Sleep msec="20000"/>
+      </Sequence>
+      <Gaze mode="track_person" person_id="{person}" priority="2"/>
     </Parallel>
   </BehaviorTree>
 </root>

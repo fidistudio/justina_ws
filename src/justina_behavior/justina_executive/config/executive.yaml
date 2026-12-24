@@ -27,7 +27,7 @@
         vram_mb: 500            # YOLOE-26m: 428 MiB measured at the peak (RTX 5080), plus margin
       perceive_people:
         node: /perception/perceive_people
-        vram_mb: 500            # YOLO26m-pose; a guess, as detect_objects: not measured yet
+        vram_mb: 450            # YOLO26m-pose: 360 MiB measured, loaded or in use (RTX 5080), plus margin
 
     # VRAM the loaded Skills may take together. Before loading a Skill that
     # does not fit, the executive unloads Inactive Skills that are not hot.

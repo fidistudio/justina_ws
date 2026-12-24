@@ -336,13 +336,21 @@ cd models
 
 The `find_person` mission looks around for somebody, says so and follows that
 person with the head for 20 s. The worlds have no people, so with Gazebo running
-add one first; then drag it in the Gazebo window to see the head follow it:
+add one first; then drag it in the Gazebo window to see the head follow it. Drag
+it in short steps, under half a metre: Gazebo moves it at once when you release
+the mouse, and nobody walks 1 m in an instant, so after a long drag it counts as
+another person, with a new `track_id`:
 
 ```bash
 ros2 run ros_gz_sim create -name person -file model://person_standing -x -2.0 -y 1.2
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: find_person}"
 ```
+
+`Gaze answered code 1` in the log is `TARGET_LOST`: nobody saw that `track_id` for
+2 s. The mission then looks around again, twice at most, and follows whoever it
+sees, without knowing whether it is the same person. If nobody comes back, Justina
+says so and the mission ends well; it fails only if she never sees anybody.
 
 The Goal has only mode `FIND` for now: it waits up to `timeout_s` for somebody, or
 for the person of `track_id`, and shows the answer in
