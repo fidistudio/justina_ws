@@ -38,6 +38,7 @@ struct Entity
   std::string id;
   std::string displayName;
   std::vector<std::string> aliases;
+  std::string categoryId;  // objects only, such as drinks
 };
 
 /// A zone of the arena, such as the kitchen.
@@ -54,12 +55,6 @@ struct Location : Entity
   std::vector<Pose2D> navPoses;  // where to stand to reach it; at least one
 };
 
-/// An official object, such as a coke can, and its category.
-struct ObjectType : Entity
-{
-  std::string categoryId;
-};
-
 /// The arena layer of the knowledge base: what the Setup Days announce.
 struct Arena
 {
@@ -67,7 +62,7 @@ struct Arena
   std::vector<Room> rooms;
   std::vector<Location> locations;
   std::vector<Entity> categories;
-  std::vector<ObjectType> objects;
+  std::vector<Entity> objects;
   std::vector<Entity> personNames;
 };
 

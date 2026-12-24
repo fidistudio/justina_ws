@@ -199,6 +199,7 @@ void KnowledgeManagerNode::onGetVocabulary(
     entry.id = entity.id;
     entry.display_name = entity.displayName;
     entry.aliases = entity.aliases;
+    entry.category = entity.categoryId;
     response->entries.push_back(std::move(entry));
   }
 }

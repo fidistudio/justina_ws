@@ -66,19 +66,25 @@ categories:
     display_name: snacks
     aliases: [snack]
 
+# detector_phrase is what justina_vision/tools/export_detector.py asks the
+# object detector to look for: describe how the object looks, not its brand.
+# Without it, the detector looks for the display_name.
 objects:
   - id: coke
     display_name: coke
     aliases: [coca cola, cola]
     category: drinks
+    detector_phrase: red soda can
   - id: water
     display_name: water
     aliases: [water bottle]
     category: drinks
+    detector_phrase: water bottle
   - id: chips
     display_name: chips
     aliases: [crisps, pringles]
     category: snacks
+    detector_phrase: pringles can
 
 # Popular English names that Listen expects in HRI (rulebook: guests say
 # their name). The real list comes with the rulebook of the year.

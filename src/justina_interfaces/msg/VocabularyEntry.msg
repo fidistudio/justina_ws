@@ -2,3 +2,4 @@
 string id
 string display_name
 string[] aliases
+string category                      # objects only: drinks, snacks...; empty for the rest
