@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numeric>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -38,27 +39,41 @@ float similarity(const std::vector<float> & a, const std::vector<float> & b)
   return norms > 0.0F ? dot(a, b) / norms : 0.0F;
 }
 
+void keepIfEmpty(std::string & value, std::string & previous)
+{
+  if (value.empty()) {
+    value = std::move(previous);
+  }
+}
+
 }  // namespace
 
-PersonRegistry::PersonRegistry(float minScore)
-: m_minScore{minScore}
+PersonRegistry::PersonRegistry(float minScore, float minRenameScore)
+: m_minScore{minScore}, m_minRenameScore{minRenameScore}
 {
 }
 
-bool PersonRegistry::remember(RegisteredPerson person)
+RememberResult PersonRegistry::remember(RegisteredPerson person)
 {
   const bool hasFace = std::ranges::any_of(
     person.faceEmbedding, [](float value) {return value != 0.0F;});
   if (person.id.empty() || !hasFace) {
-    return false;
+    return RememberResult::Invalid;
   }
-  const auto known = std::ranges::find(m_people, person.id, &RegisteredPerson::id);
-  if (known == m_people.end()) {
-    m_people.push_back(std::move(person));
-  } else {
-    *known = std::move(person);
+  const auto sameFace = match(person.faceEmbedding);
+  if (sameFace && sameFace->id == person.id) {
+    update(sameFace->id, std::move(person));
+    return RememberResult::Updated;
   }
-  return true;
+  if (find(person.id)) {
+    return RememberResult::NameTaken;
+  }
+  if (sameFace && sameFace->score >= m_minRenameScore) {
+    update(sameFace->id, std::move(person));
+    return RememberResult::Renamed;
+  }
+  m_people.push_back(std::move(person));
+  return RememberResult::Added;
 }
 
 std::optional<PersonMatch> PersonRegistry::match(const std::vector<float> & faceEmbedding) const
@@ -76,11 +91,26 @@ std::optional<PersonMatch> PersonRegistry::match(const std::vector<float> & face
   return best;
 }
 
+std::optional<RegisteredPerson> PersonRegistry::find(const std::string & id) const
+{
+  const auto person = std::ranges::find(m_people, id, &RegisteredPerson::id);
+  return person == m_people.end() ? std::nullopt : std::optional{*person};
+}
+
 std::size_t PersonRegistry::clear() noexcept
 {
   const auto count = m_people.size();
   m_people.clear();
   return count;
+}
+
+void PersonRegistry::update(const std::string & id, RegisteredPerson person)
+{
+  const auto known = std::ranges::find(m_people, id, &RegisteredPerson::id);
+  keepIfEmpty(person.role, known->role);
+  keepIfEmpty(person.favoriteDrink, known->favoriteDrink);
+  keepIfEmpty(person.description, known->description);
+  *known = std::move(person);
 }
 
 }  // namespace justina_knowledge

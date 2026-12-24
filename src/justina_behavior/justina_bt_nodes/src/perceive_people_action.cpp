@@ -21,6 +21,8 @@
 #include <utility>
 #include <vector>
 
+#include "geometry_msgs/msg/point_stamped.hpp"
+
 namespace justina_bt_nodes
 {
 
@@ -36,6 +38,8 @@ constexpr std::array<std::pair<std::string_view, std::uint8_t>, 4> kModes{{
   {"match", PerceivePeople::Goal::MATCH},
   {"describe", PerceivePeople::Goal::DESCRIBE},
 }};
+
+constexpr double kMiddle = 0.6;  // of the height of the head, about the hips
 
 }  // namespace
 
@@ -70,6 +74,8 @@ BT::PortsList PerceivePeopleAction::providedPorts()
       BT::InputPort<bool>("want_attributes", false, "Also tell the colors of the clothes"),
       BT::OutputPort<People>("people", "Everybody it sees, the closest first"),
       BT::OutputPort<std::string>("person_id", "The closest one, for Gaze"),
+      BT::OutputPort<geometry_msgs::msg::PointStamped>(
+        "body", "The middle of the closest one, for Gaze: it shows the clothes"),
       BT::OutputPort<int>("count", "How many there are"),
       BT::OutputPort<std::vector<float>>("face_embedding", "register: for RememberPerson"),
       BT::OutputPort<std::string>("description", "describe: to say after the name"),
@@ -107,6 +113,12 @@ BT::NodeStatus PerceivePeopleAction::onResultReceived(const WrappedResult & resu
     return BT::NodeStatus::FAILURE;
   }
   setOutput("person_id", idOf(people.front()));
+  geometry_msgs::msg::PointStamped body;
+  body.header = people.front().pose.header;
+  // Not the position: that is the mean of what the image shows of the torso.
+  body.point = people.front().head;
+  body.point.z *= kMiddle;
+  setOutput("body", body);
   return BT::NodeStatus::SUCCESS;
 }
 

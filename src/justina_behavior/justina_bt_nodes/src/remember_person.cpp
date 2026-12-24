@@ -57,6 +57,10 @@ bool RememberPerson::setRequest(Request::SharedPtr & request)
 
 BT::NodeStatus RememberPerson::onResponseReceived(const Response::SharedPtr & response)
 {
+  if (response->code == Response::NAME_TAKEN) {
+    RCLCPP_WARN(logger(), "%s: somebody else has that name", name().c_str());
+    return BT::NodeStatus::FAILURE;
+  }
   if (response->code != Response::OK) {
     RCLCPP_WARN(logger(), "%s: the knowledge base rejected the person", name().c_str());
     return BT::NodeStatus::FAILURE;

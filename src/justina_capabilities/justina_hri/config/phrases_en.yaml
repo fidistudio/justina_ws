@@ -49,6 +49,9 @@ person.not_recognized:
   - "Sorry, I do not see anybody I know."
   - "I looked around, but I have not met anybody here."
 
+person.name_taken:
+  - "Sorry, I already know somebody else with that name, so I did not learn yours."
+
 plan.done:
   - "I have finished my task."
   - "Task complete."
@@ -60,6 +63,10 @@ ask.where:
 ask.name:
   - "Hello, I am Justina. What is your name?"
   - "Hi, my name is Justina. What is yours?"
+
+ask.other_name:
+  - "I already know somebody else called {name}. What is your name, again?"
+  - "Somebody else told me that name, {name}. Could you repeat yours, please?"
 
 ask.look_at_me:
   - "I cannot see your face well. Please look at me."

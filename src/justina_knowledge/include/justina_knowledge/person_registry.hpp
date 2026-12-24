@@ -43,25 +43,44 @@ struct PersonMatch
 
 /// The people of the scenario layer: they are new in every test, so they live
 /// only in memory and never reach the disk.
+enum class RememberResult
+{
+  Added,
+  Updated,  // same name, same face
+  Renamed,  // the face was there with another name, which is gone
+  NameTaken,  // somebody else has that name; nothing changed
+  Invalid,  // it takes a name and a face that is not all zeros
+};
+
+/// The people of this test. A name is one person and a face is one name.
 class PersonRegistry
 {
 public:
-  /// Below minScore, a face belongs to nobody of the registry.
-  explicit PersonRegistry(float minScore);
+  /// Below minScore, a face belongs to nobody of the registry. To change the
+  /// name of somebody, the face must reach minRenameScore: a mistake there
+  /// would take the name from another person.
+  PersonRegistry(float minScore, float minRenameScore);
 
-  /// Adds a person, or replaces the one with the same id. False if the id or
-  /// the embedding is empty, or the embedding is all zeros.
-  [[nodiscard]] bool remember(RegisteredPerson person);
+  /// Adds a person, or updates the one with that face. An empty role, drink
+  /// or description keeps the one it had.
+  [[nodiscard]] RememberResult remember(RegisteredPerson person);
 
   /// Finds the person whose face is the most similar; std::nullopt if nobody
   /// is similar enough. Skips the embeddings of another model (another size).
   [[nodiscard]] std::optional<PersonMatch> match(const std::vector<float> & faceEmbedding) const;
 
+  /// The person with that name; std::nullopt if there is none.
+  [[nodiscard]] std::optional<RegisteredPerson> find(const std::string & id) const;
+
   /// Forgets everybody and tells how many they were.
   std::size_t clear() noexcept;
 
 private:
+  /// Replaces the person with that id, who must be there.
+  void update(const std::string & id, RegisteredPerson person);
+
   float m_minScore;
+  float m_minRenameScore;
   std::vector<RegisteredPerson> m_people;
 };
 

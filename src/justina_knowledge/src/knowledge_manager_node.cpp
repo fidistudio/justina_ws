@@ -66,6 +66,7 @@ KnowledgeManagerNode::KnowledgeManagerNode(const rclcpp::NodeOptions & options)
   declare_parameter("arena_file", std::string{});
   declare_parameter("publish_tf", false);
   declare_parameter("min_face_score", 0.4);
+  declare_parameter("min_rename_score", 0.5);
 }
 
 KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_configure(
@@ -78,7 +79,9 @@ KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_configure(
     RCLCPP_ERROR(get_logger(), "cannot load the arena: %s", error.what());
     return CallbackReturn::FAILURE;
   }
-  m_people.emplace(static_cast<float>(get_parameter("min_face_score").as_double()));
+  m_people.emplace(
+    static_cast<float>(get_parameter("min_face_score").as_double()),
+    static_cast<float>(get_parameter("min_rename_score").as_double()));
   // Late readers still get the last announcement.
   m_changedPublisher = create_publisher<KnowledgeChanged>(
     "~/changed", rclcpp::QoS{1}.transient_local());
@@ -232,14 +235,30 @@ void KnowledgeManagerNode::onRememberPerson(
   // An alias of a name of the arena is that name, so "alex" and "Alex" are one.
   const auto known = m_world->resolve(Kind::Persons, request->name);
   const auto id = known ? known->entityId : request->name;
-  const bool remembered = m_people->remember(
+  const auto result = m_people->remember(
     {id, request->role, request->favorite_drink, request->description, request->face_embedding});
-  if (!remembered) {
-    RCLCPP_WARN(get_logger(), "remember_person: it takes a name and a face");
-    response->code = RememberPerson::Response::INVALID;
-    return;
+  switch (result) {
+    case RememberResult::Invalid:
+      RCLCPP_WARN(get_logger(), "remember_person: it takes a name and a face");
+      response->code = RememberPerson::Response::INVALID;
+      return;
+    case RememberResult::NameTaken:
+      RCLCPP_WARN(get_logger(), "somebody else is already called %s", id.c_str());
+      response->code = RememberPerson::Response::NAME_TAKEN;
+      return;
+    case RememberResult::Renamed:
+      RCLCPP_INFO(get_logger(), "I knew that face: now it is %s", id.c_str());
+      break;
+    case RememberResult::Updated:
+      RCLCPP_INFO(get_logger(), "I already knew %s: face updated", id.c_str());
+      break;
+    case RememberResult::Added:
+      RCLCPP_INFO(get_logger(), "I will remember %s", id.c_str());
+      break;
   }
-  RCLCPP_INFO(get_logger(), "I will remember %s", id.c_str());
+  if (!request->description.empty()) {
+    RCLCPP_INFO(get_logger(), "%s is %s", id.c_str(), request->description.c_str());
+  }
   response->code = RememberPerson::Response::OK;
   response->person_id = id;
 }

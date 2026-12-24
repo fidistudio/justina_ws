@@ -1,4 +1,5 @@
-# knowledge/remember_person: register a person for this scenario.
+# knowledge/remember_person: register a person for this scenario. A face that
+# was there with another name takes the new one.
 string name
 string role                          # HOST, GUEST, OPERATOR; empty if none
 string favorite_drink
@@ -9,6 +10,7 @@ sensor_msgs/Image photo              # not kept: only the embedding is
 ---
 uint8 OK=0
 uint8 INVALID=1
+uint8 NAME_TAKEN=2                   # by another face; nothing changed
 
 uint8 code
 string person_id

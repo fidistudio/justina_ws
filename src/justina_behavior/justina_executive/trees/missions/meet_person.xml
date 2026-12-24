@@ -1,14 +1,16 @@
 <?xml version="1.0"?>
 <!--
   Justina meets somebody: she looks around for a person, asks for the name,
-  learns the face and says hello. Later, recognize_person finds that person.
+  learns the face and what the person wears, and says hello. Later,
+  recognize_person finds that person.
 
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: meet_person}"
 
   The names are those of the knowledge base (person_names in the arena). It
   remembers the people until it stops or somebody calls
-  /knowledge/forget_people.
+  /knowledge/forget_people. Meeting the same person again corrects the name.
+  Without a description she remembers the person all the same.
 -->
 <root BTCPP_format="4" main_tree_to_execute="MeetPerson">
   <include path="../subtrees/look_around.xml"/>
@@ -27,7 +29,27 @@
         </ForceFailure>
       </Fallback>
       <Parallel success_count="1" failure_count="1">
-        <SubTree ID="Introduce" person="{person}"/>
+        <Sequence>
+          <SubTree ID="AskName" question="ask.name" slots="" person_name="{name}"/>
+          <SubTree ID="LearnFace" person="{person}" face="{face}" body="{body}"/>
+        </Sequence>
+        <Gaze mode="track_person" person_id="{person}" priority="2"/>
+      </Parallel>
+      <!-- Up close the face and the clothes do not fit in one image, so she
+           looks down and up again until the description is complete. -->
+      <ForceSuccess>
+        <Parallel success_count="1" failure_count="1">
+          <PerceivePeople mode="describe" track_id="{person}" timeout_s="6.0"
+                          description="{description}"/>
+          <Sequence>
+            <Gaze mode="look_at_point" point="{body}" priority="2"/>
+            <Sleep msec="1000"/>
+            <Gaze mode="track_person" person_id="{person}" priority="2"/>
+          </Sequence>
+        </Parallel>
+      </ForceSuccess>
+      <Parallel success_count="1" failure_count="1">
+        <SubTree ID="Remember" person_name="{name}" face="{face}" description="{description}"/>
         <Gaze mode="track_person" person_id="{person}" priority="2"/>
       </Parallel>
       <ReleaseSkill skill="perceive_people"/>
@@ -36,13 +58,29 @@
     </Sequence>
   </BehaviorTree>
 
-  <BehaviorTree ID="Introduce">
+  <BehaviorTree ID="Remember">
     <Sequence>
-      <SubTree ID="AskName" person_name="{name}"/>
-      <SubTree ID="LearnFace" person="{person}" face="{face}"/>
-      <RememberPerson person_name="{name}" face_embedding="{face}"/>
-      <Script code="slots := 'name=' .. name"/>
+      <Fallback>
+        <RememberPerson person_name="{person_name}" face_embedding="{face}"
+                        description="{description}"/>
+        <SubTree ID="AskOtherName" face="{face}" description="{description}"
+                 person_name="{person_name}"/>
+        <ForceFailure>
+          <Say template_key="person.name_taken"/>
+        </ForceFailure>
+      </Fallback>
+      <Script code="slots := 'name=' .. person_name"/>
       <Say template_key="greet.person" slots="{slots}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Somebody else has that name: most likely Justina misheard one of them. -->
+  <BehaviorTree ID="AskOtherName">
+    <Sequence>
+      <Script code="slots := 'name=' .. person_name"/>
+      <SubTree ID="AskName" question="ask.other_name" slots="{slots}" person_name="{person_name}"/>
+      <RememberPerson person_name="{person_name}" face_embedding="{face}"
+                      description="{description}"/>
     </Sequence>
   </BehaviorTree>
 
@@ -50,7 +88,7 @@
     <RetryUntilSuccessful num_attempts="3">
       <Fallback>
         <Sequence>
-          <Say template_key="ask.name"/>
+          <Say template_key="{question}" slots="{slots}"/>
           <Listen mode="closed_set" vocabulary="persons" entity_id="{person_name}"/>
         </Sequence>
         <ForceFailure>
@@ -64,7 +102,8 @@
   <BehaviorTree ID="LearnFace">
     <RetryUntilSuccessful num_attempts="3">
       <Fallback>
-        <PerceivePeople mode="register" track_id="{person}" face_embedding="{face}"/>
+        <PerceivePeople mode="register" track_id="{person}" face_embedding="{face}"
+                        body="{body}"/>
         <ForceFailure>
           <Say template_key="ask.look_at_me"/>
         </ForceFailure>

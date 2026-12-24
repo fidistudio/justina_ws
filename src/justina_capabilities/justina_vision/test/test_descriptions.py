@@ -15,7 +15,7 @@
 """The words that describe a person."""
 
 from justina_interfaces.msg import Keypoint3D, Person
-from justina_vision.descriptions import clothes_colors, describe
+from justina_vision.descriptions import clothes_colors, Description
 from justina_vision.pose_estimator import BodyPose, Keypoint as Kp
 import numpy as np
 import pytest
@@ -49,18 +49,43 @@ def test_says_nothing_of_hidden_legs():
     assert clothes_colors(picture(), pose) == {'shirt_color': 'red'}
 
 
+def test_a_hand_in_front_is_not_the_trousers():
+    pose, image = standing_person(), picture()
+    image[40:80, 46:56] = (200, 120, 60)
+    pose.pixels[Kp.LEFT_ELBOW], pose.pixels[Kp.LEFT_WRIST] = (51, 36), (51, 58)
+    assert clothes_colors(image, pose)['trousers_color'] == 'blue'
+
+
+def seen(posture: int, head: float = 1.58, face: float = 0.9) -> Person:
+    person = Person(posture=posture, keypoints=[Keypoint3D(score=face)] * len(Kp))
+    person.head.z = head
+    return person
+
+
 @pytest.mark.parametrize('clothes, posture, expected', [
     ({'shirt_color': 'red', 'trousers_color': 'blue'}, Person.POSTURE_STANDING,
      'wearing a red shirt and blue trousers, about 1.7 meters tall'),
     ({'shirt_color': 'orange'}, Person.POSTURE_SITTING, 'wearing an orange shirt, sitting'),
     ({}, Person.POSTURE_UNKNOWN, ''),
 ])
-def test_describe(clothes, posture, expected):
-    person = Person(posture=posture, keypoints=[Keypoint3D(score=0.9)] * len(Kp))
-    person.head.z = 1.58
-    assert describe(clothes, person) == expected
+def test_puts_it_in_words(clothes, posture, expected):
+    description = Description()
+    description.add(clothes, seen(posture))
+    assert str(description) == expected
 
 
 def test_says_no_height_without_seeing_the_face():
-    person = Person(posture=Person.POSTURE_STANDING, keypoints=[Keypoint3D()] * len(Kp))
-    assert describe({'shirt_color': 'red'}, person) == 'wearing a red shirt'
+    description = Description()
+    description.add({'shirt_color': 'red'}, seen(Person.POSTURE_STANDING, face=0.0))
+    assert str(description) == 'wearing a red shirt'
+
+
+def test_joins_what_several_images_show():
+    description = Description()
+    description.add({}, seen(Person.POSTURE_STANDING))
+    for trousers in 'blue', 'black', 'blue':
+        assert not description.is_complete
+        description.add({'shirt_color': 'red', 'trousers_color': trousers},
+                        seen(Person.POSTURE_STANDING, 1.2, face=0.0))
+    assert description.is_complete
+    assert str(description) == 'wearing a red shirt and blue trousers, about 1.7 meters tall'

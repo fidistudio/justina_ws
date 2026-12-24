@@ -26,7 +26,7 @@ from justina_interfaces.msg import Keypoint3D, Person, PersonArray
 from justina_interfaces.srv import MatchPerson
 from justina_skill_utils import GoalPolicy, LifecycleGatedActionServer, load_plugin
 from justina_vision.body3d import Body3D, lift_body
-from justina_vision.descriptions import CLOTHES, clothes_colors, describe
+from justina_vision.descriptions import clothes_colors, Description
 from justina_vision.face_recognizer import Face, FaceRecognizer
 from justina_vision.gesture_rules import Gesture, Posture, read_arms, read_posture
 from justina_vision.person_tracker import PersonTracker, Track
@@ -261,7 +261,7 @@ class PerceivePeopleServer(LifecycleNode):
             PerceivePeople.Goal.FIND: partial(self._find, goal, result),
             PerceivePeople.Goal.REGISTER: partial(self._register, goal, result, []),
             PerceivePeople.Goal.MATCH: partial(self._match, goal, result),
-            PerceivePeople.Goal.DESCRIBE: partial(self._describe, goal, result),
+            PerceivePeople.Goal.DESCRIBE: partial(self._describe, goal, result, Description()),
         }
         if goal.mode not in modes:
             self.get_logger().error(f'mode {goal.mode} is not supported yet')
@@ -363,16 +363,17 @@ class PerceivePeopleServer(LifecycleNode):
         return bool(found)
 
     def _describe(self, goal: PerceivePeople.Goal, result: PerceivePeople.Result,
-                  sighting: Sighting) -> bool:
-        """Put in words what is clear; wait for an image that shows all the clothes."""
+                  description: Description, sighting: Sighting) -> bool:
+        """Put in words what is clear, image after image, until nothing is missing."""
         person = _target(sighting, goal)
         if person is None:
             return False
         goal.track_id = person.track.track_id
         self._answer(result, sighting, [person], want_attributes=True)
         clothes = {item.key: item.value for item in person.message.attributes}
-        result.description = describe(clothes, person.message)
-        return len(clothes) == len(CLOTHES)
+        description.add(clothes, person.message)
+        result.description = str(description)
+        return description.is_complete
 
     def _face_embeddings(self, sighting: Sighting, people: Sequence[SeenPerson],
                          ) -> dict[SeenPerson, np.ndarray]:

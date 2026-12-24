@@ -11,3 +11,7 @@
     # similar, from -1 to 1. It depends on the model of PerceivePeople: 0.4 was
     # measured for SFace (README, section PerceivePeople).
     min_face_score: 0.4
+
+    # To correct the name of somebody already registered, the faces must be at
+    # least this similar: a mistake would take the name from another person.
+    min_rename_score: 0.5
