@@ -32,6 +32,8 @@ def row(x, y, width, height, score):
 
 
 class FakeSession:
+    """ONNX Runtime session that answers a fixed prediction."""
+
     def __init__(self, model, providers):
         pass
 
