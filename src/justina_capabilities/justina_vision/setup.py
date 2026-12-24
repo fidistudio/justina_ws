@@ -39,5 +39,8 @@ setup(
         'console_scripts': ['perception_skills = justina_vision.main:main'],
         # DetectObjects picks its detector by the 'backend' parameter.
         'justina_vision.detectors': ['onnx = justina_vision.detector:OnnxDetector'],
+        # And PerceivePeople its pose estimator.
+        'justina_vision.pose_estimators': [
+            'onnx = justina_vision.pose_estimator:OnnxPoseEstimator'],
     },
 )

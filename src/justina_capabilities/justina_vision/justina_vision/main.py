@@ -18,6 +18,7 @@ import argparse
 
 from justina_skill_utils import spin_skills
 from justina_vision.detect_objects_server import DetectObjectsServer
+from justina_vision.perceive_people_server import PerceivePeopleServer
 from justina_vision.result_view import ResultView
 from justina_vision.rgbd_source import RgbdSource
 import rclpy
@@ -34,7 +35,7 @@ def main(args: list[str] | None = None) -> None:
     # Shared by every Skill of the process.
     source = RgbdSource()
     view = ResultView(source)
-    skills = [DetectObjectsServer(source, view)]
+    skills = [DetectObjectsServer(source, view), PerceivePeopleServer(source, view)]
     if options.autostart == 'true':
         for skill in skills:
             _bring_up(skill)

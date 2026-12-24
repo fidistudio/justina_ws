@@ -25,6 +25,9 @@
       detect_objects:
         node: /perception/detect_objects
         vram_mb: 500            # YOLOE-26m: 428 MiB measured at the peak (RTX 5080), plus margin
+      perceive_people:
+        node: /perception/perceive_people
+        vram_mb: 450            # YOLO26m-pose: 360 MiB measured, loaded or in use (RTX 5080), plus margin
 
     # VRAM the loaded Skills may take together. Before loading a Skill that
     # does not fit, the executive unloads Inactive Skills that are not hot.
@@ -47,8 +50,10 @@
         say: hot
         listen: warm
         detect_objects: cold    # only find_object needs it; loads in a few seconds
+        perceive_people: cold   # only find_person needs it
       low_vram:                 # frees Whisper between uses
         gaze: hot
         say: warm
         listen: cold
         detect_objects: cold
+        perceive_people: cold

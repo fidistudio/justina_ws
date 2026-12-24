@@ -21,6 +21,7 @@
 #include "justina_bt_nodes/gaze_action.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
+#include "justina_bt_nodes/perceive_people_action.hpp"
 #include "justina_bt_nodes/say_action.hpp"
 
 using justina_bt_nodes::gazeModeFromString;
@@ -107,4 +108,13 @@ TEST(CenterOf, KeepsTheFrameOfTheDetection)
   EXPECT_EQ(center.header.frame_id, "map");
   EXPECT_DOUBLE_EQ(center.point.x, 2.0);
   EXPECT_DOUBLE_EQ(center.point.z, 0.8);
+}
+
+TEST(IdOf, PrefersTheKnowledgeBase)
+{
+  justina_interfaces::msg::Person person;
+  person.track_id = 7;
+  EXPECT_EQ(justina_bt_nodes::idOf(person), "7");
+  person.person_id = "alex";
+  EXPECT_EQ(justina_bt_nodes::idOf(person), "alex");
 }

@@ -17,7 +17,8 @@
 import sys
 from types import SimpleNamespace
 
-from justina_vision.detector import letterbox, OnnxDetector
+from justina_vision.detector import OnnxDetector
+from justina_vision.onnx_model import letterbox
 import numpy as np
 import pytest
 

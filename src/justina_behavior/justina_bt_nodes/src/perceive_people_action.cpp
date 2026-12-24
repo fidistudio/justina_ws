@@ -1,0 +1,84 @@
+// Copyright 2026 Fidel Martinez
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+#include "justina_bt_nodes/perceive_people_action.hpp"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace justina_bt_nodes
+{
+
+namespace
+{
+
+using PerceivePeople = justina_interfaces::action::PerceivePeople;
+using People = std::vector<justina_interfaces::msg::Person>;
+
+}  // namespace
+
+std::string idOf(const justina_interfaces::msg::Person & person)
+{
+  return person.person_id.empty() ? std::to_string(person.track_id) : person.person_id;
+}
+
+PerceivePeopleAction::PerceivePeopleAction(
+  const std::string & name, const BT::NodeConfig & config, const BT::RosNodeParams & params,
+  SkillRegistry & registry)
+: SkillActionNode<PerceivePeople>(name, config, params, registry, std::string{kSkill})
+{
+}
+
+BT::PortsList PerceivePeopleAction::providedPorts()
+{
+  return providedBasicPorts({
+      BT::InputPort<float>("timeout_s", 0.0F, "How long to wait for somebody; 0 = its default"),
+      BT::InputPort<bool>("want_attributes", false, "Also tell the color of the shirt"),
+      BT::OutputPort<People>("people", "Everybody it sees, the closest first"),
+      BT::OutputPort<std::string>("person_id", "The closest one, for Gaze"),
+      BT::OutputPort<int>("count", "How many there are"),
+      BT::OutputPort<std::uint8_t>("code", "PerceivePeople result code: 0 OK, 1 NOT_FOUND"),
+  });
+}
+
+bool PerceivePeopleAction::setGoal(Goal & goal)
+{
+  goal.mode = Goal::FIND;
+  goal.timeout_s = getInput<float>("timeout_s").value_or(0.0F);
+  goal.want_attributes = getInput<bool>("want_attributes").value_or(false);
+  return true;
+}
+
+BT::NodeStatus PerceivePeopleAction::onResultReceived(const WrappedResult & result)
+{
+  const auto & people = result.result->people;
+  setOutput("code", result.result->code);
+  setOutput("count", static_cast<int>(people.size()));
+  setOutput("people", people);
+  if (people.empty()) {
+    RCLCPP_INFO(logger(), "%s: nobody, code %u", name().c_str(), result.result->code);
+    return BT::NodeStatus::FAILURE;
+  }
+  setOutput("person_id", idOf(people.front()));
+  return BT::NodeStatus::SUCCESS;
+}
+
+BT::NodeStatus PerceivePeopleAction::onFailure(BT::ActionNodeErrorCode error)
+{
+  RCLCPP_ERROR(logger(), "%s: %s", name().c_str(), BT::toStr(error));
+  return BT::NodeStatus::FAILURE;
+}
+
+}  // namespace justina_bt_nodes
