@@ -34,7 +34,7 @@ BT::PortsList RememberPerson::providedPorts()
       BT::InputPort<std::vector<float>>("face_embedding", "From PerceivePeople, mode register"),
       BT::InputPort<std::string>("role", "", "HOST, GUEST or OPERATOR"),
       BT::InputPort<std::string>("favorite_drink", "", "Knowledge id of the drink"),
-      BT::InputPort<std::string>("description", "", "From PerceivePeople, mode describe"),
+      BT::InputPort<std::string>("description", "", "What the person looks like"),
       BT::OutputPort<std::string>("person_id", "Name in the knowledge base"),
   });
 }

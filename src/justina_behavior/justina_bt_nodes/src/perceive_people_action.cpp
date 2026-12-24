@@ -21,8 +21,6 @@
 #include <utility>
 #include <vector>
 
-#include "geometry_msgs/msg/point_stamped.hpp"
-
 namespace justina_bt_nodes
 {
 
@@ -32,14 +30,11 @@ namespace
 using PerceivePeople = justina_interfaces::action::PerceivePeople;
 using People = std::vector<justina_interfaces::msg::Person>;
 
-constexpr std::array<std::pair<std::string_view, std::uint8_t>, 4> kModes{{
+constexpr std::array<std::pair<std::string_view, std::uint8_t>, 3> kModes{{
   {"find", PerceivePeople::Goal::FIND},
   {"register", PerceivePeople::Goal::REGISTER},
   {"match", PerceivePeople::Goal::MATCH},
-  {"describe", PerceivePeople::Goal::DESCRIBE},
 }};
-
-constexpr double kMiddle = 0.6;  // of the height of the head, about the hips
 
 }  // namespace
 
@@ -67,18 +62,15 @@ PerceivePeopleAction::PerceivePeopleAction(
 BT::PortsList PerceivePeopleAction::providedPorts()
 {
   return providedBasicPorts({
-      BT::InputPort<std::string>("mode", "find", "find, register, match or describe"),
+      BT::InputPort<std::string>("mode", "find", "find, register or match"),
       BT::InputPort<std::string>("who", "", "Name to look for; empty = anybody"),
       BT::InputPort<std::uint32_t>("track_id", 0U, "Track to look for; 0 = anybody"),
       BT::InputPort<float>("timeout_s", 0.0F, "How long to wait for somebody; 0 = its default"),
-      BT::InputPort<bool>("want_attributes", false, "Also tell the colors of the clothes"),
+      BT::InputPort<bool>("want_attributes", false, "Also tell the color of the shirt"),
       BT::OutputPort<People>("people", "Everybody it sees, the closest first"),
       BT::OutputPort<std::string>("person_id", "The closest one, for Gaze"),
-      BT::OutputPort<geometry_msgs::msg::PointStamped>(
-        "body", "The middle of the closest one, for Gaze: it shows the clothes"),
       BT::OutputPort<int>("count", "How many there are"),
       BT::OutputPort<std::vector<float>>("face_embedding", "register: for RememberPerson"),
-      BT::OutputPort<std::string>("description", "describe: to say after the name"),
       BT::OutputPort<std::uint8_t>(
         "code", "PerceivePeople result code: 0 OK, 1 NOT_FOUND, 2 NO_FACE, 3 UNAVAILABLE"),
   });
@@ -107,18 +99,11 @@ BT::NodeStatus PerceivePeopleAction::onResultReceived(const WrappedResult & resu
   setOutput("count", static_cast<int>(people.size()));
   setOutput("people", people);
   setOutput("face_embedding", result.result->face_embedding);
-  setOutput("description", result.result->description);
   if (result.result->code != PerceivePeople::Result::OK || people.empty()) {
     RCLCPP_INFO(logger(), "%s: nobody, code %u", name().c_str(), result.result->code);
     return BT::NodeStatus::FAILURE;
   }
   setOutput("person_id", idOf(people.front()));
-  geometry_msgs::msg::PointStamped body;
-  body.header = people.front().pose.header;
-  // Not the position: that is the mean of what the image shows of the torso.
-  body.point = people.front().head;
-  body.point.z *= kMiddle;
-  setOutput("body", body);
   return BT::NodeStatus::SUCCESS;
 }
 

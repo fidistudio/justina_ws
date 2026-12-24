@@ -164,8 +164,7 @@ def test_finds_the_closest_person_first(harness):
     assert response.result.code == Result.OK
     closest, _ = response.result.people
     assert closest.pose.pose.position.x == pytest.approx(0.0, abs=0.01)
-    assert [(item.key, item.value) for item in closest.attributes] == [
-        ('shirt_color', 'red'), ('trousers_color', 'red')]
+    assert [(item.key, item.value) for item in closest.attributes] == [('shirt_color', 'red')]
     assert harness.peer.count_publishers(RESULT_TOPIC) == 1
 
 
@@ -266,15 +265,9 @@ def test_two_people_are_not_the_same_one():
     assert [person.message.person_id for person in sighting.people] == ['', 'alex', '']
 
 
-def test_describes_the_closest_person(harness, monkeypatch):
-    monkeypatch.setattr(FakeEstimator, 'columns', (80,))
-    result = harness.run(mode=Goal.DESCRIBE, timeout_s=0.5).result
-    assert result.code == Result.OK
-    assert result.description.startswith('wearing a red shirt')
-
-
-def test_hands_are_not_ready(harness):
-    response = harness.run(mode=Goal.HANDS)
+@pytest.mark.parametrize('mode', [Goal.DESCRIBE, Goal.HANDS])
+def test_a_mode_that_is_not_ready(harness, mode):
+    response = harness.run(mode=mode)
     assert response.status == GoalStatus.STATUS_ABORTED
     assert response.result.code == Result.UNAVAILABLE
 

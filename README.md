@@ -226,9 +226,10 @@ picked on `maps/biorobotics_lab`; after a new map, check them in RViz and
 edit the YAML. In a competition this file is rewritten in the Setup Days.
 
 It also remembers the people that Justina meets: `/knowledge/remember_person` keeps a
-name, a face and a description (which it also writes in its log), and `/knowledge/match_person` tells whose face it is. They are only
-in memory, as numbers and never as photos: they are gone when the node stops or when
-a new test starts and somebody calls
+name and a face (and the role, drink and description, if given), and
+`/knowledge/match_person` tells whose face it is. They are only in memory, the faces
+as numbers and never as photos. They are gone when the node stops, or before a new
+test with:
 
 ```bash
 ros2 service call /knowledge/forget_people std_srvs/srv/Trigger
@@ -368,15 +369,15 @@ sees, without knowing whether it is the same person. If nobody comes back, Justi
 says so and the mission ends well; it fails only if she never sees anybody.
 
 Every mode of the Goal waits up to `timeout_s` and shows the answer in
-`/perception/result_image/compressed`. With `want_attributes` it adds the colors of
-the shirt and the trousers.
+`/perception/result_image/compressed`. With `want_attributes` it adds the color of
+the shirt.
 
 | Mode | Does |
 | --- | --- |
 | 0 `FIND` | sees somebody, or the person of `track_id` or `who` |
 | 1 `REGISTER` | averages five images of the face of `track_id` (0: the closest person) into `face_embedding` |
 | 2 `MATCH` | recognizes the people that the knowledge base remembers, or only `who` |
-| 3 `DESCRIBE` | puts `track_id` in words, joining what each image shows: "wearing a red shirt and blue trousers, about 1.7 meters tall" |
+| 3 `DESCRIBE` | answers `UNAVAILABLE`: it comes with the vision language model (AskImage) |
 | 4 `HANDS` | answers `UNAVAILABLE`: it comes with Handover |
 
 Once recognized, a person carries the `person_id` in `/perception/people` while the
@@ -386,7 +387,7 @@ the face is not visible (from behind, or farther than about 3 m) the answer is
 `NO_FACE`.
 
 The `meet_person` mission looks for somebody, asks for the name, learns the face and
-the description, and says hello; `recognize_person` looks for somebody it has met and says the name. Both
+says hello; `recognize_person` looks for somebody it has met and says the name. Both
 work with the person of Gazebo:
 
 ```bash
@@ -395,13 +396,6 @@ ros2 action send_goal /executive/run_mission \
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: recognize_person}"
 ```
-
-Up close the face and the clothes do not fit in one image, so `meet_person` looks
-down and up again, 6 seconds at most, while `DESCRIBE` joins what it sees. What it
-did not see is left out, and the person is remembered all the same. The knowledge
-base writes it in the terminal of the launch file: "Alex is wearing a gray shirt and
-blue trousers, about 1.9 meters tall". It works best face to face: from the side, an
-arm may cover the clothes and the color may be wrong.
 
 `min_face_score` (0.4, in `justina_knowledge/config/knowledge.yaml`) says how similar
 two faces must be. It was measured with 300 people of
@@ -467,7 +461,7 @@ BT nodes live in `justina_bt_nodes`:
 | `Say template_key slots text interrupt` | calls the Say Skill; activates it first if nobody did |
 | `Listen mode vocabulary timeout_s` | calls the Listen Skill; outputs `text`, `entity_id`, `code` |
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `position` and `object_id` |
-| `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register`, `match` or `describe`; outputs `people`, `count`, the closest one's `person_id` and `body`, for `Gaze`, `face_embedding` and `description` |
+| `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register` or `match`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, and `face_embedding` |
 | `RememberPerson person_name face_embedding role favorite_drink description` | tells the knowledge base whose face it is |
 | `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` |
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |

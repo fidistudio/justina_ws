@@ -19,14 +19,15 @@ from dataclasses import dataclass
 from functools import partial
 import threading
 
+import cv2
 from diagnostic_msgs.msg import KeyValue
 from geometry_msgs.msg import Point
 from justina_interfaces.action import PerceivePeople
 from justina_interfaces.msg import Keypoint3D, Person, PersonArray
 from justina_interfaces.srv import MatchPerson
 from justina_skill_utils import GoalPolicy, LifecycleGatedActionServer, load_plugin
+from justina_vision.attributes import dominant_color
 from justina_vision.body3d import Body3D, lift_body
-from justina_vision.descriptions import clothes_colors, Description
 from justina_vision.face_recognizer import Face, FaceRecognizer
 from justina_vision.gesture_rules import Gesture, Posture, read_arms, read_posture
 from justina_vision.person_tracker import PersonTracker, Track
@@ -261,7 +262,6 @@ class PerceivePeopleServer(LifecycleNode):
             PerceivePeople.Goal.FIND: partial(self._find, goal, result),
             PerceivePeople.Goal.REGISTER: partial(self._register, goal, result, []),
             PerceivePeople.Goal.MATCH: partial(self._match, goal, result),
-            PerceivePeople.Goal.DESCRIBE: partial(self._describe, goal, result, Description()),
         }
         if goal.mode not in modes:
             self.get_logger().error(f'mode {goal.mode} is not supported yet')
@@ -362,19 +362,6 @@ class PerceivePeopleServer(LifecycleNode):
             self._answer(result, sighting, found, goal.want_attributes)
         return bool(found)
 
-    def _describe(self, goal: PerceivePeople.Goal, result: PerceivePeople.Result,
-                  description: Description, sighting: Sighting) -> bool:
-        """Put in words what is clear, image after image, until nothing is missing."""
-        person = _target(sighting, goal)
-        if person is None:
-            return False
-        goal.track_id = person.track.track_id
-        self._answer(result, sighting, [person], want_attributes=True)
-        clothes = {item.key: item.value for item in person.message.attributes}
-        description.add(clothes, person.message)
-        result.description = str(description)
-        return description.is_complete
-
     def _face_embeddings(self, sighting: Sighting, people: Sequence[SeenPerson],
                          ) -> dict[SeenPerson, np.ndarray]:
         """Return the embedding of each person whose face is visible."""
@@ -405,9 +392,9 @@ class PerceivePeopleServer(LifecycleNode):
         result.people = [person.message for person in found]
         if want_attributes:
             for person in found:
-                person.message.attributes = [
-                    KeyValue(key=name, value=color)
-                    for name, color in clothes_colors(sighting.frame.color, person.pose).items()]
+                color = _shirt_color(sighting.frame.color, person.pose)
+                if color is not None:
+                    person.message.attributes = [KeyValue(key='shirt_color', value=color)]
         self._view.show(sighting.frame, [
             Mark(f'{_label(person.message)} {person.pose.score:.0%}', person.pose.box,
                  person is found[0])
@@ -467,6 +454,18 @@ def _give_names(sighting: Sighting,
 
 def _label(person: Person) -> str:
     return person.person_id or f'person {person.track_id}'
+
+
+def _shirt_color(image: np.ndarray, pose: BodyPose) -> str | None:
+    """Return the color between the shoulders and the hips, if they are visible."""
+    corners = [Keypoint.LEFT_SHOULDER, Keypoint.RIGHT_SHOULDER,
+               Keypoint.RIGHT_HIP, Keypoint.LEFT_HIP]
+    if pose.confidence[corners].min() < 0.5:
+        return None
+    mask = np.zeros(image.shape[:2], np.uint8)
+    cv2.fillConvexPoly(mask, pose.pixels[corners].round().astype(np.int32), 1)
+    pixels = image[mask.astype(bool)]
+    return dominant_color(pixels) if len(pixels) else None
 
 
 def _to_point(position: np.ndarray) -> Point:

@@ -256,9 +256,6 @@ void KnowledgeManagerNode::onRememberPerson(
       RCLCPP_INFO(get_logger(), "I will remember %s", id.c_str());
       break;
   }
-  if (!request->description.empty()) {
-    RCLCPP_INFO(get_logger(), "%s is %s", id.c_str(), request->description.c_str());
-  }
   response->code = RememberPerson::Response::OK;
   response->person_id = id;
 }
