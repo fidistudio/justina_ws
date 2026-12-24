@@ -268,8 +268,8 @@ ros2 action send_goal --feedback /perception/detect_objects \
 
 A query is an object id, a name, an alias or a category. `NOT_FOUND` comes after
 looking at 3 images (`once_attempts`). Each detection has the center and size of
-its box in the map. The box covers what the camera sees: looking down at a
-table (30 degrees or more) it is the whole object, at eye level only its front.
+its box in the map. The box covers what the camera sees: looking well down
+(about 45 degrees) it is the whole object, at eye level only its front.
 Not done yet: `location_id` (it looks everywhere), `mask` and `resting_on`
 (always empty); the only attribute is `color`.
 
