@@ -16,5 +16,12 @@
 
 from justina_skill_utils.gated_action_server import GoalPolicy, LifecycleGatedActionServer
 from justina_skill_utils.plugins import load_plugin, PluginError
+from justina_skill_utils.spin import spin_skills
 
-__all__ = ['GoalPolicy', 'LifecycleGatedActionServer', 'load_plugin', 'PluginError']
+__all__ = [
+    'GoalPolicy',
+    'LifecycleGatedActionServer',
+    'load_plugin',
+    'PluginError',
+    'spin_skills',
+]
