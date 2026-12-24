@@ -1,0 +1,12 @@
+# Loose objects of each Gazebo world, for the Skills that see or grasp them.
+#
+# sim.launch.py spawns the entry of the world it opens; objects:=false leaves
+# them out. `model` is a folder of justina_gazebo_worlds/models whose origin
+# is the center of the object.
+#
+# x, y, z [m] in the world frame.
+
+biorobotics_lab:  # on the white table, whose top is at z = 0.745
+  - {name: coke, model: hsr_coke, x: -0.50, y: -2.35, z: 0.808}
+  - {name: chips, model: hsr_pringles, x: -0.75, y: -2.40, z: 0.858}
+  - {name: apple, model: apple, x: -0.95, y: -2.30, z: 0.791}
