@@ -17,6 +17,7 @@
 import ast
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 import cv2
@@ -68,6 +69,9 @@ class OnnxDetector:
         self._max_overlap = 0.0
 
     def load(self, params: Mapping[str, Any]) -> None:
+        if not Path(params['model']).is_file():
+            raise FileNotFoundError(f'there is no {params["model"]}: export the detector '
+                                    'first (README, section DetectObjects)')
         import onnxruntime  # imported here: the package works without it
 
         self._min_score = params['min_score']

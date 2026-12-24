@@ -32,6 +32,7 @@ commit the weights to this repository.
 """
 
 import argparse
+import os
 from pathlib import Path
 import shutil
 
@@ -53,7 +54,8 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('arena', type=Path, help='arena YAML of justina_knowledge')
     parser.add_argument('--weights', default='yoloe-26m-seg.pt',
-                        help='YOLOE model; downloaded the first time (default: %(default)s)')
+                        help='YOLOE model; downloaded next to the output the first time '
+                        '(default: %(default)s)')
     parser.add_argument('--image-size', type=int, nargs=2, default=(480, 640),
                         metavar=('HEIGHT', 'WIDTH'),
                         help='model input, multiples of 32 (default: 480 640, as the camera)')
@@ -61,14 +63,20 @@ def main() -> None:
     options = parser.parse_args()
 
     classes = read_classes(options.arena)
-    model = YOLOE(options.weights)
+    output = options.output.resolve()
+    weights = Path(options.weights)
+    if weights.is_file():
+        weights = weights.resolve()
+    # Ultralytics downloads into the current folder: keep it all by the output.
+    output.parent.mkdir(parents=True, exist_ok=True)
+    os.chdir(output.parent)
+    model = YOLOE(weights)
     model.set_classes(list(classes.values()))
     # The phrases are already inside the model; the robot reads the ids.
     model.model.names = dict(enumerate(classes))
     exported = model.export(format='onnx', imgsz=list(options.image_size), simplify=True)
-    options.output.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(exported, options.output)
-    print(f'{options.output}: ' + ', '.join(f'{id_} ({text})' for id_, text in classes.items()))
+    shutil.move(exported, output)
+    print(f'{output}: ' + ', '.join(f'{id_} ({text})' for id_, text in classes.items()))
 
 
 if __name__ == '__main__':

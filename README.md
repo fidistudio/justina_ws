@@ -248,6 +248,8 @@ python3 -m venv ~/yoloe
     src/justina_knowledge/config/arenas/biorobotics_lab.yaml --output models/detector.onnx
 ```
 
+The weights it downloads (about 320 MB) stay in `models/` too, for the next time.
+
 The robot reads `$JUSTINA_MODELS_DIR/detector.onnx`, or
 `~/justina_models/detector.onnx` when it is unset; in the Docker container that
 is `/justina_ws/models`. The models of Ultralytics are AGPL-3.0, so git ignores

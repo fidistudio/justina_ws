@@ -22,7 +22,8 @@ import numpy as np
 import pytest
 
 INPUT_SIZE = (96, 128)
-PARAMS = {'model': 'detector.onnx', 'device': 'auto', 'min_score': 0.35, 'max_overlap': 0.6}
+PARAMS = {'model': __file__,  # any file: the runtime is fake
+          'device': 'auto', 'min_score': 0.35, 'max_overlap': 0.6}
 
 
 def row(x, y, width, height, coke, chips):
@@ -75,6 +76,11 @@ def test_reads_the_classes_from_the_model(detector):
 def test_asking_for_a_gpu_that_is_not_there_fails(detector):
     with pytest.raises(RuntimeError):
         detector.load(PARAMS | {'device': 'cuda'})
+
+
+def test_a_missing_model_says_how_to_get_it():
+    with pytest.raises(FileNotFoundError, match='export the detector'):
+        OnnxDetector().load(PARAMS | {'model': 'no_such_model.onnx'})
 
 
 def test_overlapping_boxes_are_one_object_of_the_best_class(detector, monkeypatch):

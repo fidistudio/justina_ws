@@ -8,18 +8,20 @@
 
   The objects are those of justina_gazebo/config/objects.yaml. The table
   point is x;y;z in the map, until the knowledge base has the surfaces.
-  DetectObjects loads on the way (cold in every profile), so that it is
-  ready when the robot arrives.
+  DetectObjects is cold in every profile: it loads before the robot moves, so
+  that without detector.onnx the mission fails here and not at the table.
 -->
 <root BTCPP_format="4" main_tree_to_execute="FindObject">
   <include path="../subtrees/navigate.xml"/>
 
   <BehaviorTree ID="FindObject">
     <Sequence>
-      <PrepareSkill skill="say" state="active"/>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="say" state="active"/>
+        <PrepareSkill skill="detect_objects" state="active"/>
+      </Parallel>
       <ResolveLocation spoken="white_table" pose="{goal}"/>
       <Parallel success_count="-1" failure_count="1">
-        <PrepareSkill skill="detect_objects" state="active"/>
         <Say template_key="plan.goto" slots="location=white table"/>
         <SubTree ID="Navigate" goal="{goal}"/>
       </Parallel>
