@@ -21,8 +21,8 @@ from justina_hri.audio_capture import AudioCapture
 from justina_hri.audio_sink import AudioSink
 from justina_hri.listen_server import ListenServer
 from justina_hri.say_server import SayServer
+from justina_skill_utils import spin_skills
 import rclpy
-from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.lifecycle import TransitionCallbackReturn
 
 
@@ -40,15 +40,8 @@ def main(args: list[str] | None = None) -> None:
     if options.autostart == 'true':
         for skill in skills:
             _bring_up(skill)
-    # Several threads: a long sentence or a transcription must not block
-    # cancels, transitions or the other Skill.
-    executor = MultiThreadedExecutor()
-    for node in (capture, *skills):
-        executor.add_node(node)
     try:
-        executor.spin()
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
+        spin_skills((capture, *skills))
     finally:
         capture.stop()
         sink.stop()
