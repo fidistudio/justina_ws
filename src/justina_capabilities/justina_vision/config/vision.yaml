@@ -1,5 +1,5 @@
 # Parameters of the perception_skills process: the head camera and the Skills
-# that look through it. vision.launch.py sets `model` (see its detector_model).
+# that look through it. vision.launch.py sets the paths of the models.
 
 /perception/rgbd_source:
   ros__parameters:
@@ -15,3 +15,14 @@
     map_frame: map            # frame of the answers
     frame_timeout_s: 2.0      # without a new image for this long, the camera is down
     once_attempts: 3          # images that mode ONCE looks at before NOT_FOUND
+
+/perception/perceive_people:
+  ros__parameters:
+    backend: onnx             # justina_vision.pose_estimators entry point
+    device: auto              # as in detect_objects
+    min_score: 0.5            # from 0 to 1; below it, it is not a person
+    max_overlap: 0.7          # two boxes that overlap more (IoU) are the same person
+    map_frame: map            # frame of /perception/people and of the answers
+    max_rate_hz: 15.0         # /perception/people; slower on the CPU
+    forget_s: 3.0             # somebody who comes back later gets a new track_id
+    find_timeout_s: 5.0       # FIND, when the goal has no timeout_s

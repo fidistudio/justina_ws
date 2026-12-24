@@ -33,10 +33,10 @@ src/
 
 Some packages under `justina_capabilities` are still empty: so far there are
 `justina_navigation`, `justina_skill_utils`, `justina_gaze`, the point cloud
-filter of `justina_perception`, DetectObjects in `justina_vision`, Say and Listen in
-`justina_hri`, the arena layer of `justina_knowledge` and a minimal executive
-(`justina_executive` and `justina_bt_nodes`); each one gets its code in its
-own step.
+filter of `justina_perception`, DetectObjects and PerceivePeople in
+`justina_vision`, Say and Listen in `justina_hri`, the arena layer of
+`justina_knowledge` and a minimal executive (`justina_executive` and
+`justina_bt_nodes`); each one gets its code in its own step.
 
 ## Hardware contract
 
@@ -305,6 +305,49 @@ them. `compose.nvidia.yaml` puts that cache in `.cuda_cache/`, in the workspace,
 so a new container finds it. It is compiled again with another GPU or another
 version of ONNX Runtime: before a test, run `find_object` once on that computer.
 
+## PerceivePeople
+
+PerceivePeople tells who is in front of the robot, where, and what they are
+doing. It is the lifecycle node `/perception/perceive_people`, in the same
+process as DetectObjects. While it is active it publishes everybody it sees in
+`/perception/people` (`PersonArray`, up to 15 Hz, the closest first), and Gaze
+follows one of them with `TRACK_PERSON`. For each person:
+
+- `track_id` stays the same while the robot turns the head and the person walks,
+  because people are matched by their position in the map. Somebody who is not
+  seen for 3 s (`forget_s`) gets a new one.
+- `pose` is the center of the torso, `head` is where to look, and `keypoints` are
+  the 17 of COCO; the ones it cannot see have score 0.
+- `posture` and `gesture` come from rules over the keypoints
+  (`gesture_rules.py`). With the legs or the hips out of the image the posture is
+  often unknown. Waving needs several images per second: on the CPU it may look
+  like a raised arm.
+
+It uses a [YOLO26 pose](https://docs.ultralytics.com/tasks/pose/) model, the same
+one for every venue. Export it once, with the environment of
+[DetectObjects](#detectobjects), into the same folder (also AGPL-3.0, also
+ignored by git):
+
+```bash
+cd models
+~/yoloe/bin/yolo export model=yolo26m-pose.pt format=onnx imgsz=480,640 simplify=True
+```
+
+The `find_person` mission looks around for somebody, says so and follows that
+person with the head for 20 s. The worlds have no people, so with Gazebo running
+add one first; then drag it in the Gazebo window to see the head follow it:
+
+```bash
+ros2 run ros_gz_sim create -name person -file model://person_standing -x -2.0 -y 1.2
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: find_person}"
+```
+
+The Goal has only mode `FIND` for now: it waits up to `timeout_s` for somebody, or
+for the person of `track_id`, and shows the answer in
+`/perception/result_image/compressed`. With `want_attributes` it adds the color of
+the shirt. `REGISTER`, `MATCH`, `DESCRIBE` and `HANDS` answer `UNAVAILABLE`.
+
 ## Gaze
 
 Gaze (`/gaze`, C++) is the only node that moves the head. It serves one Goal
@@ -347,6 +390,7 @@ BT nodes live in `justina_bt_nodes`:
 | `Say template_key slots text interrupt` | calls the Say Skill; activates it first if nobody did |
 | `Listen mode vocabulary timeout_s` | calls the Listen Skill; outputs `text`, `entity_id`, `code` |
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `position` and `object_id` |
+| `PerceivePeople timeout_s want_attributes` | waits for somebody with the PerceivePeople Skill; outputs `people`, `count` and the closest one's `person_id`, for `Gaze` |
 | `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` |
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |

@@ -1,0 +1,52 @@
+<?xml version="1.0"?>
+<!--
+  Smoke test of PerceivePeople in Gazebo: Justina looks around until she sees
+  somebody, says so and follows that person with the head for 20 seconds.
+
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: find_person}"
+
+  The base does not move. The world has no people: the README says how to add
+  one and move it. If the person leaves, Gaze gives up after 2 s (TARGET_LOST)
+  and the mission fails.
+-->
+<root BTCPP_format="4" main_tree_to_execute="FindPerson">
+  <BehaviorTree ID="FindPerson">
+    <Sequence>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="say" state="active"/>
+        <PrepareSkill skill="perceive_people" state="active"/>
+      </Parallel>
+      <Fallback>
+        <SubTree ID="LookAround" person="{person}"/>
+        <ForceFailure>
+          <Say template_key="person.not_found"/>
+        </ForceFailure>
+      </Fallback>
+      <Parallel success_count="1" failure_count="1">
+        <Sequence>
+          <Say template_key="person.found"/>
+          <Sleep msec="20000"/>
+        </Sequence>
+        <Gaze mode="track_person" person_id="{person}" priority="2"/>
+      </Parallel>
+      <ReleaseSkill skill="perceive_people"/>
+      <ReleaseSkill skill="say"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Sweeps with the head until somebody appears. -->
+  <BehaviorTree ID="LookAround">
+    <Parallel success_count="1" failure_count="1">
+      <PerceivePeople timeout_s="15" person_id="{person}"/>
+      <KeepRunningUntilFailure>
+        <Sequence>
+          <ForceSuccess>
+            <Gaze mode="scan" tilt="-0.1"/>
+          </ForceSuccess>
+          <Sleep msec="500"/>
+        </Sequence>
+      </KeepRunningUntilFailure>
+    </Parallel>
+  </BehaviorTree>
+</root>

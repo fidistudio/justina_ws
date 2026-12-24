@@ -36,7 +36,8 @@ TEST(Missions, EveryTreeBuilds)
       *node,
       {{"say", {.lifecycleNode = "/hri/say"}}, {"listen", {.lifecycleNode = "/hri/listen"}},
         {"gaze", {.lifecycleNode = "/gaze"}},
-        {"detect_objects", {.lifecycleNode = "/perception/detect_objects"}}},
+        {"detect_objects", {.lifecycleNode = "/perception/detect_objects"}},
+        {"perceive_people", {.lifecycleNode = "/perception/perceive_people"}}},
       0, std::chrono::seconds{1}};
     BT::BehaviorTreeFactory factory;
     justina_bt_nodes::registerNodes(factory, node, registry);

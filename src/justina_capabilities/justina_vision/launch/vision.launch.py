@@ -13,9 +13,9 @@
 # limitations under the License.
 
 """
-Start the perception_skills process: DetectObjects, configured and active by default.
+Start the perception_skills process, with its Skills active by default.
 
-The detector comes from tools/export_detector.py and is looked for in
+DetectObjects and PerceivePeople take their models (see the README) from
 $JUSTINA_MODELS_DIR, or ~/justina_models when it is unset. Alone, with Gazebo running:
 
     ros2 launch justina_vision vision.launch.py use_sim_time:=true map_frame:=odom
@@ -41,6 +41,9 @@ def generate_launch_description() -> LaunchDescription:
                               description='Parameters of the camera source and the Skills'),
         DeclareLaunchArgument('detector_model', default_value=str(MODELS_DIR / 'detector.onnx'),
                               description='ONNX file of tools/export_detector.py'),
+        DeclareLaunchArgument('pose_model',
+                              default_value=str(MODELS_DIR / 'yolo26m-pose.onnx'),
+                              description='YOLO pose model, exported by Ultralytics'),
         DeclareLaunchArgument('map_frame', default_value='map',
                               description='Frame of the detections; odom without a map'),
         DeclareLaunchArgument('autostart', default_value='true',
@@ -48,7 +51,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument('use_sim_time', default_value='false',
                               description='Use the Gazebo clock'),
         # One process, several nodes, as in justina_hri: the nodes keep their
-        # own names (rgbd_source, detect_objects) under /perception.
+        # own names (rgbd_source, detect_objects, perceive_people) under /perception.
         Node(
             package='justina_vision',
             executable='perception_skills',
@@ -57,6 +60,7 @@ def generate_launch_description() -> LaunchDescription:
                 LaunchConfiguration('params_file'),
                 {
                     'model': LaunchConfiguration('detector_model'),
+                    'pose_model': LaunchConfiguration('pose_model'),
                     'map_frame': LaunchConfiguration('map_frame'),
                     'use_sim_time': LaunchConfiguration('use_sim_time'),
                 },

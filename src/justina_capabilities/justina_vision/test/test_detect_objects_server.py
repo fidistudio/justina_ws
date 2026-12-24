@@ -15,11 +15,10 @@
 """The DetectObjects Skill through its lifecycle, with a fake detector and camera."""
 
 import threading
-import time
 
 from action_msgs.msg import GoalStatus
 import cv2
-from geometry_msgs.msg import TransformStamped
+from fake_camera import done, FakeCamera, HEIGHT, wait_for, WIDTH
 from justina_interfaces.action import DetectObjects
 from justina_interfaces.msg import KnowledgeChanged, VocabularyEntry
 from justina_interfaces.srv import GetVocabulary
@@ -27,7 +26,7 @@ from justina_vision import detect_objects_server
 from justina_vision.detect_objects_server import DetectObjectsServer
 from justina_vision.detector import Segment
 from justina_vision.result_view import RESULT_TOPIC, ResultView
-from justina_vision.rgbd_source import COLOR_TOPIC, DEPTH_TOPIC, INFO_TOPIC, RgbdSource
+from justina_vision.rgbd_source import COLOR_TOPIC, RgbdSource
 import numpy as np
 import pytest
 import rclpy
@@ -36,10 +35,8 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.lifecycle import TransitionCallbackReturn
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile
-from sensor_msgs.msg import CameraInfo, CompressedImage, Image
-from tf2_ros import StaticTransformBroadcaster
+from sensor_msgs.msg import CompressedImage
 
-HEIGHT, WIDTH = 120, 160
 LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 Result, Goal = DetectObjects.Result, DetectObjects.Goal
 
@@ -65,18 +62,6 @@ class FakeDetector:
         pass
 
 
-def wait_for(condition, timeout=10.0):
-    deadline = time.monotonic() + timeout
-    while not condition():
-        assert time.monotonic() < deadline, 'timed out'
-        time.sleep(0.01)
-
-
-def done(future):
-    wait_for(future.done)
-    return future.result()
-
-
 class Harness:
     """The Skill, a camera 2 m above the map looking down, a knowledge base and a client."""
 
@@ -88,16 +73,10 @@ class Harness:
             parameter_overrides=[Parameter('frame_timeout_s', value=1.0)])
         self.peer = rclpy.create_node('detect_objects_test_peer')
         self.client = ActionClient(self.peer, DetectObjects, 'detect_objects')
-        self.publishers = [self.peer.create_publisher(message_type, topic, 1)
-                           for message_type, topic in (
-                               (Image, COLOR_TOPIC), (Image, DEPTH_TOPIC),
-                               (CameraInfo, INFO_TOPIC))]
         self.peer.create_service(GetVocabulary, '/knowledge/get_vocabulary', self._vocabulary)
         self.changed = self.peer.create_publisher(KnowledgeChanged, '/knowledge/changed', LATCHED)
         self.changed.publish(KnowledgeChanged(kinds=['objects']))
-        self.tf = StaticTransformBroadcaster(self.peer)
-        self.tf.sendTransform(self._camera_pose())
-        self.camera = self.peer.create_timer(0.05, self._publish_images)
+        self.camera = FakeCamera(self.peer)
         self.feedback = []
         self.executor = MultiThreadedExecutor()
         for node in (self.source, self.skill, self.peer):
@@ -115,31 +94,6 @@ class Harness:
                 VocabularyEntry(id='water', display_name='water', category='drinks'),
                 VocabularyEntry(id='chips', display_name='chips', category='snacks')]
         return response
-
-    @staticmethod
-    def _camera_pose():
-        pose = TransformStamped(child_frame_id='camera')
-        pose.header.frame_id = 'map'
-        pose.transform.translation.z = 2.0
-        pose.transform.rotation.x = 1.0  # half a turn: z points to the floor
-        pose.transform.rotation.w = 0.0
-        return pose
-
-    def _publish_images(self):
-        color = np.zeros((HEIGHT, WIDTH, 3), np.uint8)
-        color[..., 0] = 200  # everything is red
-        depth = np.full((HEIGHT, WIDTH), 1.0, np.float32)
-        messages = (
-            Image(height=HEIGHT, width=WIDTH, encoding='rgb8', step=WIDTH * 3,
-                  data=color.tobytes()),
-            Image(height=HEIGHT, width=WIDTH, encoding='32FC1', step=WIDTH * 4,
-                  data=depth.tobytes()),
-            CameraInfo(k=[100.0, 0.0, 80.0, 0.0, 100.0, 60.0, 0.0, 0.0, 1.0]))
-        stamp = self.peer.get_clock().now().to_msg()
-        for publisher, message in zip(self.publishers, messages):
-            message.header.stamp = stamp
-            message.header.frame_id = 'camera'
-            publisher.publish(message)
 
     def send(self, **fields):
         return done(self.client.send_goal_async(
@@ -201,7 +155,7 @@ def test_an_unknown_object_is_unavailable(harness):
 
 
 def test_without_camera_it_gives_up(harness):
-    harness.camera.cancel()
+    harness.camera.stop()
     response = harness.run()
     assert response.status == GoalStatus.STATUS_ABORTED
     assert response.result.code == Result.UNAVAILABLE
