@@ -7,9 +7,27 @@
   <maintainer email="jorge.martinezram@ingenieria.unam.edu">Fidel Martinez</maintainer>
   <license>Apache-2.0</license>
 
+  <exec_depend>diagnostic_msgs</exec_depend>
+  <exec_depend>justina_interfaces</exec_depend>
+  <exec_depend>justina_skill_utils</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>message_filters</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>tf2_ros_py</exec_depend>
+  <exec_depend>vision_msgs</exec_depend>
+  <!-- ONNX Runtime comes from docker/Dockerfile or by hand (see the README):
+       its GPU package replaces the one that faster-whisper brings, and rosdep
+       would put that one back. Only OnnxDetector imports it. -->
+
+  <test_depend>action_msgs</test_depend>
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>
   <test_depend>ament_pep257</test_depend>
+  <test_depend>geometry_msgs</test_depend>
   <test_depend>python3-pytest</test_depend>
 
   <export>

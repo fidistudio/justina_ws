@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from glob import glob
+
 from setuptools import find_packages, setup
 
 PACKAGE_NAME = 'justina_vision'
@@ -23,6 +25,8 @@ setup(
     data_files=[
         ('share/ament_index/resource_index/packages', ['resource/' + PACKAGE_NAME]),
         ('share/' + PACKAGE_NAME, ['package.xml']),
+        ('share/' + PACKAGE_NAME + '/config', glob('config/*.yaml')),
+        ('share/' + PACKAGE_NAME + '/launch', glob('launch/*.launch.py')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -31,5 +35,9 @@ setup(
     description='Skill level: DetectObjects, PerceivePeople, PerceivePlacement and PerceiveCloth',
     license='Apache-2.0',
     extras_require={'test': ['pytest']},
-    entry_points={'console_scripts': []},
+    entry_points={
+        'console_scripts': ['perception_skills = justina_vision.main:main'],
+        # DetectObjects picks its detector by the 'backend' parameter.
+        'justina_vision.detectors': ['onnx = justina_vision.detector:OnnxDetector'],
+    },
 )
