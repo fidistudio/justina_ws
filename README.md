@@ -90,8 +90,13 @@ the real hardware layer exists).
 In Gazebo, Justina spawns at the pose that
 `justina_gazebo/config/spawn.yaml` gives the world (`world:=`, by default
 `biorobotics_lab`); `x:=`, `y:=` and `yaw:=` of `sim.launch.py` override it.
-The map starts at that pose, so the start pose of `navigation.launch.py`
-(`x`, `y`, `yaw` in the map) stays 0 as long as the spawn pose does not change.
+
+A map made with `mapping.launch.py` starts where the robot started, so the
+default start pose of `navigation.launch.py` (`x`, `y`, `yaw` in the map, all 0)
+is right for it. The saved map of `biorobotics_lab` is different: it has the axes
+of the Gazebo world, and Justina starts at (-0.5, 0) facing -x. With this map,
+give the start pose in RViz with **2D Pose Estimate** before sending a goal.
+
 A new world gets its entry in `spawn.yaml`. The loose objects of a world, such
 as the can on the white table of the lab, are in `config/objects.yaml`
 (`objects:=false` leaves them out).
