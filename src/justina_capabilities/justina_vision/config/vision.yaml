@@ -25,4 +25,8 @@
     map_frame: map            # frame of /perception/people and of the answers
     max_rate_hz: 15.0         # /perception/people; slower on the CPU
     forget_s: 3.0             # somebody who comes back later gets a new track_id
-    find_timeout_s: 5.0       # FIND, when the goal has no timeout_s
+    default_timeout_s: 5.0    # when the goal has no timeout_s
+    face_backend: opencv      # justina_vision.face_recognizers entry point
+    min_face_score: 0.6       # from 0 to 1; below it, it is not a face
+    min_face_px: 28           # width; smaller (farther than about 3 m), it is a guess
+    register_samples: 5       # images of the face that REGISTER averages

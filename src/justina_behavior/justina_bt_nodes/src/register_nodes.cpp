@@ -25,6 +25,7 @@
 #include "justina_bt_nodes/perceive_people_action.hpp"
 #include "justina_bt_nodes/prepare_skill.hpp"
 #include "justina_bt_nodes/release_skill.hpp"
+#include "justina_bt_nodes/remember_person.hpp"
 #include "justina_bt_nodes/resolve_location.hpp"
 #include "justina_bt_nodes/say_action.hpp"
 
@@ -54,6 +55,8 @@ void registerNodes(
     "NavigateTo", BT::RosNodeParams{node, "/navigate_to_pose"});
   factory.registerNodeType<ResolveLocation>(
     "ResolveLocation", BT::RosNodeParams{node, "/knowledge/resolve"});
+  factory.registerNodeType<RememberPerson>(
+    "RememberPerson", BT::RosNodeParams{node, "/knowledge/remember_person"});
 }
 
 }  // namespace justina_bt_nodes

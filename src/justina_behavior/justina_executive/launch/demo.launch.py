@@ -30,6 +30,11 @@ Everything the missions need in Gazebo: simulation, Nav2, the Skills and the exe
     # or, to look around for a person and keep looking at them (see the README):
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: find_person}"
+    # or, to meet a person and recognize them later:
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: meet_person}"
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: recognize_person}"
 
 Say, Listen, Gaze, DetectObjects and PerceivePeople start unconfigured on
 purpose: the executive brings them to what the profile keeps (Gaze is always

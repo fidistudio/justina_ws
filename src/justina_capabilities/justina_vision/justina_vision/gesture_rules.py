@@ -46,7 +46,7 @@ class Gesture(enum.Enum):
 _LYING_TRUNK = math.radians(60)  # from the vertical
 _LOW_HEAD_HEIGHT = 0.9  # metres; lower than somebody on a chair
 _SITTING_THIGH = math.radians(45)  # from the vertical
-_STANDING_HEAD_HEIGHT = 1.45  # when the legs are hidden, behind a table for example
+_STANDING_HEAD_HEIGHT = 1.45  # metres; higher than somebody on a chair
 
 _STRAIGHT_ELBOW = math.radians(145)
 _POINTING_ARM = (math.radians(40), math.radians(120))  # from hanging down
@@ -66,12 +66,14 @@ def read_posture(body: Body3D) -> Posture:
     if body.head[2] < _LOW_HEAD_HEIGHT:
         # Without the trunk, the thighs alone may be those of somebody lying.
         return Posture.LYING if _tilt(trunk) > _LYING_TRUNK else Posture.UNKNOWN
+    if body.head[2] > _STANDING_HEAD_HEIGHT:
+        return Posture.STANDING  # even if a table hides the legs
     thighs = [_tilt(body.points[hip] - body.points[knee])
               for hip, knee in ((Kp.LEFT_HIP, Kp.LEFT_KNEE), (Kp.RIGHT_HIP, Kp.RIGHT_KNEE))]
     seen = [tilt for tilt in thighs if not math.isnan(tilt)]
     if seen:
         return Posture.SITTING if max(seen) > _SITTING_THIGH else Posture.STANDING
-    return Posture.STANDING if body.head[2] > _STANDING_HEAD_HEIGHT else Posture.UNKNOWN
+    return Posture.UNKNOWN
 
 
 def read_arms(body: Body3D) -> Gesture:

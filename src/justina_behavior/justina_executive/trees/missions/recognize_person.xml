@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<!--
+  Justina looks around for somebody she has met (see meet_person), says the
+  name and looks at that person for 5 seconds.
+
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: recognize_person}"
+-->
+<root BTCPP_format="4" main_tree_to_execute="RecognizePerson">
+  <include path="../subtrees/look_around.xml"/>
+
+  <BehaviorTree ID="RecognizePerson">
+    <Sequence>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="say" state="active"/>
+        <PrepareSkill skill="perceive_people" state="active"/>
+      </Parallel>
+      <Fallback>
+        <SubTree ID="LookAround" mode="match" person="{name}"/>
+        <ForceFailure>
+          <Say template_key="person.not_recognized"/>
+        </ForceFailure>
+      </Fallback>
+      <Script code="slots := 'name=' .. name"/>
+      <Parallel success_count="1" failure_count="1">
+        <Sequence>
+          <Say template_key="person.recognized" slots="{slots}"/>
+          <Sleep msec="5000"/>
+        </Sequence>
+        <Gaze mode="track_person" person_id="{name}" priority="2"/>
+      </Parallel>
+      <ReleaseSkill skill="perceive_people"/>
+      <ReleaseSkill skill="say"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

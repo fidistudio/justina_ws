@@ -14,6 +14,8 @@
   anybody.
 -->
 <root BTCPP_format="4" main_tree_to_execute="FindPerson">
+  <include path="../subtrees/look_around.xml"/>
+
   <BehaviorTree ID="FindPerson">
     <Sequence>
       <Parallel success_count="-1" failure_count="1">
@@ -21,7 +23,7 @@
         <PrepareSkill skill="perceive_people" state="active"/>
       </Parallel>
       <Fallback>
-        <SubTree ID="LookAround" person="{person}"/>
+        <SubTree ID="LookAround" mode="find" person="{person}"/>
         <ForceFailure>
           <Say template_key="person.not_found"/>
         </ForceFailure>
@@ -30,7 +32,7 @@
         <SubTree ID="Follow" person="{person}"/>
         <RetryUntilSuccessful num_attempts="2">
           <Sequence>
-            <SubTree ID="LookAround" person="{person}"/>
+            <SubTree ID="LookAround" mode="find" person="{person}"/>
             <SubTree ID="Follow" person="{person}"/>
           </Sequence>
         </RetryUntilSuccessful>
@@ -39,21 +41,6 @@
       <ReleaseSkill skill="perceive_people"/>
       <ReleaseSkill skill="say"/>
     </Sequence>
-  </BehaviorTree>
-
-  <!-- Sweeps with the head until somebody appears. -->
-  <BehaviorTree ID="LookAround">
-    <Parallel success_count="1" failure_count="1">
-      <PerceivePeople timeout_s="15" person_id="{person}"/>
-      <KeepRunningUntilFailure>
-        <Sequence>
-          <ForceSuccess>
-            <Gaze mode="scan" tilt="-0.1"/>
-          </ForceSuccess>
-          <Sleep msec="500"/>
-        </Sequence>
-      </KeepRunningUntilFailure>
-    </Parallel>
   </BehaviorTree>
 
   <!-- Keeps the head on the person for 20 s; fails if the person is lost. -->

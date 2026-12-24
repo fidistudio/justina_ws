@@ -41,6 +41,14 @@ person.not_found:
   - "Sorry, I cannot see anybody."
   - "I looked around, but there is nobody here."
 
+person.recognized:
+  - "Hello again, {name}."
+  - "I remember you. You are {name}."
+
+person.not_recognized:
+  - "Sorry, I do not see anybody I know."
+  - "I looked around, but I have not met anybody here."
+
 plan.done:
   - "I have finished my task."
   - "Task complete."
@@ -48,6 +56,14 @@ plan.done:
 ask.where:
   - "Where should I go?"
   - "Where would you like me to go?"
+
+ask.name:
+  - "Hello, I am Justina. What is your name?"
+  - "Hi, my name is Justina. What is yours?"
+
+ask.look_at_me:
+  - "I cannot see your face well. Please look at me."
+  - "Could you come closer and look at me, please?"
 
 ask.repeat:
   - "Sorry, I did not understand. Could you repeat that, please?"

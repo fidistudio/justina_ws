@@ -110,6 +110,16 @@ TEST(CenterOf, KeepsTheFrameOfTheDetection)
   EXPECT_DOUBLE_EQ(center.point.z, 0.8);
 }
 
+TEST(PeopleMode, ReadsTheNames)
+{
+  using Goal = justina_interfaces::action::PerceivePeople::Goal;
+  EXPECT_EQ(justina_bt_nodes::peopleModeFromString("find"), Goal::FIND);
+  EXPECT_EQ(justina_bt_nodes::peopleModeFromString("register"), Goal::REGISTER);
+  EXPECT_EQ(justina_bt_nodes::peopleModeFromString("match"), Goal::MATCH);
+  EXPECT_EQ(justina_bt_nodes::peopleModeFromString("describe"), Goal::DESCRIBE);
+  EXPECT_FALSE(justina_bt_nodes::peopleModeFromString("hands"));
+}
+
 TEST(IdOf, PrefersTheKnowledgeBase)
 {
   justina_interfaces::msg::Person person;

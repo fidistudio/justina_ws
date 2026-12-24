@@ -4,8 +4,8 @@ string role                          # HOST, GUEST, OPERATOR; empty if none
 string favorite_drink
 string description
 float32[] face_embedding
-float32[] body_embedding
-sensor_msgs/Image photo              # optional
+float32[] body_embedding             # not kept yet
+sensor_msgs/Image photo              # not kept: only the embedding is
 ---
 uint8 OK=0
 uint8 INVALID=1

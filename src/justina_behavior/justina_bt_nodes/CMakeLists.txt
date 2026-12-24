@@ -24,6 +24,7 @@ add_library(${PROJECT_NAME} SHARED
   src/prepare_skill.cpp
   src/register_nodes.cpp
   src/release_skill.cpp
+  src/remember_person.cpp
   src/resolve_location.cpp
   src/say_action.cpp
   src/skill_lifecycle_client.cpp

@@ -209,7 +209,7 @@ first time.
 ## Knowledge base
 
 `justina_knowledge` is the single source of truth for rooms, places, objects
-and names. It reads the arena of the venue,
+and names, and of the people it meets. It reads the arena of the venue,
 `justina_knowledge/config/arenas/<venue>.yaml`, and serves:
 
 ```bash
@@ -224,6 +224,15 @@ Places have aliases ("refrigerator" is the fridge) and one or more
 navigation poses `[x, y, yaw]` in the map. The poses of `biorobotics_lab` were
 picked on `maps/biorobotics_lab`; after a new map, check them in RViz and
 edit the YAML. In a competition this file is rewritten in the Setup Days.
+
+It also remembers the people that Justina meets: `/knowledge/remember_person` keeps a
+name and a face, and `/knowledge/match_person` tells whose face it is. They are only
+in memory, as numbers and never as photos: they are gone when the node stops or when
+a new test starts and somebody calls
+
+```bash
+ros2 service call /knowledge/forget_people std_srvs/srv/Trigger
+```
 
 With `publish_tf: true` (`justina_knowledge/config/knowledge.yaml`, on by
 default) every place is also on `/tf_static`: `nav/<location>` is where the
@@ -324,14 +333,20 @@ follows one of them with `TRACK_PERSON`. For each person:
   down; that needs several images per second, so on the CPU it may look like a
   raised arm.
 
-It uses a [YOLO26 pose](https://docs.ultralytics.com/tasks/pose/) model, the same
-one for every venue. Export it once, with the environment of
-[DetectObjects](#detectobjects), into the same folder (also AGPL-3.0, also
-ignored by git):
+It uses three models, the same ones for every venue: a
+[YOLO26 pose](https://docs.ultralytics.com/tasks/pose/) model and, for the faces,
+YuNet (MIT) and SFace (Apache-2.0) of the
+[OpenCV Zoo](https://github.com/opencv/opencv_zoo). Without any of them it does not
+start. Export the first one once, with the environment of
+[DetectObjects](#detectobjects), and download the other two into the same folder
+(git ignores it; the pose model is also AGPL-3.0):
 
 ```bash
 cd models
 ~/yoloe/bin/yolo export model=yolo26m-pose.pt format=onnx imgsz=480,640 simplify=True
+zoo=https://github.com/opencv/opencv_zoo/raw/main/models
+wget $zoo/face_detection_yunet/face_detection_yunet_2023mar.onnx
+wget $zoo/face_recognition_sface/face_recognition_sface_2021dec.onnx
 ```
 
 The `find_person` mission looks around for somebody, says so and follows that
@@ -352,10 +367,41 @@ ros2 action send_goal /executive/run_mission \
 sees, without knowing whether it is the same person. If nobody comes back, Justina
 says so and the mission ends well; it fails only if she never sees anybody.
 
-The Goal has only mode `FIND` for now: it waits up to `timeout_s` for somebody, or
-for the person of `track_id`, and shows the answer in
-`/perception/result_image/compressed`. With `want_attributes` it adds the color of
-the shirt. `REGISTER`, `MATCH`, `DESCRIBE` and `HANDS` answer `UNAVAILABLE`.
+Every mode of the Goal waits up to `timeout_s` and shows the answer in
+`/perception/result_image/compressed`. With `want_attributes` it adds the colors of
+the shirt and the trousers.
+
+| Mode | Does |
+| --- | --- |
+| 0 `FIND` | sees somebody, or the person of `track_id` or `who` |
+| 1 `REGISTER` | averages five images of the face of `track_id` (0: the closest person) into `face_embedding` |
+| 2 `MATCH` | recognizes the people that the knowledge base remembers, or only `who` |
+| 3 `DESCRIBE` | puts `track_id` in words: "wearing a red shirt and blue trousers, about 1.7 meters tall" |
+| 4 `HANDS` | answers `UNAVAILABLE`: it comes with Handover |
+
+Once recognized, a person carries the `person_id` in `/perception/people` while the
+`track_id` lasts, so `Gaze` can follow somebody by name. The faces take about 10 ms
+of CPU and no VRAM, and it only looks at them during `REGISTER` and `MATCH`. When
+the face is not visible (from behind, or farther than about 3 m) the answer is
+`NO_FACE`.
+
+The `meet_person` mission looks for somebody, asks for the name, learns the face and
+says hello; `recognize_person` looks for somebody it has met and says the name. Both
+work with the person of Gazebo:
+
+```bash
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: meet_person}"
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: recognize_person}"
+```
+
+`min_face_score` (0.4, in `justina_knowledge/config/knowledge.yaml`) says how similar
+two faces must be. It was measured with 300 people of
+[LFW](https://huggingface.co/datasets/logasja/lfw), five of them registered at a time
+with two photos each: it recognized 99.6 % of the faces of 42 pixels or more (up to
+about 2 m) and 97.8 % of those of 28 pixels (3 m), and took 0.2 % of the strangers for
+somebody it knew.
 
 ## Gaze
 
@@ -399,7 +445,8 @@ BT nodes live in `justina_bt_nodes`:
 | `Say template_key slots text interrupt` | calls the Say Skill; activates it first if nobody did |
 | `Listen mode vocabulary timeout_s` | calls the Listen Skill; outputs `text`, `entity_id`, `code` |
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `position` and `object_id` |
-| `PerceivePeople timeout_s want_attributes` | waits for somebody with the PerceivePeople Skill; outputs `people`, `count` and the closest one's `person_id`, for `Gaze` |
+| `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register`, `match` or `describe`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, `face_embedding` and `description` |
+| `RememberPerson person_name face_embedding role favorite_drink description` | tells the knowledge base whose face it is |
 | `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` |
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |

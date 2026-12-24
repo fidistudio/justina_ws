@@ -22,10 +22,14 @@
 
 #include "justina_interfaces/msg/knowledge_changed.hpp"
 #include "justina_interfaces/srv/get_vocabulary.hpp"
+#include "justina_interfaces/srv/match_person.hpp"
+#include "justina_interfaces/srv/remember_person.hpp"
 #include "justina_interfaces/srv/resolve.hpp"
+#include "justina_knowledge/person_registry.hpp"
 #include "justina_knowledge/world_state_service.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
+#include "std_srvs/srv/trigger.hpp"
 #include "tf2_ros/static_transform_broadcaster.hpp"
 
 namespace justina_knowledge
@@ -39,6 +43,9 @@ namespace justina_knowledge
 ///
 ///   ros2 service call /knowledge/resolve justina_interfaces/srv/Resolve
 ///     "{kind: location, spoken: fridge}"   (one line)
+///
+/// It also keeps the people the robot meets (remember_person, match_person),
+/// only in memory: ~/forget_people and cleanup forget them.
 class KnowledgeManagerNode : public rclcpp_lifecycle::LifecycleNode
 {
 public:
@@ -53,6 +60,9 @@ public:
 private:
   using Resolve = justina_interfaces::srv::Resolve;
   using GetVocabulary = justina_interfaces::srv::GetVocabulary;
+  using RememberPerson = justina_interfaces::srv::RememberPerson;
+  using MatchPerson = justina_interfaces::srv::MatchPerson;
+  using Trigger = std_srvs::srv::Trigger;
   using KnowledgeChanged = justina_interfaces::msg::KnowledgeChanged;
 
   void onResolve(
@@ -61,14 +71,26 @@ private:
   void onGetVocabulary(
     const std::shared_ptr<GetVocabulary::Request> request,
     std::shared_ptr<GetVocabulary::Response> response) const;
+  void onRememberPerson(
+    const std::shared_ptr<RememberPerson::Request> request,
+    std::shared_ptr<RememberPerson::Response> response);
+  void onMatchPerson(
+    const std::shared_ptr<MatchPerson::Request> request,
+    std::shared_ptr<MatchPerson::Response> response) const;
+  void onForgetPeople(Trigger::Response & response);
   void publishPlaces();
+  void closeServices();
   void release();
 
   std::optional<WorldStateService> m_world;
+  std::optional<PersonRegistry> m_people;
   std::uint64_t m_revision{0};
   rclcpp_lifecycle::LifecyclePublisher<KnowledgeChanged>::SharedPtr m_changedPublisher;
   rclcpp::Service<Resolve>::SharedPtr m_resolveService;
   rclcpp::Service<GetVocabulary>::SharedPtr m_vocabularyService;
+  rclcpp::Service<RememberPerson>::SharedPtr m_rememberService;
+  rclcpp::Service<MatchPerson>::SharedPtr m_matchService;
+  rclcpp::Service<Trigger>::SharedPtr m_forgetService;
   std::unique_ptr<tf2_ros::StaticTransformBroadcaster> m_placesBroadcaster;
 };
 

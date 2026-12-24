@@ -19,9 +19,14 @@ import threading
 from action_msgs.msg import GoalStatus
 from fake_camera import done, FakeCamera, HEIGHT, wait_for, WIDTH
 from justina_interfaces.action import PerceivePeople
-from justina_interfaces.msg import PersonArray
+from justina_interfaces.msg import Person, PersonArray
+from justina_interfaces.srv import MatchPerson
 from justina_vision import perceive_people_server
-from justina_vision.perceive_people_server import PerceivePeopleServer
+from justina_vision.face_recognizer import Face
+from justina_vision.perceive_people_server import (
+    _give_names, ESTIMATOR_GROUP, MATCH_SERVICE, PerceivePeopleServer, RECOGNIZER_GROUP,
+    SeenPerson, Sighting)
+from justina_vision.person_tracker import Track
 from justina_vision.pose_estimator import BodyPose, Keypoint
 from justina_vision.result_view import RESULT_TOPIC, ResultView
 from justina_vision.rgbd_source import COLOR_TOPIC, RgbdSource
@@ -61,12 +66,32 @@ class FakeEstimator:
         pass
 
 
+class FakeRecognizer:
+    """Tells the faces apart by their column in the image."""
+
+    description = 'fake'
+    columns = (80, 150)  # who shows the face
+
+    def load(self, params):
+        pass
+
+    def find_faces(self, image):
+        return [Face((x - 4, 56, x + 4, 64), np.array([x])) for x in self.columns]
+
+    def embed(self, image, face):
+        return np.array([1.0, 0.0] if face.landmarks[0] == 80 else [0.0, 1.0])
+
+    def unload(self):
+        pass
+
+
 class Harness:
     """The Skill, a camera 2 m above the map looking down and a client."""
 
     def __init__(self, monkeypatch):
         monkeypatch.setattr(perceive_people_server, 'load_plugin',
-                            lambda group, name: FakeEstimator)
+                            lambda group, name: {ESTIMATOR_GROUP: FakeEstimator,
+                                                 RECOGNIZER_GROUP: FakeRecognizer}[group])
         self.source = RgbdSource()
         self.skill = PerceivePeopleServer(self.source, ResultView(self.source))
         self.peer = rclpy.create_node('perceive_people_test_peer')
@@ -88,6 +113,20 @@ class Harness:
 
     def run(self, **fields):
         return done(self.send(**fields).get_result_async())
+
+    def know(self, **faces):
+        """Serve a knowledge base with one embedding per name."""
+        def match(request, response):
+            scores = {name: float(np.dot(face, request.face_embedding))
+                      for name, face in faces.items()}
+            name = max(scores, key=scores.get)
+            response.code = MatchPerson.Response.NOT_FOUND
+            if scores[name] > 0.4:
+                response.code = MatchPerson.Response.OK
+                response.person_id, response.score = name, scores[name]
+            return response
+
+        self.peer.create_service(MatchPerson, MATCH_SERVICE, match)
 
     def close(self):
         self.executor.shutdown()
@@ -125,7 +164,8 @@ def test_finds_the_closest_person_first(harness):
     assert response.result.code == Result.OK
     closest, _ = response.result.people
     assert closest.pose.pose.position.x == pytest.approx(0.0, abs=0.01)
-    assert [(item.key, item.value) for item in closest.attributes] == [('shirt_color', 'red')]
+    assert [(item.key, item.value) for item in closest.attributes] == [
+        ('shirt_color', 'red'), ('trousers_color', 'red')]
     assert harness.peer.count_publishers(RESULT_TOPIC) == 1
 
 
@@ -164,8 +204,77 @@ def test_a_goal_can_be_canceled(harness):
     assert done(goal_handle.get_result_async()).status == GoalStatus.STATUS_CANCELED
 
 
-def test_the_other_modes_are_not_ready(harness):
-    response = harness.run(mode=Goal.REGISTER)
+def test_registers_the_face_of_the_closest_person(harness):
+    result = harness.run(mode=Goal.REGISTER).result
+    assert result.code == Result.OK
+    assert result.face_embedding.tolist() == pytest.approx([1.0, 0.0])
+    person, = result.people
+    assert person.pose.pose.position.x == pytest.approx(0.0, abs=0.01)
+
+
+def test_registers_the_person_it_is_told(harness):
+    wait_for(lambda: harness.published)
+    other = harness.published[-1].people[1].track_id
+    result = harness.run(mode=Goal.REGISTER, track_id=other).result
+    assert result.face_embedding.tolist() == pytest.approx([0.0, 1.0])
+
+
+@pytest.mark.parametrize('mode', [Goal.REGISTER, Goal.MATCH])
+def test_somebody_from_behind_has_no_face(harness, monkeypatch, mode):
+    monkeypatch.setattr(FakeRecognizer, 'columns', ())
+    response = harness.run(mode=mode, timeout_s=0.5)
+    assert response.status == GoalStatus.STATUS_SUCCEEDED
+    assert response.result.code == Result.NO_FACE
+
+
+def test_a_recognized_person_keeps_the_name(harness):
+    harness.know(jane=(0.0, 1.0))
+    result = harness.run(mode=Goal.MATCH).result
+    assert result.code == Result.OK
+    assert [(person.person_id, person.id_score) for person in result.people] == [('jane', 1.0)]
+    harness.published.clear()
+    wait_for(lambda: harness.published)
+    assert [person.person_id for person in harness.published[-1].people] == ['', 'jane']
+    assert harness.run(who='jane').result.people[0].person_id == 'jane'
+
+
+def test_looks_for_one_person_among_the_known_ones(harness):
+    harness.know(alex=(1.0, 0.0), jane=(0.0, 1.0))
+    person, = harness.run(mode=Goal.MATCH, who='jane').result.people
+    assert person.person_id == 'jane'
+    assert harness.run(mode=Goal.MATCH, who='robin', timeout_s=0.5).result.code == Result.NOT_FOUND
+
+
+def test_a_stranger_is_not_found(harness):
+    harness.know(alex=(-1.0, -1.0))
+    assert harness.run(mode=Goal.MATCH, timeout_s=0.5).result.code == Result.NOT_FOUND
+
+
+def test_without_knowledge_base_nobody_is_recognized(harness):
+    response = harness.run(mode=Goal.MATCH)
+    assert response.status == GoalStatus.STATUS_ABORTED
+    assert response.result.code == Result.UNAVAILABLE
+
+
+def test_two_people_are_not_the_same_one():
+    before, alex, twin = (
+        SeenPerson(Person(), None, Track(number, np.zeros(2), 0.0)) for number in range(3))
+    before.track.person_id = 'alex'
+    sighting = Sighting(None, [before, alex, twin])
+    assert _give_names(sighting, [(0.5, 'alex', twin), (0.9, 'alex', alex)]) == [alex]
+    assert [person.track.person_id for person in sighting.people] == ['', 'alex', '']
+    assert [person.message.person_id for person in sighting.people] == ['', 'alex', '']
+
+
+def test_describes_the_closest_person(harness, monkeypatch):
+    monkeypatch.setattr(FakeEstimator, 'columns', (80,))
+    result = harness.run(mode=Goal.DESCRIBE, timeout_s=0.5).result
+    assert result.code == Result.OK
+    assert result.description.startswith('wearing a red shirt')
+
+
+def test_hands_are_not_ready(harness):
+    response = harness.run(mode=Goal.HANDS)
     assert response.status == GoalStatus.STATUS_ABORTED
     assert response.result.code == Result.UNAVAILABLE
 
