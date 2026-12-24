@@ -344,9 +344,9 @@ start. Export the first one once, with the environment of
 ```bash
 cd models
 ~/yoloe/bin/yolo export model=yolo26m-pose.pt format=onnx imgsz=480,640 simplify=True
-zoo=https://github.com/opencv/opencv_zoo/raw/main/models
-wget $zoo/face_detection_yunet/face_detection_yunet_2023mar.onnx
-wget $zoo/face_recognition_sface/face_recognition_sface_2021dec.onnx
+zoo=https://huggingface.co/opencv
+wget $zoo/face_detection_yunet/resolve/main/face_detection_yunet_2023mar.onnx
+wget $zoo/face_recognition_sface/resolve/main/face_recognition_sface_2021dec.onnx
 ```
 
 The `find_person` mission looks around for somebody, says so and follows that
