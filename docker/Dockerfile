@@ -6,7 +6,7 @@
 #   docker compose run --rm dev
 #
 # The GPU is optional: with compose.nvidia.yaml the Skills that can use it
-# (Listen) run on CUDA; without it they fall back to the CPU.
+# (Listen, DetectObjects) run on CUDA; without it they fall back to the CPU.
 
 ARG ROS_DISTRO=lyrical
 FROM ros:${ROS_DISTRO}-ros-base
@@ -54,6 +54,14 @@ print(b.__path__[0]); print(d.__path__[0])" > /etc/ld.so.conf.d/nvidia-pip.conf 
 download_model('${model}', cache_dir='${JUSTINA_WHISPER_DIR}')"; \
        done
 ENV HF_HUB_OFFLINE=1
+
+# DetectObjects runs its model with ONNX Runtime. The GPU package replaces the
+# CPU one that Piper and faster-whisper bring (both install the same module)
+# and also runs on the CPU. 1.26 is the last release built for CUDA 12, whose
+# libraries Listen already needs; later ones would add those of CUDA 13.
+ARG ONNXRUNTIME_VERSION=1.26.0
+RUN python3 -m pip uninstall -y onnxruntime \
+    && python3 -m pip install --no-cache-dir "onnxruntime-gpu[cuda,cudnn]==${ONNXRUNTIME_VERSION}"
 
 # Packages that Lyrical does not release yet (BehaviorTree.ROS2), built from
 # source into an underlay below the workspace. Rebuilt only when

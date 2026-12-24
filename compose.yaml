@@ -14,6 +14,7 @@ services:
       - DISPLAY=${DISPLAY:-:0}
       - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
       - JUSTINA_MAPS_DIR=/justina_ws/maps  # save_map writes here; it survives --rm
+      - JUSTINA_MODELS_DIR=/justina_ws/models  # detector.onnx, exported on the host
       - PULSE_SERVER=unix:/run/pulse/native  # host PulseAudio or PipeWire
       - FASTDDS_DEFAULT_PROFILES_FILE=/justina_ws/docker/fastdds.xml  # see the file
     devices:
