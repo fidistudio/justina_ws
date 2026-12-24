@@ -280,6 +280,18 @@ its box in the map. The box covers what the camera sees: looking well down
 Not done yet: `location_id` (it looks everywhere), `mask` and `resting_on`
 (always empty); the only attribute is `color`.
 
+To see what it chose, `/perception/result_image/compressed`
+(`sensor_msgs/CompressedImage`) has the whole image of the last answer: a gray
+box, with name and confidence, for everything the detector saw and a thick green
+one for the best object that was asked for. No green box means `NOT_FOUND`.
+`navDebug.rviz` of `justina_navigation` shows it in the "Perception result" panel;
+RViz needs the package `compressed_image_transport` for it, which rosdep installs.
+There is one picture per finished goal (none in `WATCH`), some 25 kB, and the topic
+is latched, so a screen that connects later gets the last one. The screen of the
+Robotino will show this same topic, and the next vision Skills will publish in it.
+For the "Communicating Perception" rule (rulebook 2027), the Task must also say
+that the picture is on the screen and ask the referee to confirm it.
+
 With `device: auto` it runs on the GPU when ONNX Runtime can use it, and on the
 CPU otherwise (about 0.4 s per image); the log says which. The parameters are in
 `justina_vision/config/vision.yaml`. The Docker image has ONNX Runtime. On a

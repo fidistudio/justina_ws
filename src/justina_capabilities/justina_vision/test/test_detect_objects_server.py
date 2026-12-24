@@ -18,6 +18,7 @@ import threading
 import time
 
 from action_msgs.msg import GoalStatus
+import cv2
 from geometry_msgs.msg import TransformStamped
 from justina_interfaces.action import DetectObjects
 from justina_interfaces.msg import KnowledgeChanged, VocabularyEntry
@@ -25,6 +26,7 @@ from justina_interfaces.srv import GetVocabulary
 from justina_vision import detect_objects_server
 from justina_vision.detect_objects_server import DetectObjectsServer
 from justina_vision.detector import Segment
+from justina_vision.result_view import RESULT_TOPIC, ResultView
 from justina_vision.rgbd_source import COLOR_TOPIC, DEPTH_TOPIC, INFO_TOPIC, RgbdSource
 import numpy as np
 import pytest
@@ -34,7 +36,7 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.lifecycle import TransitionCallbackReturn
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile
-from sensor_msgs.msg import CameraInfo, Image
+from sensor_msgs.msg import CameraInfo, CompressedImage, Image
 from tf2_ros import StaticTransformBroadcaster
 
 HEIGHT, WIDTH = 120, 160
@@ -82,7 +84,8 @@ class Harness:
         monkeypatch.setattr(detect_objects_server, 'load_plugin', lambda group, name: FakeDetector)
         self.source = RgbdSource()
         self.skill = DetectObjectsServer(
-            self.source, parameter_overrides=[Parameter('frame_timeout_s', value=1.0)])
+            self.source, ResultView(self.source),
+            parameter_overrides=[Parameter('frame_timeout_s', value=1.0)])
         self.peer = rclpy.create_node('detect_objects_test_peer')
         self.client = ActionClient(self.peer, DetectObjects, 'detect_objects')
         self.publishers = [self.peer.create_publisher(message_type, topic, 1)
@@ -202,6 +205,19 @@ def test_without_camera_it_gives_up(harness):
     response = harness.run()
     assert response.status == GoalStatus.STATUS_ABORTED
     assert response.result.code == Result.UNAVAILABLE
+
+
+def test_shows_the_last_result_to_a_late_screen(harness):
+    harness.run(queries=['snacks'])
+    pictures = []
+    harness.peer.create_subscription(CompressedImage, RESULT_TOPIC, pictures.append, LATCHED)
+    wait_for(lambda: pictures)
+    picture = cv2.imdecode(np.frombuffer(pictures[0].data, np.uint8), cv2.IMREAD_COLOR_RGB)
+    assert picture.shape == (HEIGHT, WIDTH, 3)
+    red, green, _ = np.moveaxis(picture.astype(int), -1, 0)
+    is_green = green > red + 50  # the image itself is red
+    assert is_green[:, 110:].any()  # the chips, the chosen one
+    assert not is_green[:, :100].any()  # the coke, only seen
 
 
 def test_watch_reports_until_canceled(harness):

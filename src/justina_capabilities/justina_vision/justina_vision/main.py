@@ -18,6 +18,7 @@ import argparse
 
 from justina_skill_utils import spin_skills
 from justina_vision.detect_objects_server import DetectObjectsServer
+from justina_vision.result_view import ResultView
 from justina_vision.rgbd_source import RgbdSource
 import rclpy
 from rclpy.lifecycle import TransitionCallbackReturn
@@ -30,8 +31,10 @@ def main(args: list[str] | None = None) -> None:
                         help='configure and activate the Skills right away')
     options = parser.parse_args(rclpy.utilities.remove_ros_args(args)[1:])
 
-    source = RgbdSource()  # shared by every Skill of the process
-    skills = [DetectObjectsServer(source)]
+    # Shared by every Skill of the process.
+    source = RgbdSource()
+    view = ResultView(source)
+    skills = [DetectObjectsServer(source, view)]
     if options.autostart == 'true':
         for skill in skills:
             _bring_up(skill)

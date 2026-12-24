@@ -27,6 +27,7 @@ from justina_vision.attributes import dominant_color
 from justina_vision.detector import Detector, Segment
 from justina_vision.lifter3d import Box3D, lift
 from justina_vision.object_catalog import ObjectCatalog, ObjectEntry
+from justina_vision.result_view import Mark, ResultView
 from justina_vision.rgbd_source import RgbdFrame, RgbdSource
 from rclpy.action.server import ServerGoalHandle
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
@@ -47,7 +48,7 @@ _DETECTOR_PARAMETERS = ('model', 'device', 'min_score', 'max_overlap')
 class DetectObjectsServer(LifecycleNode):
     """Lifecycle node that serves DetectObjects; a new goal replaces the running one."""
 
-    def __init__(self, source: RgbdSource, **kwargs) -> None:
+    def __init__(self, source: RgbdSource, view: ResultView, **kwargs) -> None:
         super().__init__('detect_objects', **kwargs)
         self.declare_parameter('backend', 'onnx')
         self.declare_parameter('model', '')
@@ -58,6 +59,7 @@ class DetectObjectsServer(LifecycleNode):
         self.declare_parameter('frame_timeout_s', 2.0)
         self.declare_parameter('once_attempts', 3)
         self._source = source
+        self._view = view
         self._detector: Detector | None = None
         self._catalog = ObjectCatalog()
         self._has_catalog = threading.Event()
@@ -170,18 +172,19 @@ class DetectObjectsServer(LifecycleNode):
         attempts = 0
         last_stamp = self._source.get_clock().now()  # the camera may have been moving until now
         while not self._server.should_stop(goal_handle):
-            detections = None
+            seen = None
             frame = self._source.wait_frame(last_stamp, self._param('frame_timeout_s'),
                                             lambda: self._server.should_stop(goal_handle))
             if frame is not None:
                 last_stamp = frame.stamp
-                detections = self._detect(frame, wanted, goal)
+                seen = self._detect(frame, wanted, goal)
             if self._server.should_stop(goal_handle):
                 break
-            if detections is None:
+            if seen is None:
                 self.get_logger().error('no image or no camera pose: is the camera running?')
                 goal_handle.abort()
                 return result
+            detections, marks = seen
             result.detections = detections
             result.code = (DetectObjects.Result.OK if detections
                            else DetectObjects.Result.NOT_FOUND)
@@ -190,6 +193,7 @@ class DetectObjectsServer(LifecycleNode):
                 continue
             attempts += 1
             if detections or attempts >= self._param('once_attempts'):
+                self._view.show(frame, marks)
                 self.get_logger().info(
                     f'found {[detection.detection.results[0].hypothesis.class_id
                               for detection in detections]}')
@@ -207,13 +211,20 @@ class DetectObjectsServer(LifecycleNode):
         return result
 
     def _detect(self, frame: RgbdFrame, wanted: Iterable[str],
-                goal: DetectObjects.Goal) -> list[Detection] | None:
-        """Return the wanted objects of a frame, best first; None without camera pose."""
+                goal: DetectObjects.Goal) -> tuple[list[Detection], list[Mark]] | None:
+        """
+        Return the wanted objects of a frame, best first; None without camera pose.
+
+        The marks are everything the detector saw; the chosen one is the best
+        of the wanted objects.
+        """
         map_from_camera = self._source.camera_pose(frame, self._param('map_frame'))
         if map_from_camera is None:
             return None
+        segments = self._detector.detect(frame.color)
+        chosen: Segment | None = None
         detections = []
-        for segment in self._detector.detect(frame.color):
+        for segment in segments:
             if segment.class_id not in wanted:
                 continue
             box = lift(segment.mask, frame.depth, frame.intrinsics, map_from_camera)
@@ -226,7 +237,10 @@ class DetectObjectsServer(LifecycleNode):
                 color = dominant_color(frame.color[segment.mask])
                 detection.attributes.append(KeyValue(key='color', value=color))
             detections.append(detection)
-        return detections[:goal.max_results or None]
+            chosen = chosen or segment
+        marks = [Mark(f'{segment.class_id} {segment.score:.0%}', segment.box, segment is chosen)
+                 for segment in segments]
+        return detections[:goal.max_results or None], marks
 
     def _to_message(self, segment: Segment, box: Box3D, frame: RgbdFrame) -> Detection:
         message = Detection(category=self._catalog.category(segment.class_id))
