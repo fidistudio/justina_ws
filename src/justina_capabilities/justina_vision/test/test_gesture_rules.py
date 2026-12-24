@@ -106,3 +106,12 @@ def test_the_wave_ends_with_the_hand_down():
         detector.update(step / 10, body(right_elbow=(0, -0.3, 1.3),
                                         right_wrist=(0.1, side, 1.55)))
     assert not detector.update(5.0, body())
+
+
+def test_a_hand_that_comes_down_each_time_is_not_waving():
+    detector = WaveDetector()
+    for step in range(30):
+        phase = 2 * math.pi * step / 10  # one throw per second
+        hand = (0.1, -0.3 + 0.2 * math.sin(phase), 1.4 + 0.3 * math.cos(phase))
+        assert not detector.update(
+            step / 10, body(right_elbow=(0, -0.3, 1.2), right_wrist=hand))

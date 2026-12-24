@@ -96,7 +96,8 @@ class WaveDetector:
     """
     Tells whether a person waves, from the last moments of the forearms.
 
-    A hand waves when it is over its elbow and goes from side to side. It
+    A hand waves when it goes from side to side over its elbow and its
+    shoulder, without coming down: that tells it from a throw or a punch. It
     needs several images per second: with the detector on the CPU, a wave may
     look like a raised arm.
     """
@@ -113,11 +114,16 @@ class WaveDetector:
         """Add what was seen at ``time_s`` and tell whether the person is waving."""
         sideways = body.points[Kp.LEFT_SHOULDER] - body.points[Kp.RIGHT_SHOULDER]
         sideways = sideways / np.linalg.norm(sideways)
-        for elbow, wrist in ((Kp.LEFT_ELBOW, Kp.LEFT_WRIST), (Kp.RIGHT_ELBOW, Kp.RIGHT_WRIST)):
+        for shoulder, elbow, wrist, *_ in _ARMS:
             forearm = body.points[wrist] - body.points[elbow]
+            height = min(forearm[2], body.points[wrist][2] - body.points[shoulder][2])
+            position = float(forearm @ sideways)
             swing = self._swings[wrist]
-            if forearm[2] > 0.0 and not np.isnan(sideways[0]):
-                swing.append((time_s, float(forearm @ sideways)))
+            # Comparisons with NaN are false: a hand that is lost for a moment changes nothing.
+            if height <= 0.0:
+                swing.clear()
+            elif not math.isnan(position):
+                swing.append((time_s, position))
             while swing and time_s - swing[0][0] > self._WINDOW_S:
                 swing.popleft()
         return any(self._turns(swing) >= self._MIN_TURNS for swing in self._swings.values())

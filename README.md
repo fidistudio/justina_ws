@@ -320,8 +320,9 @@ follows one of them with `TRACK_PERSON`. For each person:
   the 17 of COCO; the ones it cannot see have score 0.
 - `posture` and `gesture` come from rules over the keypoints
   (`gesture_rules.py`). With the legs or the hips out of the image the posture is
-  often unknown. Waving needs several images per second: on the CPU it may look
-  like a raised arm.
+  often unknown. A hand waves when it swings over the shoulder without coming
+  down; that needs several images per second, so on the CPU it may look like a
+  raised arm.
 
 It uses a [YOLO26 pose](https://docs.ultralytics.com/tasks/pose/) model, the same
 one for every venue. Export it once, with the environment of
