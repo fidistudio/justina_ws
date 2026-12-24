@@ -17,6 +17,7 @@
 
 #include <cmath>
 
+#include "justina_bt_nodes/detect_objects_action.hpp"
 #include "justina_bt_nodes/gaze_action.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
@@ -94,4 +95,16 @@ TEST(GazeMode, ReadsTheNames)
   EXPECT_EQ(gazeModeFromString("look_along_path"), Goal::LOOK_ALONG_PATH);
   EXPECT_EQ(gazeModeFromString("guide"), Goal::GUIDE);
   EXPECT_FALSE(gazeModeFromString("LOOK_ALONG_PATH"));
+}
+
+TEST(CenterOf, KeepsTheFrameOfTheDetection)
+{
+  justina_interfaces::msg::Detection detection;
+  detection.detection.header.frame_id = "map";
+  detection.detection.bbox.center.position.x = 2.0;
+  detection.detection.bbox.center.position.z = 0.8;
+  const auto center = justina_bt_nodes::centerOf(detection);
+  EXPECT_EQ(center.header.frame_id, "map");
+  EXPECT_DOUBLE_EQ(center.point.x, 2.0);
+  EXPECT_DOUBLE_EQ(center.point.z, 0.8);
 }

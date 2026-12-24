@@ -22,13 +22,16 @@
       gaze:
         node: /gaze
         vram_mb: 0              # no model, only the CPU
+      detect_objects:
+        node: /perception/detect_objects
+        vram_mb: 700            # YOLOE-26m; a guess until it is measured on the Aurora
 
     # VRAM the loaded Skills may take together. Before loading a Skill that
     # does not fit, the executive unloads Inactive Skills that are not hot.
     # The Aurora has 8 GB: 7000 for models, minus what each process that uses
     # the GPU keeps while it lives (CUDA context, about 250 MB measured for
-    # hri) since cleanup cannot free it. Today only hri.
-    vram_budget_mb: 6750
+    # hri) since cleanup cannot free it. Today hri and perception_skills.
+    vram_budget_mb: 6500
 
     # What each Skill keeps loaded while no Task needs it, per test:
     #   hot   Active all the time (the executive activates it at start)
@@ -43,7 +46,9 @@
         gaze: hot
         say: hot
         listen: warm
+        detect_objects: cold    # only find_object needs it; loads in a few seconds
       low_vram:                 # frees Whisper between uses
         gaze: hot
         say: warm
         listen: cold
+        detect_objects: cold

@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<!--
+  Smoke test of DetectObjects in Gazebo (biorobotics_lab): Justina drives to
+  the white table, looks at it, looks for a coke and turns the head to it.
+
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: find_object}"
+
+  The objects are those of justina_gazebo/config/objects.yaml. The table
+  point is x;y;z in the map, until the knowledge base has the surfaces.
+  DetectObjects loads on the way (cold in every profile), so that it is
+  ready when the robot arrives.
+-->
+<root BTCPP_format="4" main_tree_to_execute="FindObject">
+  <include path="../subtrees/navigate.xml"/>
+
+  <BehaviorTree ID="FindObject">
+    <Sequence>
+      <PrepareSkill skill="say" state="active"/>
+      <ResolveLocation spoken="white_table" pose="{goal}"/>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="detect_objects" state="active"/>
+        <Say template_key="plan.goto" slots="location=white table"/>
+        <SubTree ID="Navigate" goal="{goal}"/>
+      </Parallel>
+      <SubTree ID="LookForCoke"/>
+      <ReleaseSkill skill="detect_objects"/>
+      <ReleaseSkill skill="say"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="LookForCoke">
+    <Sequence>
+      <Gaze mode="look_at_point" point="0.1;2.35;0.8"/>
+      <Fallback>
+        <DetectObjects queries="coke" position="{coke}"/>
+        <ForceFailure>
+          <Say template_key="object.not_found" slots="object=coke"/>
+        </ForceFailure>
+      </Fallback>
+      <Gaze mode="look_at_point" point="{coke}"/>
+      <Say template_key="object.found" slots="object=coke"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

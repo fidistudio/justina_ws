@@ -25,6 +25,14 @@ nav.no_camera:
   - "I cannot see well right now, so I will move slowly."
   - "My camera is not working. I will move slowly and carefully."
 
+object.found:
+  - "I found the {object}."
+  - "I can see the {object}."
+
+object.not_found:
+  - "Sorry, I cannot see the {object}."
+  - "I looked for the {object}, but I did not find it."
+
 plan.done:
   - "I have finished my task."
   - "Task complete."
