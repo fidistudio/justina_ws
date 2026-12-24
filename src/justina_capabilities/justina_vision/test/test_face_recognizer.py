@@ -14,6 +14,8 @@
 
 """OpenCvFaceRecognizer with fake models: the real ones are not in the repository."""
 
+from types import SimpleNamespace
+
 import cv2
 from justina_vision.face_recognizer import OpenCvFaceRecognizer
 import numpy as np
@@ -46,8 +48,10 @@ class FakeEmbedder:
 
 @pytest.fixture
 def recognizer(monkeypatch, tmp_path):
-    monkeypatch.setattr(cv2.FaceDetectorYN, 'create', lambda *args: FakeDetector())
-    monkeypatch.setattr(cv2.FaceRecognizerSF, 'create', lambda *args: FakeEmbedder())
+    monkeypatch.setattr(
+        cv2, 'FaceDetectorYN', SimpleNamespace(create=lambda *args: FakeDetector()))
+    monkeypatch.setattr(
+        cv2, 'FaceRecognizerSF', SimpleNamespace(create=lambda *args: FakeEmbedder()))
     model = tmp_path / 'model.onnx'
     model.touch()
     recognizer = OpenCvFaceRecognizer()
