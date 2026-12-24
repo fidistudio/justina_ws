@@ -61,6 +61,28 @@ def spawn_justina(context):
     ]
 
 
+def spawn_objects(context):
+    """Spawn the loose objects of config/objects.yaml for the world."""
+    objects = Path(get_package_share_directory('justina_gazebo'), 'config', 'objects.yaml')
+    world = LaunchConfiguration('world').perform(context)
+    return [
+        Node(
+            package='ros_gz_sim',
+            executable='create',
+            name=f"create_{item['name']}",
+            arguments=[
+                '-name', item['name'],
+                '-file', f"model://{item['model']}",
+                '-x', str(item['x']),
+                '-y', str(item['y']),
+                '-z', str(item['z']),
+            ],
+            output='screen',
+        )
+        for item in yaml.safe_load(objects.read_text()).get(world, [])
+    ]
+
+
 def generate_launch_description():
     share = FindPackageShare('justina_gazebo')
     world = PathJoinSubstitution(
@@ -71,7 +93,9 @@ def generate_launch_description():
         ]
     )
     # Gazebo resolves package://justina_description from the folder that contains it.
-    model_path = str(Path(get_package_share_directory('justina_description')).parent)
+    robot_path = str(Path(get_package_share_directory('justina_description')).parent)
+    # And model://hsr_coke and the like from the models folder.
+    models_path = str(Path(get_package_share_directory('justina_gazebo_worlds'), 'models'))
 
     def gazebo(flags, **condition):
         return IncludeLaunchDescription(
@@ -117,9 +141,16 @@ def generate_launch_description():
                 choices=['true', 'false'],
                 description='Run the server without the Gazebo window',
             ),
+            DeclareLaunchArgument(
+                'objects',
+                default_value='true',
+                choices=['true', 'false'],
+                description='Spawn the loose objects of config/objects.yaml',
+            ),
             # Every ROS node started below runs on the Gazebo clock.
             SetParameter(name='use_sim_time', value=True),
-            AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH', model_path),
+            AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH', robot_path),
+            AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH', models_path),
             gazebo('-r ', condition=UnlessCondition(headless)),
             gazebo('-r -s --headless-rendering ', condition=IfCondition(headless)),
             IncludeLaunchDescription(
@@ -137,6 +168,9 @@ def generate_launch_description():
                 }.items(),
             ),
             OpaqueFunction(function=spawn_justina),
+            OpaqueFunction(
+                function=spawn_objects, condition=IfCondition(LaunchConfiguration('objects'))
+            ),
             Node(
                 package='ros_gz_bridge',
                 executable='parameter_bridge',

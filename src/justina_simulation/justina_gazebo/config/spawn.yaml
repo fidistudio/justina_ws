@@ -3,8 +3,9 @@
 # sim.launch.py takes the entry of the world it opens; x:=, y:= and yaw:=
 # override it. A world with no entry spawns Justina at the origin.
 #
-# slam_toolbox starts the map where the robot starts, so the map of a venue
-# has its origin at this pose.
+# slam_toolbox starts a new map where the robot starts, so its origin is this
+# pose. The saved map of biorobotics_lab (maps/) is different: it has the axes
+# of the world, so there this is also the pose of the robot in the map.
 #
 # x, y [m] and yaw [rad] in the world frame.
 

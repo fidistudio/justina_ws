@@ -33,7 +33,7 @@ src/
 
 Some packages under `justina_capabilities` are still empty: so far there are
 `justina_navigation`, `justina_skill_utils`, `justina_gaze`, the point cloud
-filter of `justina_perception`, Say and Listen in
+filter of `justina_perception`, DetectObjects in `justina_vision`, Say and Listen in
 `justina_hri`, the arena layer of `justina_knowledge` and a minimal executive
 (`justina_executive` and `justina_bt_nodes`); each one gets its code in its
 own step.
@@ -48,7 +48,8 @@ and frames, the same in Gazebo and on the real Robotino:
 | Velocity command | `/base/cmd_vel` | `geometry_msgs/TwistStamped` |
 | Odometry, `odom -> base_footprint` | `/base/odom` | `nav_msgs/Odometry` |
 | Laser, frame `laser_link`, +-90 degrees | `/base/scan` | `sensor_msgs/LaserScan` |
-| Depth of the head camera, frame `camera_color_optical_frame` | `/camera/depth/image_raw` | `sensor_msgs/Image` |
+| Color of the head camera (`rgb8` or `bgr8`), frame `camera_color_optical_frame` | `/camera/color/image_raw` | `sensor_msgs/Image` |
+| Its depth, aligned to the color, same frame | `/camera/depth/image_raw` | `sensor_msgs/Image` |
 | Its calibration | `/camera/color/camera_info` | `sensor_msgs/CameraInfo` |
 | Emergency stop (true = pressed) | `/base/emergency_stop` | `std_msgs/Bool` |
 
@@ -56,7 +57,9 @@ Only `twist_mux` (started by `justina_bringup`) publishes `/base/cmd_vel`. Its
 inputs are `/navigation/cmd_vel` (Nav2) and `/teleop/cmd_vel` (a person, who
 wins); `/base/emergency_stop` blocks both. In Gazebo, `cmd_vel_watchdog` plays
 the part of the Robotino driver: it applies the same velocity limits and
-stops the base when commands stop arriving. To try the emergency stop:
+stops the base when commands stop arriving. The head camera connects to the
+main computer, not to the PC of the Robotino, so its images never cross the
+network. To try the emergency stop:
 
 ```bash
 ros2 topic pub --once /base/emergency_stop std_msgs/msg/Bool "{data: true}"
@@ -87,9 +90,16 @@ the real hardware layer exists).
 In Gazebo, Justina spawns at the pose that
 `justina_gazebo/config/spawn.yaml` gives the world (`world:=`, by default
 `biorobotics_lab`); `x:=`, `y:=` and `yaw:=` of `sim.launch.py` override it.
-The map starts at that pose, so the start pose of `navigation.launch.py`
-(`x`, `y`, `yaw` in the map) stays 0 as long as the spawn pose does not change.
-A new world gets its entry in `spawn.yaml`.
+
+A map made with `mapping.launch.py` starts where the robot started, so the
+default start pose of `navigation.launch.py` (`x`, `y`, `yaw` in the map, all 0)
+is right for it. The saved map of `biorobotics_lab` is different: it has the axes
+of the Gazebo world, and Justina starts at (-0.5, 0) facing -x. With this map,
+give the start pose in RViz with **2D Pose Estimate** before sending a goal.
+
+A new world gets its entry in `spawn.yaml`. The loose objects of a world, such
+as the can on the white table of the lab, are in `config/objects.yaml`
+(`objects:=false` leaves them out).
 
 To check that the costmaps loaded `nav2.yaml` (without it they run on Nav2's
 defaults, a radius of 0.1 m and no laser):
@@ -221,6 +231,80 @@ robot stands to reach it and `room/<room>` where it looks around the room.
 Add a TF display in RViz to see them on the map and check that the robot
 really goes there.
 
+## DetectObjects
+
+DetectObjects finds the objects of the arena in the image of the head camera
+and places them in the map with the depth. It is a lifecycle node,
+`/perception/detect_objects`, in the `perception_skills` process. The process
+receives the camera once, in `/perception/rgbd_source`, and only while a Skill
+is active.
+
+The detector is a [YOLOE](https://docs.ultralytics.com/models/yoloe/) model
+with its classes fixed to the objects of the arena. Nothing is trained: each
+class is a phrase, `detector_phrase` in the arena YAML, that says how the
+object looks ("red soda can"). Export it once per list of objects, on any
+computer with internet (outside Docker, about 6 GB for PyTorch):
+
+```bash
+python3 -m venv ~/yoloe
+~/yoloe/bin/pip install ultralytics pyyaml onnx onnxslim \
+    git+https://github.com/ultralytics/CLIP.git
+~/yoloe/bin/python src/justina_capabilities/justina_vision/tools/export_detector.py \
+    src/justina_knowledge/config/arenas/biorobotics_lab.yaml --output models/detector.onnx
+```
+
+The weights it downloads (about 320 MB) stay in `models/` too, for the next time.
+
+The robot reads `$JUSTINA_MODELS_DIR/detector.onnx`, or
+`~/justina_models/detector.onnx` when it is unset; in the Docker container that
+is `/justina_ws/models`. The models of Ultralytics are AGPL-3.0, so git ignores
+that folder. In the Setup Days, write the official objects in the arena YAML
+and export again. If the model and the arena do not match, DetectObjects says
+which objects are missing in the log.
+
+The `find_object` mission of the [executive](#executive) uses it. To try it alone,
+with Gazebo, Gaze and the knowledge base running:
+
+```bash
+ros2 launch justina_vision vision.launch.py use_sim_time:=true   # map_frame:=odom without a map
+ros2 action send_goal /perception/detect_objects justina_interfaces/action/DetectObjects \
+    "{queries: [drinks], want_attributes: true}"                 # [] looks for everything
+ros2 action send_goal --feedback /perception/detect_objects \
+    justina_interfaces/action/DetectObjects "{queries: [coke], mode: 1}"   # 1 = WATCH
+```
+
+A query is an object id, a name, an alias or a category. `NOT_FOUND` comes after
+looking at 3 images (`once_attempts`). Each detection has the center and size of
+its box in the map. The box covers what the camera sees: looking well down
+(about 45 degrees) it is the whole object, at eye level only its front.
+Not done yet: `location_id` (it looks everywhere), `mask` and `resting_on`
+(always empty); the only attribute is `color`.
+
+To see what it chose, `/perception/result_image/compressed`
+(`sensor_msgs/CompressedImage`) has the whole image of the last answer: a gray
+box, with name and confidence, for everything the detector saw and a thick green
+one for the best object that was asked for. No green box means `NOT_FOUND`.
+`navDebug.rviz` of `justina_navigation` shows it in the "Perception result" panel;
+RViz needs the package `compressed_image_transport` for it, which rosdep installs.
+There is one picture per finished goal (none in `WATCH`), some 25 kB, and the topic
+is latched, so a screen that connects later gets the last one. The screen of the
+Robotino will show this same topic, and the next vision Skills will publish in it.
+For the "Communicating Perception" rule (rulebook 2027), the Task must also say
+that the picture is on the screen and ask the referee to confirm it.
+
+With `device: auto` it runs on the GPU when ONNX Runtime can use it, and on the
+CPU otherwise (about 0.4 s per image); the log says which. The parameters are in
+`justina_vision/config/vision.yaml`. The Docker image has ONNX Runtime. On a
+host without Docker, `pip install --break-system-packages onnxruntime` is
+enough for the CPU; for the GPU, uninstall that package and install
+`"onnxruntime-gpu[cuda,cudnn]==1.26.0"` and `nvidia-cublas-cu12`.
+
+ONNX Runtime 1.26 has no kernels built for the RTX 50 series, so on those GPUs
+CUDA compiles them the first time the model loads (tens of seconds) and keeps
+them. `compose.nvidia.yaml` puts that cache in `.cuda_cache/`, in the workspace,
+so a new container finds it. It is compiled again with another GPU or another
+version of ONNX Runtime: before a test, run `find_object` once on that computer.
+
 ## Gaze
 
 Gaze (`/gaze`, C++) is the only node that moves the head. It serves one Goal
@@ -262,6 +346,7 @@ BT nodes live in `justina_bt_nodes`:
 | `ReleaseSkill skill` | hands a Skill back to its profile's keep (hot, warm or cold) once no Task needs it |
 | `Say template_key slots text interrupt` | calls the Say Skill; activates it first if nobody did |
 | `Listen mode vocabulary timeout_s` | calls the Listen Skill; outputs `text`, `entity_id`, `code` |
+| `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `position` and `object_id` |
 | `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` |
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
@@ -288,7 +373,9 @@ are not hot. The `vram_mb` values are estimates until they are measured on
 the Aurora. The `demo` mission greets, drives
 to the hallway of the lab while saying so, and says it arrived. The
 `voice_goto` mission asks where to go, listens for a place of the knowledge
-base ("the fridge", "the white table", "the entrance"...) and drives there:
+base ("the fridge", "the white table", "the entrance"...) and drives there. The
+`find_object` mission drives to the white table, finds the coke and turns the
+head to it; it needs `detector.onnx` (see DetectObjects):
 
 ```bash
 ros2 launch justina_executive demo.launch.py   # Gazebo, Nav2, knowledge, hri, executive
@@ -297,6 +384,8 @@ ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: demo}"
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: voice_goto}"
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: find_object}"
 ros2 topic echo /executive/status
 ```
 

@@ -7,5 +7,6 @@ services:
     gpus: all
     environment:
       - NVIDIA_DRIVER_CAPABILITIES=all
+      - CUDA_CACHE_PATH=/justina_ws/.cuda_cache  # kernels compiled for this GPU; survives --rm
       - __NV_PRIME_RENDER_OFFLOAD=1       # laptops with two GPUs (PRIME)
       - __GLX_VENDOR_LIBRARY_NAME=nvidia

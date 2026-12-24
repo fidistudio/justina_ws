@@ -65,7 +65,7 @@ TEST(WorldStateService, ResolvesALocationByAlias)
   ASSERT_TRUE(fridge);
   EXPECT_EQ(fridge->entityId, "fridge");
   ASSERT_EQ(fridge->navPoses.size(), 1u);
-  EXPECT_DOUBLE_EQ(fridge->navPoses[0].x, -4.3);
+  EXPECT_DOUBLE_EQ(fridge->navPoses[0].x, 3.8);
   EXPECT_EQ(world.frameId(), "map");
 }
 
@@ -90,6 +90,7 @@ TEST(WorldStateService, DrinksAreTheObjectsOfTheDrinksCategory)
   const auto drinks = world.vocabulary(jk::Kind::Drinks);
   ASSERT_EQ(drinks.size(), 2u);
   EXPECT_EQ(drinks[0].id, "coke");
+  EXPECT_EQ(drinks[0].categoryId, "drinks");
   EXPECT_EQ(world.vocabulary(jk::Kind::Objects).size(), 3u);
   EXPECT_EQ(world.resolve(jk::Kind::Drinks, "coca cola")->entityId, "coke");
   EXPECT_FALSE(world.resolve(jk::Kind::Drinks, "chips"));

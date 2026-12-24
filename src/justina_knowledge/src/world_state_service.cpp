@@ -152,7 +152,7 @@ std::vector<Entity> WorldStateService::vocabulary(Kind kind) const
     case Kind::Persons:
       return m_arena.personNames;
     case Kind::Objects:
-      return {m_arena.objects.begin(), m_arena.objects.end()};
+      return m_arena.objects;
     case Kind::Drinks: {
         std::vector<Entity> drinks;
         for (const auto & object : m_arena.objects) {

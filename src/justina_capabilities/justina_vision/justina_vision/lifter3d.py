@@ -1,0 +1,89 @@
+# Copyright 2026 Fidel Martinez
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""From the pixels of an object to its box in the map."""
+
+from dataclasses import dataclass
+import math
+
+import cv2
+from justina_vision.rgbd_source import Intrinsics
+import numpy as np
+
+_MIN_POINTS = 20  # fewer pixels with depth are not enough to place an object
+_EDGE = np.ones((3, 3), np.uint8)
+_SUPPORT_ROWS = 6  # pixels under an object that show what it stands on
+
+
+@dataclass(frozen=True, slots=True)
+class Box3D:
+    """An upright box: center and size in metres, turned ``yaw`` about the vertical."""
+
+    center: tuple[float, float, float]
+    size: tuple[float, float, float]
+    yaw: float
+
+
+def lift(mask: np.ndarray, depth: np.ndarray, intrinsics: Intrinsics,
+         map_from_camera: np.ndarray) -> Box3D | None:
+    """
+    Return the box around what the camera sees of an object, or None without depth.
+
+    The hidden back of the object is not guessed. From above, as the robot
+    looks at a table, the top shows how deep it is; at eye level the box is
+    only as deep as the visible front.
+    """
+    points = _points(mask, depth, intrinsics)
+    if len(points) < _MIN_POINTS:
+        return None
+    points = points @ map_from_camera[:3, :3].T + map_from_camera[:3, 3]
+    bottom, top = np.percentile(points[:, 2], (1, 99))
+    middle = points[:, :2].mean(axis=0)  # float32 is exact enough only near zero
+    (x, y), (length, width), degrees = cv2.minAreaRect((points[:, :2] - middle).astype(np.float32))
+    return Box3D(
+        center=(float(middle[0] + x), float(middle[1] + y), float(bottom + top) / 2),
+        size=(length, width, float(top - bottom)), yaw=math.radians(degrees))
+
+
+def _points(mask: np.ndarray, depth: np.ndarray, intrinsics: Intrinsics) -> np.ndarray:
+    """Return the visible points of the object, (N, 3), in the camera frame."""
+    # The edge of a mask often falls on the background: leave it out.
+    inner = cv2.erode(mask.astype(np.uint8), _EDGE).astype(bool)
+    rows, columns = np.nonzero(inner)
+    z = depth[rows, columns]
+    valid = np.isfinite(z) & (z > 0.0)
+    if valid.sum() >= max(_MIN_POINTS, 0.1 * len(z)):
+        rows, columns, z = rows[valid], columns[valid], z[valid]
+        # Pixels far from the rest are background seen through or past the object.
+        distance = np.abs(z - np.median(z))
+        near = distance <= 0.02 + 4.0 * np.median(distance)
+        rows, columns, z = rows[near], columns[near], z[near]
+    else:
+        # Glass and shiny plastic give no depth: use that of what holds them.
+        z = np.full(len(rows), _support_depth(mask, depth))
+    x = (columns - intrinsics.cx) * z / intrinsics.fx
+    y = (rows - intrinsics.cy) * z / intrinsics.fy
+    points = np.column_stack((x, y, z))
+    return points[np.isfinite(z)]
+
+
+def _support_depth(mask: np.ndarray, depth: np.ndarray) -> float:
+    """Return the median depth right under the object; NaN if unknown."""
+    rows, columns = np.nonzero(mask)
+    if len(rows) == 0:
+        return math.nan
+    below = depth[rows.max() + 1:rows.max() + 1 + _SUPPORT_ROWS,
+                  columns.min():columns.max() + 1]
+    below = below[np.isfinite(below) & (below > 0.0)]
+    return float(np.median(below)) if below.size else math.nan

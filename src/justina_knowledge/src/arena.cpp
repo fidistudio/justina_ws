@@ -89,7 +89,7 @@ void readLocation(const YAML::Node & yaml, Location & location)
   }
 }
 
-void readObject(const YAML::Node & yaml, ObjectType & object)
+void readObject(const YAML::Node & yaml, Entity & object)
 {
   object.categoryId = yaml["category"].as<std::string>();
 }
@@ -158,7 +158,7 @@ Arena loadArena(const std::filesystem::path & file)
     arena.rooms = readList<Room>(yaml["rooms"], readRoom);
     arena.locations = readList<Location>(yaml["locations"], readLocation);
     arena.categories = readList<Entity>(yaml["categories"], nullptr);
-    arena.objects = readList<ObjectType>(yaml["objects"], readObject);
+    arena.objects = readList<Entity>(yaml["objects"], readObject);
     arena.personNames = readNames(yaml["person_names"]);
     validate(arena);
     return arena;

@@ -1,0 +1,17 @@
+# Parameters of the perception_skills process: the head camera and the Skills
+# that look through it. vision.launch.py sets `model` (see its detector_model).
+
+/perception/rgbd_source:
+  ros__parameters:
+    sync_slop_s: 0.02         # largest difference between the stamps of color and depth
+    tf_timeout_s: 0.3         # wait this long for the pose of the camera at the image
+
+/perception/detect_objects:
+  ros__parameters:
+    backend: onnx             # justina_vision.detectors entry point
+    device: auto              # auto: the GPU if ONNX Runtime can use it, else the CPU
+    min_score: 0.35           # from 0 to 1; below it, a detection is noise
+    max_overlap: 0.6          # two boxes that overlap more (IoU) are the same object
+    map_frame: map            # frame of the answers
+    frame_timeout_s: 2.0      # without a new image for this long, the camera is down
+    once_attempts: 3          # images that mode ONCE looks at before NOT_FOUND
