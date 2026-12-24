@@ -299,6 +299,12 @@ host without Docker, `pip install --break-system-packages onnxruntime` is
 enough for the CPU; for the GPU, uninstall that package and install
 `"onnxruntime-gpu[cuda,cudnn]==1.26.0"` and `nvidia-cublas-cu12`.
 
+ONNX Runtime 1.26 has no kernels built for the RTX 50 series, so on those GPUs
+CUDA compiles them the first time the model loads (tens of seconds) and keeps
+them. `compose.nvidia.yaml` puts that cache in `.cuda_cache/`, in the workspace,
+so a new container finds it. It is compiled again with another GPU or another
+version of ONNX Runtime: before a test, run `find_object` once on that computer.
+
 ## Gaze
 
 Gaze (`/gaze`, C++) is the only node that moves the head. It serves one Goal
