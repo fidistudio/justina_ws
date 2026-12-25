@@ -23,6 +23,9 @@
       gaze:
         node: /gaze
         vram_mb: 0              # no model, only the CPU
+      manipulation:
+        node: /manipulation
+        vram_mb: 0              # MoveIt plans on the CPU
       detect_objects:
         node: /perception/detect_objects
         vram_mb: 500            # YOLOE-26m: 428 MiB measured at the peak (RTX 5080), plus margin
@@ -53,6 +56,7 @@
     profiles:
       default:                  # the voice demos in Gazebo
         gaze: hot
+        manipulation: hot
         say: hot
         listen: warm
         detect_objects: cold    # only find_object needs it; loads in a few seconds
@@ -60,6 +64,7 @@
         perceive_placement: cold
       low_vram:                 # frees Whisper between uses
         gaze: hot
+        manipulation: hot
         say: warm
         listen: cold
         detect_objects: cold

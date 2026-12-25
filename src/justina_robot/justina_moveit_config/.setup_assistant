@@ -1,0 +1,7 @@
+# Where MoveItConfigsBuilder and the Setup Assistant find the model.
+moveit_setup_assistant_config:
+  urdf:
+    package: justina_description
+    relative_path: robots/justina.urdf.xacro
+  srdf:
+    relative_path: config/justina.srdf

@@ -21,6 +21,7 @@
 #include "justina_bt_nodes/detect_objects_action.hpp"
 #include "justina_bt_nodes/gaze_action.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
+#include "justina_bt_nodes/move_to_named_pose_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
 #include "justina_bt_nodes/perceive_people_action.hpp"
 #include "justina_bt_nodes/perceive_placement_action.hpp"
@@ -54,6 +55,9 @@ void registerNodes(
     "PerceivePeople", BT::RosNodeParams{node, "/perception/perceive_people"}, std::ref(registry));
   factory.registerNodeType<PerceivePlacementAction>(
     "PerceivePlacement", BT::RosNodeParams{node, "/perception/perceive_placement"},
+    std::ref(registry));
+  factory.registerNodeType<MoveToNamedPoseAction>(
+    "MoveToNamedPose", BT::RosNodeParams{node, "/manipulation/move_to_named_pose"},
     std::ref(registry));
   factory.registerNodeType<NavigateToAction>(
     "NavigateTo", BT::RosNodeParams{node, "/navigate_to_pose"});

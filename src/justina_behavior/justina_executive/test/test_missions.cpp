@@ -36,6 +36,7 @@ TEST(Missions, EveryTreeBuilds)
       *node,
       {{"say", {.lifecycleNode = "/hri/say"}}, {"listen", {.lifecycleNode = "/hri/listen"}},
         {"gaze", {.lifecycleNode = "/gaze"}},
+        {"manipulation", {.lifecycleNode = "/manipulation"}},
         {"detect_objects", {.lifecycleNode = "/perception/detect_objects"}},
         {"perceive_people", {.lifecycleNode = "/perception/perceive_people"}},
         {"perceive_placement", {.lifecycleNode = "/perception/perceive_placement"}}},

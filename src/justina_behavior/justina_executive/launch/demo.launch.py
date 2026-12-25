@@ -39,8 +39,9 @@ Everything the missions need in Gazebo: simulation, Nav2, the Skills and the exe
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: find_space}"
 
-Say, Listen, Gaze and the perception Skills start unconfigured on purpose: the
-executive brings them to what the profile keeps (Gaze is always hot;
+Say, Listen, Gaze, Manipulation and the perception Skills start unconfigured on
+purpose: the executive brings them to what the profile keeps (Gaze and
+Manipulation are always hot;
 profile:=default makes Say hot and Listen warm), and the missions'
 PrepareSkill and ReleaseSkill move them from there. The knowledge base starts
 active, like Nav2.
@@ -79,6 +80,10 @@ def generate_launch_description() -> LaunchDescription:
         ]),
         GroupAction([
             include('justina_gaze', 'gaze.launch.py', autostart='false', use_sim_time='true'),
+        ]),
+        GroupAction([
+            include('justina_manipulation', 'manipulation.launch.py', autostart='false',
+                    use_sim_time='true'),
         ]),
         GroupAction([
             include('justina_vision', 'vision.launch.py', autostart='false', use_sim_time='true'),

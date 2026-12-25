@@ -1,0 +1,29 @@
+# Limits of the planned trajectories; the positions come from the URDF.
+#
+# The motors are faster than this (4.7 to 6.6 rad/s), but the arms move next to
+# people. TODO(robot): raise them after trying them on the real arms.
+default_velocity_scaling_factor: 1.0
+default_acceleration_scaling_factor: 1.0
+
+joint_limits:
+  torso_joint:
+    has_velocity_limits: true
+    max_velocity: 0.025         # m/s; the limit of the joint is 0.028
+    has_acceleration_limits: true
+    max_acceleration: 0.1
+  arm_left_1_joint: &arm
+    has_velocity_limits: true
+    max_velocity: 1.0           # rad/s
+    has_acceleration_limits: true
+    max_acceleration: 2.0       # rad/s^2
+  arm_left_2_joint: *arm
+  arm_left_3_joint: *arm
+  arm_left_4_joint: *arm
+  arm_left_5_joint: *arm
+  arm_left_6_joint: *arm
+  arm_right_1_joint: *arm
+  arm_right_2_joint: *arm
+  arm_right_3_joint: *arm
+  arm_right_4_joint: *arm
+  arm_right_5_joint: *arm
+  arm_right_6_joint: *arm
