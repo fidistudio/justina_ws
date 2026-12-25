@@ -397,6 +397,11 @@ ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: recognize_person}"
 ```
 
+To look around, the head sweeps once level and once looking up, 20 seconds at most.
+With the torso down the camera is at 1.24 m, and the face of somebody standing within
+a metre is above the level image. In Gazebo, with the torso down, `recognize_person`
+finds a person of 1.9 m from 0.6 m to 2.8 m away.
+
 `min_face_score` (0.4, in `justina_knowledge/config/knowledge.yaml`) says how similar
 two faces must be. It was measured with 300 people of
 [LFW](https://huggingface.co/datasets/logasja/lfw), five of them registered at a time
