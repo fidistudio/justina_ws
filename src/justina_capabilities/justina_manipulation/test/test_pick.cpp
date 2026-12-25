@@ -215,7 +215,7 @@ protected:
     rclcpp_action::create_client<Pick>(m_robot, "manipulation/pick")};
   rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr m_joints{
     m_robot->create_publisher<sensor_msgs::msg::JointState>("joint_states", 1)};
-  tf2_ros::StaticTransformBroadcaster m_transforms{m_robot};
+  tf2_ros::StaticTransformBroadcaster m_transforms{*m_robot};
   rclcpp::TimerBase::SharedPtr m_jointTimer;
   std::vector<rclcpp_action::ServerBase::SharedPtr> m_servers;
   std::vector<rclcpp::ServiceBase::SharedPtr> m_services;
