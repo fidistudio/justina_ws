@@ -44,6 +44,13 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument('pose_model',
                               default_value=str(MODELS_DIR / 'yolo26m-pose.onnx'),
                               description='YOLO pose model, exported by Ultralytics'),
+        DeclareLaunchArgument('face_detector_model',
+                              default_value=str(MODELS_DIR / 'face_detection_yunet_2023mar.onnx'),
+                              description='YuNet, from the OpenCV Zoo'),
+        DeclareLaunchArgument('face_embedder_model',
+                              default_value=str(
+                                  MODELS_DIR / 'face_recognition_sface_2021dec.onnx'),
+                              description='SFace, from the OpenCV Zoo'),
         DeclareLaunchArgument('map_frame', default_value='map',
                               description='Frame of the detections; odom without a map'),
         DeclareLaunchArgument('autostart', default_value='true',
@@ -61,6 +68,8 @@ def generate_launch_description() -> LaunchDescription:
                 {
                     'model': LaunchConfiguration('detector_model'),
                     'pose_model': LaunchConfiguration('pose_model'),
+                    'face_detector_model': LaunchConfiguration('face_detector_model'),
+                    'face_embedder_model': LaunchConfiguration('face_embedder_model'),
                     'map_frame': LaunchConfiguration('map_frame'),
                     'use_sim_time': LaunchConfiguration('use_sim_time'),
                 },

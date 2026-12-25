@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<!--
+  Sweeps with the head until somebody appears, 20 seconds at most. One sweep
+  is level, for the people far away, and the next one looks up, for the face of
+  somebody close to the robot when the torso is down:
+
+    <include path="../subtrees/look_around.xml"/>
+    ...
+    <SubTree ID="LookAround" mode="find" person="{person}"/>
+
+  With mode="match" it waits for somebody that the knowledge base remembers,
+  and person is the name. It fails when time is up.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="LookAround">
+    <Parallel success_count="1" failure_count="1">
+      <PerceivePeople mode="{mode}" timeout_s="20" person_id="{person}"/>
+      <KeepRunningUntilFailure>
+        <Sequence>
+          <ForceSuccess>
+            <Gaze mode="scan" tilt="0.0"/>
+          </ForceSuccess>
+          <ForceSuccess>
+            <Gaze mode="scan" tilt="0.5"/>
+          </ForceSuccess>
+          <Sleep msec="500"/>
+        </Sequence>
+      </KeepRunningUntilFailure>
+    </Parallel>
+  </BehaviorTree>
+</root>

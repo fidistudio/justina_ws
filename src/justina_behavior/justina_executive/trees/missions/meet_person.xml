@@ -1,0 +1,89 @@
+<?xml version="1.0"?>
+<!--
+  Justina meets somebody: she looks around for a person, asks for the name,
+  learns the face and says hello. Later, recognize_person finds that person.
+
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: meet_person}"
+
+  The names are those of the knowledge base (person_names in the arena). It
+  remembers the people until it stops or somebody calls
+  /knowledge/forget_people. Meeting the same person again corrects the name.
+-->
+<root BTCPP_format="4" main_tree_to_execute="MeetPerson">
+  <include path="../subtrees/look_around.xml"/>
+
+  <BehaviorTree ID="MeetPerson">
+    <Sequence>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="say" state="active"/>
+        <PrepareSkill skill="listen" state="active"/>
+        <PrepareSkill skill="perceive_people" state="active"/>
+      </Parallel>
+      <Fallback>
+        <SubTree ID="LookAround" mode="find" person="{person}"/>
+        <ForceFailure>
+          <Say template_key="person.not_found"/>
+        </ForceFailure>
+      </Fallback>
+      <Parallel success_count="1" failure_count="1">
+        <SubTree ID="Introduce" person="{person}"/>
+        <Gaze mode="track_person" person_id="{person}" priority="2"/>
+      </Parallel>
+      <ReleaseSkill skill="perceive_people"/>
+      <ReleaseSkill skill="listen"/>
+      <ReleaseSkill skill="say"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Introduce">
+    <Sequence>
+      <SubTree ID="AskName" question="ask.name" slots="" person_name="{name}"/>
+      <SubTree ID="LearnFace" person="{person}" face="{face}"/>
+      <Fallback>
+        <RememberPerson person_name="{name}" face_embedding="{face}"/>
+        <SubTree ID="AskOtherName" face="{face}" person_name="{name}"/>
+        <ForceFailure>
+          <Say template_key="person.name_taken"/>
+        </ForceFailure>
+      </Fallback>
+      <Script code="slots := 'name=' .. name"/>
+      <Say template_key="greet.person" slots="{slots}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Somebody else has that name: most likely Justina misheard one of them. -->
+  <BehaviorTree ID="AskOtherName">
+    <Sequence>
+      <Script code="slots := 'name=' .. person_name"/>
+      <SubTree ID="AskName" question="ask.other_name" slots="{slots}" person_name="{person_name}"/>
+      <RememberPerson person_name="{person_name}" face_embedding="{face}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="AskName">
+    <RetryUntilSuccessful num_attempts="3">
+      <Fallback>
+        <Sequence>
+          <Say template_key="{question}" slots="{slots}"/>
+          <Listen mode="closed_set" vocabulary="persons" entity_id="{person_name}"/>
+        </Sequence>
+        <ForceFailure>
+          <Say template_key="ask.repeat"/>
+        </ForceFailure>
+      </Fallback>
+    </RetryUntilSuccessful>
+  </BehaviorTree>
+
+  <!-- Asks the person to look at the camera when the face is not visible. -->
+  <BehaviorTree ID="LearnFace">
+    <RetryUntilSuccessful num_attempts="3">
+      <Fallback>
+        <PerceivePeople mode="register" track_id="{person}" face_embedding="{face}"/>
+        <ForceFailure>
+          <Say template_key="ask.look_at_me"/>
+        </ForceFailure>
+      </Fallback>
+    </RetryUntilSuccessful>
+  </BehaviorTree>
+</root>

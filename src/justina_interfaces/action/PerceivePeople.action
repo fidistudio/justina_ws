@@ -20,7 +20,7 @@ uint8 UNAVAILABLE=3
 uint8 code
 Person[] people
 float32[] face_embedding             # REGISTER only
-float32[] body_embedding             # REGISTER only
+float32[] body_embedding             # REGISTER only; empty until there is a model for it
 string description                   # DESCRIBE only: up to 4 high-confidence attributes
 geometry_msgs/PoseStamped hand       # HANDS only
 ---

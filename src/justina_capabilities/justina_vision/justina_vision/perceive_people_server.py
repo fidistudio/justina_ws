@@ -14,8 +14,9 @@
 
 """PerceivePeople Skill: who is in front of the robot, where and what they are doing."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import partial
 import threading
 
 import cv2
@@ -23,9 +24,11 @@ from diagnostic_msgs.msg import KeyValue
 from geometry_msgs.msg import Point
 from justina_interfaces.action import PerceivePeople
 from justina_interfaces.msg import Keypoint3D, Person, PersonArray
+from justina_interfaces.srv import MatchPerson
 from justina_skill_utils import GoalPolicy, LifecycleGatedActionServer, load_plugin
 from justina_vision.attributes import dominant_color
 from justina_vision.body3d import Body3D, lift_body
+from justina_vision.face_recognizer import Face, FaceRecognizer
 from justina_vision.gesture_rules import Gesture, Posture, read_arms, read_posture
 from justina_vision.person_tracker import PersonTracker, Track
 from justina_vision.pose_estimator import BodyPose, Keypoint, PoseEstimator
@@ -33,14 +36,22 @@ from justina_vision.result_view import Mark, ResultView
 from justina_vision.rgbd_source import RgbdFrame, RgbdSource
 import numpy as np
 from rclpy.action.server import ServerGoalHandle
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
+from rclpy.client import Client
 from rclpy.lifecycle import LifecycleNode, LifecycleState, TransitionCallbackReturn
 from rclpy.qos import qos_profile_sensor_data
 from rclpy.time import Time
 
 ESTIMATOR_GROUP = 'justina_vision.pose_estimators'
+RECOGNIZER_GROUP = 'justina_vision.face_recognizers'
+MATCH_SERVICE = '/knowledge/match_person'
+_SERVICE_TIMEOUT_S = 1.0
+_MIN_NOSE_CONFIDENCE = 0.5
 _POLL_S = 0.1  # how often the threads check whether to stop
 
 _ESTIMATOR_PARAMETERS = ('pose_model', 'device', 'min_score', 'max_overlap')
+_RECOGNIZER_PARAMETERS = (
+    'face_detector_model', 'face_embedder_model', 'min_face_score', 'min_face_px')
 
 _POSTURES = {
     Posture.UNKNOWN: Person.POSTURE_UNKNOWN,
@@ -64,6 +75,7 @@ class SeenPerson:
 
     message: Person
     pose: BodyPose
+    track: Track
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -79,7 +91,8 @@ class PerceivePeopleServer(LifecycleNode):
     Lifecycle node that publishes the people it sees and serves PerceivePeople.
 
     While active, one thread looks at the camera and publishes on ``people``;
-    a goal only waits for what that thread sees.
+    a goal only waits for what that thread sees. Faces are looked at only while
+    a goal asks for them; a recognized person keeps the name while it is tracked.
     """
 
     def __init__(self, source: RgbdSource, view: ResultView, **kwargs) -> None:
@@ -92,10 +105,18 @@ class PerceivePeopleServer(LifecycleNode):
         self.declare_parameter('map_frame', 'map')
         self.declare_parameter('max_rate_hz', 15.0)
         self.declare_parameter('forget_s', 3.0)
-        self.declare_parameter('find_timeout_s', 5.0)
+        self.declare_parameter('default_timeout_s', 5.0)
+        self.declare_parameter('face_backend', 'opencv')
+        self.declare_parameter('face_detector_model', '')
+        self.declare_parameter('face_embedder_model', '')
+        self.declare_parameter('min_face_score', 0.6)
+        self.declare_parameter('min_face_px', 28)
+        self.declare_parameter('register_samples', 5)
         self._source = source
         self._view = view
         self._estimator: PoseEstimator | None = None
+        self._recognizer: FaceRecognizer | None = None
+        self._match_client: Client | None = None
         self._server: LifecycleGatedActionServer | None = None
         self._publisher = None
         self._watcher: threading.Thread | None = None
@@ -109,14 +130,19 @@ class PerceivePeopleServer(LifecycleNode):
         try:
             self._estimator = load_plugin(ESTIMATOR_GROUP, self._param('backend'))()
             self._estimator.load({name: self._param(name) for name in _ESTIMATOR_PARAMETERS})
+            self._recognizer = load_plugin(RECOGNIZER_GROUP, self._param('face_backend'))()
+            self._recognizer.load({name: self._param(name) for name in _RECOGNIZER_PARAMETERS})
         except Exception as error:  # a missing model or library; anything goes
             self.get_logger().error(f'configure failed: {error!r}')
             self._release()
             return TransitionCallbackReturn.FAILURE
         self._publisher = self.create_publisher(PersonArray, 'people', qos_profile_sensor_data)
+        self._match_client = self.create_client(  # answers arrive while a goal runs
+            MatchPerson, MATCH_SERVICE, callback_group=MutuallyExclusiveCallbackGroup())
         self._server = LifecycleGatedActionServer(
             self, PerceivePeople, 'perceive_people', self._execute, GoalPolicy.QUEUE)
-        self.get_logger().info(f'ready: {self._estimator.description}')
+        self.get_logger().info(f'ready: {self._estimator.description}; '
+                               f'{self._recognizer.description}')
         return super().on_configure(state)
 
     def on_activate(self, state: LifecycleState) -> TransitionCallbackReturn:
@@ -158,9 +184,14 @@ class PerceivePeopleServer(LifecycleNode):
         self._stop_watcher()
         if self._publisher is not None:
             self.destroy_publisher(self._publisher)
+        if self._match_client is not None:
+            self.destroy_client(self._match_client)
+        if self._recognizer is not None:
+            self._recognizer.unload()
         if self._estimator is not None:
             self._estimator.unload()
-        self._estimator = self._server = self._publisher = self._newest = None
+        self._estimator = self._recognizer = self._match_client = None
+        self._server = self._publisher = self._newest = None
 
     # Watching ----------------------------------------------------------------
 
@@ -201,13 +232,15 @@ class PerceivePeopleServer(LifecycleNode):
         time_s = frame.stamp.nanoseconds * 1e-9
         tracks = tracker.update(time_s, [body.torso[:2] for _, body in bodies])
         return Sighting(frame, [
-            SeenPerson(self._to_message(pose, body, track, frame.stamp), pose)
+            SeenPerson(self._to_message(pose, body, track, frame.stamp), pose, track)
             for (pose, body), track in zip(bodies, tracks)])
 
     def _to_message(self, pose: BodyPose, body: Body3D, track: Track, stamp: Time) -> Person:
         is_waving = track.wave.update(stamp.nanoseconds * 1e-9, body)
         message = Person(
             track_id=track.track_id,
+            person_id=track.person_id,
+            id_score=track.id_score,
             head=_to_point(body.head),
             keypoints=[
                 Keypoint3D() if np.isnan(point[2])  # score 0: not seen
@@ -225,39 +258,52 @@ class PerceivePeopleServer(LifecycleNode):
     def _execute(self, goal_handle: ServerGoalHandle) -> PerceivePeople.Result:
         goal = goal_handle.request
         result = PerceivePeople.Result(code=PerceivePeople.Result.UNAVAILABLE)
-        if goal.mode != PerceivePeople.Goal.FIND:
-            self.get_logger().error(f'mode {goal.mode} is not supported yet: only FIND')
+        modes = {
+            PerceivePeople.Goal.FIND: partial(self._find, goal, result),
+            PerceivePeople.Goal.REGISTER: partial(self._register, goal, result, []),
+            PerceivePeople.Goal.MATCH: partial(self._match, goal, result),
+        }
+        if goal.mode not in modes:
+            self.get_logger().error(f'mode {goal.mode} is not supported yet')
             goal_handle.abort()
             return result
 
+        is_done = self._look_until(modes[goal.mode], goal_handle, result)
+        if not is_done and goal_handle.is_cancel_requested:
+            goal_handle.canceled()
+        elif not is_done and self._server.should_stop(goal_handle):
+            result.code = PerceivePeople.Result.UNAVAILABLE
+            goal_handle.abort()
+        elif result.code == PerceivePeople.Result.UNAVAILABLE:
+            goal_handle.abort()
+        else:
+            self.get_logger().info(
+                f'found {[_label(person) for person in result.people]}, code {result.code}')
+            goal_handle.succeed()  # also when nobody is there: an answer, not a failure
+        return result
+
+    def _look_until(self, is_answered: Callable[[Sighting], bool],
+                    goal_handle: ServerGoalHandle, result: PerceivePeople.Result) -> bool:
+        """Show each new sighting to ``is_answered``; False if the goal ends before."""
         clock = self._source.get_clock()
         last_stamp = clock.now()  # only what is seen from now on
         deadline = last_stamp.nanoseconds * 1e-9 + (
-            goal.timeout_s or self._param('find_timeout_s'))
+            goal_handle.request.timeout_s or self._param('default_timeout_s'))
+        has_looked = False
         while (not self._server.should_stop(goal_handle)
                and clock.now().nanoseconds * 1e-9 < deadline):
             sighting = self._wait_sighting(last_stamp)
             if sighting is None:
                 continue
             last_stamp = sighting.frame.stamp
-            result.code = PerceivePeople.Result.NOT_FOUND
-            found = [person for person in sighting.people if _is_wanted(person.message, goal)]
-            if found:
-                self._answer(result, sighting, found, goal.want_attributes)
-                goal_handle.succeed()
-                return result
-
-        if goal_handle.is_cancel_requested:
-            goal_handle.canceled()
-        elif self._server.should_stop(goal_handle):
-            result.code = PerceivePeople.Result.UNAVAILABLE
-            goal_handle.abort()
-        elif result.code == PerceivePeople.Result.NOT_FOUND:
-            goal_handle.succeed()  # nobody is there: an answer, not a failure
-        else:
+            if not has_looked:
+                result.code = PerceivePeople.Result.NOT_FOUND
+                has_looked = True
+            if is_answered(sighting):
+                return True
+        if not has_looked and not self._server.should_stop(goal_handle):
             self.get_logger().error('no image or no camera pose: is the camera running?')
-            goal_handle.abort()
-        return result
+        return False
 
     def _wait_sighting(self, after: Time) -> Sighting | None:
         """Return the newest sighting if it is later than ``after``, waiting a moment."""
@@ -266,6 +312,79 @@ class PerceivePeopleServer(LifecycleNode):
 
         with self._seen:
             return self._newest if self._seen.wait_for(is_ready, _POLL_S) else None
+
+    # Each mode looks at one sighting, writes what it learns in the result and
+    # tells whether that is the answer.
+
+    def _find(self, goal: PerceivePeople.Goal, result: PerceivePeople.Result,
+              sighting: Sighting) -> bool:
+        found = [person for person in sighting.people if _is_wanted(person.message, goal)]
+        if found:
+            self._answer(result, sighting, found, goal.want_attributes)
+        return bool(found)
+
+    def _register(self, goal: PerceivePeople.Goal, result: PerceivePeople.Result,
+                  embeddings: list[np.ndarray], sighting: Sighting) -> bool:
+        """Average the face of one person over a few images."""
+        person = _target(sighting, goal)
+        if person is None:
+            return False
+        goal.track_id = person.track.track_id  # the same person in the next images
+        embedding = self._face_embeddings(sighting, [person]).get(person)
+        if embedding is None:
+            if not embeddings:
+                result.code = PerceivePeople.Result.NO_FACE
+            return False
+        embeddings.append(embedding)
+        mean = np.mean(embeddings, axis=0)
+        result.face_embedding = (mean / np.linalg.norm(mean)).tolist()
+        self._answer(result, sighting, [person], goal.want_attributes)
+        return len(embeddings) >= self._param('register_samples')
+
+    def _match(self, goal: PerceivePeople.Goal, result: PerceivePeople.Result,
+               sighting: Sighting) -> bool:
+        """Ask the knowledge base whose faces these are, and name their tracks."""
+        embeddings = self._face_embeddings(sighting, sighting.people)
+        if sighting.people:
+            result.code = (PerceivePeople.Result.NOT_FOUND if embeddings
+                           else PerceivePeople.Result.NO_FACE)
+        matches = []
+        for person, embedding in embeddings.items():
+            match = self._ask_who(embedding)
+            if match is None:
+                result.code = PerceivePeople.Result.UNAVAILABLE
+                return True
+            if match.code == MatchPerson.Response.OK:
+                matches.append((match.score, match.person_id, person))
+        recognized = _give_names(sighting, matches)
+        found = [person for person in recognized if goal.who in ('', person.message.person_id)]
+        if found:
+            self._answer(result, sighting, found, goal.want_attributes)
+        return bool(found)
+
+    def _face_embeddings(self, sighting: Sighting, people: Sequence[SeenPerson],
+                         ) -> dict[SeenPerson, np.ndarray]:
+        """Return the embedding of each person whose face is visible."""
+        image = sighting.frame.color
+        faces = self._recognizer.find_faces(image)
+        embeddings = {}
+        for person in people:
+            face = _face_of(person.pose, faces)
+            if face is not None:
+                embeddings[person] = self._recognizer.embed(image, face)
+        return embeddings
+
+    def _ask_who(self, embedding: np.ndarray) -> MatchPerson.Response | None:
+        """Return the answer of the knowledge base, or None if it does not answer."""
+        if self._match_client.wait_for_service(timeout_sec=_SERVICE_TIMEOUT_S):
+            has_answer = threading.Event()
+            future = self._match_client.call_async(
+                MatchPerson.Request(face_embedding=embedding.tolist()))
+            future.add_done_callback(lambda _: has_answer.set())
+            if has_answer.wait(_SERVICE_TIMEOUT_S):
+                return future.result()
+        self.get_logger().error('the knowledge base does not answer: is it running?')
+        return None
 
     def _answer(self, result: PerceivePeople.Result, sighting: Sighting,
                 found: Sequence[SeenPerson], want_attributes: bool) -> None:
@@ -277,10 +396,9 @@ class PerceivePeopleServer(LifecycleNode):
                 if color is not None:
                     person.message.attributes = [KeyValue(key='shirt_color', value=color)]
         self._view.show(sighting.frame, [
-            Mark(f'person {person.message.track_id} {person.pose.score:.0%}', person.pose.box,
+            Mark(f'{_label(person.message)} {person.pose.score:.0%}', person.pose.box,
                  person is found[0])
             for person in sighting.people])
-        self.get_logger().info(f'found {[person.message.track_id for person in found]}')
 
     # Parameters --------------------------------------------------------------
 
@@ -292,6 +410,50 @@ def _is_wanted(person: Person, goal: PerceivePeople.Goal) -> bool:
     """Tell whether a person is the one of the goal; an empty goal wants anyone."""
     return (goal.track_id in (0, person.track_id)
             and goal.who in ('', person.person_id))
+
+
+def _target(sighting: Sighting, goal: PerceivePeople.Goal) -> SeenPerson | None:
+    """Return the person with the number of the goal; without a number, the closest one."""
+    return next((person for person in sighting.people
+                 if goal.track_id in (0, person.track.track_id)), None)
+
+
+def _face_of(pose: BodyPose, faces: Sequence[Face]) -> Face | None:
+    """Return the smallest face around the nose, or None if the nose is hidden."""
+    if pose.confidence[Keypoint.NOSE] < _MIN_NOSE_CONFIDENCE:
+        return None
+    x, y = pose.pixels[Keypoint.NOSE]
+    around = [face for face in faces
+              if face.box[0] <= x <= face.box[2] and face.box[1] <= y <= face.box[3]]
+    return min(around, key=lambda face: face.box[2] - face.box[0], default=None)
+
+
+def _give_names(sighting: Sighting,
+                matches: Sequence[tuple[float, str, SeenPerson]]) -> list[SeenPerson]:
+    """
+    Write in the tracks who each person is; return the recognized ones, closest first.
+
+    ``matches`` has a score, a name and a person. Two people cannot be the same
+    one: the best score wins, and whoever had that name before loses it.
+    """
+    best: dict[str, tuple[float, SeenPerson]] = {}
+    for score, name, person in matches:
+        if name not in best or score > best[name][0]:
+            best[name] = (score, person)
+    for person in sighting.people:
+        if person.track.person_id in best:
+            person.track.person_id, person.track.id_score = '', 0.0
+    for name, (score, person) in best.items():
+        person.track.person_id, person.track.id_score = name, score
+    for person in sighting.people:
+        person.message.person_id = person.track.person_id
+        person.message.id_score = person.track.id_score
+    recognized = {person for _, person in best.values()}
+    return [person for person in sighting.people if person in recognized]
+
+
+def _label(person: Person) -> str:
+    return person.person_id or f'person {person.track_id}'
 
 
 def _shirt_color(image: np.ndarray, pose: BodyPose) -> str | None:

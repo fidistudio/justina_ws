@@ -33,8 +33,13 @@ def test_standing():
 
 
 def test_sitting():
-    sitting = body(left_knee=(0.45, 0.12, 0.95), right_knee=(0.45, -0.12, 0.95))
-    assert read_posture(sitting) is Posture.SITTING
+    level_thighs = body(left_knee=(0.45, 0.12, 0.95), right_knee=(0.45, -0.12, 0.95))
+    assert read_posture(from_points(level_thighs.points - (0.0, 0.0, 0.45))) is Posture.SITTING
+
+
+def test_a_high_head_is_standing_whatever_the_knees_look_like():
+    behind_a_table = body(left_knee=(0.45, 0.12, 0.95), right_knee=(0.45, -0.12, 0.95))
+    assert read_posture(behind_a_table) is Posture.STANDING
 
 
 @pytest.mark.parametrize('about', ['x', 'y'])

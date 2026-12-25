@@ -50,7 +50,7 @@
         say: hot
         listen: warm
         detect_objects: cold    # only find_object needs it; loads in a few seconds
-        perceive_people: cold   # only find_person needs it
+        perceive_people: cold   # only the missions with people need it
       low_vram:                 # frees Whisper between uses
         gaze: hot
         say: warm

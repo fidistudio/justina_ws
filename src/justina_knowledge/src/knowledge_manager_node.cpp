@@ -65,6 +65,8 @@ KnowledgeManagerNode::KnowledgeManagerNode(const rclcpp::NodeOptions & options)
 {
   declare_parameter("arena_file", std::string{});
   declare_parameter("publish_tf", false);
+  declare_parameter("min_face_score", 0.4);
+  declare_parameter("min_rename_score", 0.5);
 }
 
 KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_configure(
@@ -77,6 +79,9 @@ KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_configure(
     RCLCPP_ERROR(get_logger(), "cannot load the arena: %s", error.what());
     return CallbackReturn::FAILURE;
   }
+  m_people.emplace(
+    static_cast<float>(get_parameter("min_face_score").as_double()),
+    static_cast<float>(get_parameter("min_rename_score").as_double()));
   // Late readers still get the last announcement.
   m_changedPublisher = create_publisher<KnowledgeChanged>(
     "~/changed", rclcpp::QoS{1}.transient_local());
@@ -96,6 +101,18 @@ KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_activate(
     "~/get_vocabulary", [this](
       const std::shared_ptr<GetVocabulary::Request> request,
       std::shared_ptr<GetVocabulary::Response> response) {onGetVocabulary(request, response);});
+  m_rememberService = create_service<RememberPerson>(
+    "~/remember_person", [this](
+      const std::shared_ptr<RememberPerson::Request> request,
+      std::shared_ptr<RememberPerson::Response> response) {onRememberPerson(request, response);});
+  m_matchService = create_service<MatchPerson>(
+    "~/match_person", [this](
+      const std::shared_ptr<MatchPerson::Request> request,
+      std::shared_ptr<MatchPerson::Response> response) {onMatchPerson(request, response);});
+  m_forgetService = create_service<Trigger>(
+    "~/forget_people", [this](
+      const std::shared_ptr<Trigger::Request>,
+      std::shared_ptr<Trigger::Response> response) {onForgetPeople(*response);});
 
   KnowledgeChanged changed;
   changed.kinds = {"rooms", "locations", "persons", "objects", "drinks"};
@@ -133,9 +150,7 @@ void KnowledgeManagerNode::publishPlaces()
 KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_deactivate(
   const rclcpp_lifecycle::State & state)
 {
-  m_placesBroadcaster.reset();
-  m_resolveService.reset();
-  m_vocabularyService.reset();
+  closeServices();
   return LifecycleNode::on_deactivate(state);
 }
 
@@ -153,12 +168,21 @@ KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_shutdown(
   return CallbackReturn::SUCCESS;
 }
 
-void KnowledgeManagerNode::release()
+void KnowledgeManagerNode::closeServices()
 {
   m_placesBroadcaster.reset();
   m_resolveService.reset();
   m_vocabularyService.reset();
+  m_rememberService.reset();
+  m_matchService.reset();
+  m_forgetService.reset();
+}
+
+void KnowledgeManagerNode::release()
+{
+  closeServices();
   m_changedPublisher.reset();
+  m_people.reset();
   m_world.reset();
 }
 
@@ -202,6 +226,57 @@ void KnowledgeManagerNode::onGetVocabulary(
     entry.category = entity.categoryId;
     response->entries.push_back(std::move(entry));
   }
+}
+
+void KnowledgeManagerNode::onRememberPerson(
+  const std::shared_ptr<RememberPerson::Request> request,
+  std::shared_ptr<RememberPerson::Response> response)
+{
+  // An alias of a name of the arena is that name, so "alex" and "Alex" are one.
+  const auto known = m_world->resolve(Kind::Persons, request->name);
+  const auto id = known ? known->entityId : request->name;
+  const auto result = m_people->remember(
+    {id, request->role, request->favorite_drink, request->description, request->face_embedding});
+  switch (result) {
+    case RememberResult::Invalid:
+      RCLCPP_WARN(get_logger(), "remember_person: it takes a name and a face");
+      response->code = RememberPerson::Response::INVALID;
+      return;
+    case RememberResult::NameTaken:
+      RCLCPP_WARN(get_logger(), "somebody else is already called %s", id.c_str());
+      response->code = RememberPerson::Response::NAME_TAKEN;
+      return;
+    case RememberResult::Renamed:
+      RCLCPP_INFO(get_logger(), "I knew that face: now it is %s", id.c_str());
+      break;
+    case RememberResult::Updated:
+      RCLCPP_INFO(get_logger(), "I already knew %s: face updated", id.c_str());
+      break;
+    case RememberResult::Added:
+      RCLCPP_INFO(get_logger(), "I will remember %s", id.c_str());
+      break;
+  }
+  response->code = RememberPerson::Response::OK;
+  response->person_id = id;
+}
+
+void KnowledgeManagerNode::onMatchPerson(
+  const std::shared_ptr<MatchPerson::Request> request,
+  std::shared_ptr<MatchPerson::Response> response) const
+{
+  response->code = MatchPerson::Response::NOT_FOUND;
+  if (const auto match = m_people->match(request->face_embedding)) {
+    response->code = MatchPerson::Response::OK;
+    response->person_id = match->id;
+    response->score = match->score;
+  }
+}
+
+void KnowledgeManagerNode::onForgetPeople(Trigger::Response & response)
+{
+  response.success = true;
+  response.message = std::to_string(m_people->clear()) + " people forgotten";
+  RCLCPP_INFO(get_logger(), "%s", response.message.c_str());
 }
 
 }  // namespace justina_knowledge

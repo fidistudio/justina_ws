@@ -42,5 +42,8 @@ setup(
         # And PerceivePeople its pose estimator.
         'justina_vision.pose_estimators': [
             'onnx = justina_vision.pose_estimator:OnnxPoseEstimator'],
+        # And its face recognizer, by 'face_backend'.
+        'justina_vision.face_recognizers': [
+            'opencv = justina_vision.face_recognizer:OpenCvFaceRecognizer'],
     },
 )

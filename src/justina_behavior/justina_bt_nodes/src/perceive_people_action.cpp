@@ -14,8 +14,11 @@
 
 #include "justina_bt_nodes/perceive_people_action.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace justina_bt_nodes
@@ -27,11 +30,26 @@ namespace
 using PerceivePeople = justina_interfaces::action::PerceivePeople;
 using People = std::vector<justina_interfaces::msg::Person>;
 
+constexpr std::array<std::pair<std::string_view, std::uint8_t>, 3> kModes{{
+  {"find", PerceivePeople::Goal::FIND},
+  {"register", PerceivePeople::Goal::REGISTER},
+  {"match", PerceivePeople::Goal::MATCH},
+}};
+
 }  // namespace
 
 std::string idOf(const justina_interfaces::msg::Person & person)
 {
   return person.person_id.empty() ? std::to_string(person.track_id) : person.person_id;
+}
+
+std::optional<std::uint8_t> peopleModeFromString(std::string_view text)
+{
+  const auto mode = std::ranges::find(kModes, text, [](const auto & entry) {return entry.first;});
+  if (mode == kModes.end()) {
+    return std::nullopt;
+  }
+  return mode->second;
 }
 
 PerceivePeopleAction::PerceivePeopleAction(
@@ -44,18 +62,31 @@ PerceivePeopleAction::PerceivePeopleAction(
 BT::PortsList PerceivePeopleAction::providedPorts()
 {
   return providedBasicPorts({
+      BT::InputPort<std::string>("mode", "find", "find, register or match"),
+      BT::InputPort<std::string>("who", "", "Name to look for; empty = anybody"),
+      BT::InputPort<std::uint32_t>("track_id", 0U, "Track to look for; 0 = anybody"),
       BT::InputPort<float>("timeout_s", 0.0F, "How long to wait for somebody; 0 = its default"),
       BT::InputPort<bool>("want_attributes", false, "Also tell the color of the shirt"),
       BT::OutputPort<People>("people", "Everybody it sees, the closest first"),
       BT::OutputPort<std::string>("person_id", "The closest one, for Gaze"),
       BT::OutputPort<int>("count", "How many there are"),
-      BT::OutputPort<std::uint8_t>("code", "PerceivePeople result code: 0 OK, 1 NOT_FOUND"),
+      BT::OutputPort<std::vector<float>>("face_embedding", "register: for RememberPerson"),
+      BT::OutputPort<std::uint8_t>(
+        "code", "PerceivePeople result code: 0 OK, 1 NOT_FOUND, 2 NO_FACE, 3 UNAVAILABLE"),
   });
 }
 
 bool PerceivePeopleAction::setGoal(Goal & goal)
 {
-  goal.mode = Goal::FIND;
+  const auto modeName = getInput<std::string>("mode").value_or("");
+  const auto mode = peopleModeFromString(modeName);
+  if (!mode) {
+    RCLCPP_ERROR(logger(), "%s: unknown mode '%s'", name().c_str(), modeName.c_str());
+    return false;
+  }
+  goal.mode = *mode;
+  goal.who = getInput<std::string>("who").value_or("");
+  goal.track_id = getInput<std::uint32_t>("track_id").value_or(0U);
   goal.timeout_s = getInput<float>("timeout_s").value_or(0.0F);
   goal.want_attributes = getInput<bool>("want_attributes").value_or(false);
   return true;
@@ -67,7 +98,8 @@ BT::NodeStatus PerceivePeopleAction::onResultReceived(const WrappedResult & resu
   setOutput("code", result.result->code);
   setOutput("count", static_cast<int>(people.size()));
   setOutput("people", people);
-  if (people.empty()) {
+  setOutput("face_embedding", result.result->face_embedding);
+  if (result.result->code != PerceivePeople::Result::OK || people.empty()) {
     RCLCPP_INFO(logger(), "%s: nobody, code %u", name().c_str(), result.result->code);
     return BT::NodeStatus::FAILURE;
   }

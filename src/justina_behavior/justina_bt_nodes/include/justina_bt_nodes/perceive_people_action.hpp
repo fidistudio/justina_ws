@@ -15,6 +15,8 @@
 #ifndef JUSTINA_BT_NODES__PERCEIVE_PEOPLE_ACTION_HPP_
 #define JUSTINA_BT_NODES__PERCEIVE_PEOPLE_ACTION_HPP_
 
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -28,14 +30,21 @@ namespace justina_bt_nodes
 /// if the person was recognized, otherwise the track number.
 [[nodiscard]] std::string idOf(const justina_interfaces::msg::Person & person);
 
-/// Waits until the PerceivePeople Skill (/perception/perceive_people) sees somebody.
+/// Reads the name of a PerceivePeople mode, e.g. "register"; std::nullopt for
+/// anything else.
+[[nodiscard]] std::optional<std::uint8_t> peopleModeFromString(std::string_view text);
+
+/// Asks the PerceivePeople Skill (/perception/perceive_people) about somebody.
 ///
 ///   <PerceivePeople timeout_s="10" person_id="{person}"/>
 ///   <Gaze mode="track_person" person_id="{person}"/>
+///   <PerceivePeople mode="register" track_id="{person}" face_embedding="{face}"/>
+///   <PerceivePeople mode="match" who="Alex"/>
 ///
-/// SUCCESS only when there is somebody, the closest one first; otherwise
-/// FAILURE, with the code on the code port. Only mode FIND, the one that the
-/// Skill has today.
+/// find waits for anybody, register learns a face for RememberPerson and match
+/// recognizes the people that the knowledge base remembers. SUCCESS when it saw
+/// who it was asked for, the closest one first; otherwise FAILURE, with the
+/// reason on the code port.
 class PerceivePeopleAction : public SkillActionNode<justina_interfaces::action::PerceivePeople>
 {
 public:

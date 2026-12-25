@@ -31,6 +31,8 @@ class Track:
     track_id: int
     position: np.ndarray  # x and y in the map
     last_seen: float  # seconds
+    person_id: str = ''  # who it is in the knowledge base, once recognized
+    id_score: float = 0.0
     wave: WaveDetector = field(default_factory=WaveDetector)
 
 

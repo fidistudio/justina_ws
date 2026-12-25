@@ -7,15 +7,17 @@ find_package(justina_interfaces REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
+find_package(std_srvs REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(yaml-cpp REQUIRED)
 
 set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
 
-# The core: the arena and the questions about it. No ROS, so the tests link
+# The core: the arena, the people and the questions about them. No ROS, so the tests link
 # only this.
 add_library(knowledge_core STATIC
   src/arena.cpp
+  src/person_registry.cpp
   src/world_state_service.cpp
 )
 target_compile_features(knowledge_core PUBLIC cxx_std_20)
@@ -37,6 +39,7 @@ target_link_libraries(knowledge_component PRIVATE
   tf2_ros::tf2_ros
   ${geometry_msgs_TARGETS}
   ${justina_interfaces_TARGETS}
+  ${std_srvs_TARGETS}
 )
 rclcpp_components_register_node(knowledge_component
   PLUGIN "justina_knowledge::KnowledgeManagerNode"
@@ -55,6 +58,9 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 
   find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_person_registry test/test_person_registry.cpp)
+  target_link_libraries(test_person_registry knowledge_core)
+
   ament_add_gtest(test_world_state test/test_world_state.cpp)
   target_link_libraries(test_world_state knowledge_core)
   target_compile_definitions(test_world_state PRIVATE
