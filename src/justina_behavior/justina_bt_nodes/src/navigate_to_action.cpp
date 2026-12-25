@@ -17,6 +17,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <string>
 
 namespace BT
@@ -55,6 +56,7 @@ BT::PortsList NavigateToAction::providedPorts()
 {
   return providedBasicPorts({
       BT::InputPort<geometry_msgs::msg::PoseStamped>("goal", "Pose to reach: x;y;yaw in map"),
+      BT::OutputPort<double>("distance", "Metres left on the route, once there is one"),
       BT::OutputPort<std::uint16_t>("error_code", "Nav2 error code when it fails, 0 otherwise"),
   });
 }
@@ -70,8 +72,18 @@ bool NavigateToAction::setGoal(Goal & goal)
   return true;
 }
 
+BT::NodeStatus NavigateToAction::onFeedback(const std::shared_ptr<const Feedback> feedback)
+{
+  // Nav2 says 0 until it has a route.
+  if (feedback->distance_remaining > 0.0F) {
+    setOutput("distance", static_cast<double>(feedback->distance_remaining));
+  }
+  return BT::NodeStatus::RUNNING;
+}
+
 BT::NodeStatus NavigateToAction::onResultReceived(const WrappedResult & result)
 {
+  setOutput("distance", 0.0);
   setOutput("error_code", result.result->error_code);
   return BT::NodeStatus::SUCCESS;
 }
