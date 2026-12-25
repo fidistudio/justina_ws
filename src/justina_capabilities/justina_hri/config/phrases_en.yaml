@@ -33,6 +33,14 @@ object.not_found:
   - "Sorry, I cannot see the {object}."
   - "I looked for the {object}, but I did not find it."
 
+object.picked:
+  - "I have the {object}."
+  - "I took the {object}."
+
+object.not_picked:
+  - "Sorry, I could not take the {object}."
+  - "I tried to take the {object}, but I could not."
+
 place.found:
   - "There is room for it here."
   - "I found a good place for it."

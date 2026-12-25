@@ -27,6 +27,9 @@ Everything the missions need in Gazebo: simulation, Nav2, the Skills and the exe
     # or, to look for a coke on the white table (needs detector.onnx, see the README):
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: find_object}"
+    # or, to take it:
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: pick_object}"
     # or, to look around for a person and keep looking at them (see the README):
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: find_person}"

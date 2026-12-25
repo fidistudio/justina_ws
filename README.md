@@ -503,37 +503,83 @@ ros2 action send_goal --feedback /gaze justina_interfaces/action/Gaze \
 ## Manipulation
 
 Manipulation (`/manipulation`, C++) is the only node that moves the arms, the grippers
-and the torso. So far it serves one Action, `/manipulation/move_to_named_pose`, which
-takes them to a pose of `justina_bringup/config/poses.yaml`:
+and the torso. It serves two Actions, one Goal at a time (a second one ends with
+`ARM_BUSY`), and canceling a Goal stops the arms where they are.
+[MoveIt](https://moveit.ai) plans the motions around the robot itself and around what
+the head camera sees, so look at the place before moving an arm there: MoveIt takes what
+the camera has not seen as free.
+
+The executive starts Manipulation with the missions. To try it alone, with Gazebo
+running:
+
+```bash
+ros2 launch justina_perception perception.launch.py use_sim_time:=true
+ros2 launch justina_manipulation manipulation.launch.py use_sim_time:=true
+```
+
+Without Gazebo, `ros2 launch justina_bringup justina_bringup.launch.py hardware:=mock`
+starts a robot that obeys at once, and then `use_sim_time` is not needed.
+
+### Named poses
+
+`/manipulation/move_to_named_pose` takes the robot to a pose of
+`justina_bringup/config/poses.yaml`:
 
 | Pose | Moves |
 | --- | --- |
 | `ready` | arms folded in front, torso at 25 cm: the pose at start-up |
 | `navigate` | the same arms with the torso down, to drive |
+| `raised` | the hands above a table, without passing over it: `pick` goes through here |
 | `greet` | only the torso, to 30 cm: to talk with a person who stands |
 
-[MoveIt](https://moveit.ai) plans each motion so that the robot does not touch itself; it
-does not see the tables or the people yet. With `arm` 1 (left) or 2 (right) only that arm
-moves. It takes one Goal at a time and another one ends with `ARM_BUSY`; canceling a Goal
-stops the arms where they are. The head of a pose is ignored, because it belongs to Gaze.
-The executive starts it with the missions; to try it alone, with Gazebo running:
+With `arm` 1 (left) or 2 (right) only that arm moves. The head of a pose is ignored,
+because it belongs to Gaze.
 
 ```bash
-ros2 launch justina_manipulation manipulation.launch.py use_sim_time:=true
 ros2 action send_goal /manipulation/move_to_named_pose \
     justina_interfaces/action/MoveToNamedPose "{name: greet}"
 ```
-
-Without Gazebo, `ros2 launch justina_bringup justina_bringup.launch.py hardware:=mock`
-starts a robot that obeys at once, and then `use_sim_time` is not needed.
 
 The torso takes 12 s from one end to the other, so the missions do not wait for it:
 `meet_person` raises it while Justina looks for the person, and the `Navigate` subtree
 lowers it while the robot is already leaving, slower as long as the torso is up
 (`stability_guard`).
 
+### Pick
+
+`/manipulation/pick` takes an object that DetectObjects found, given its pose and size. It
+uses the free arm on that side, or the other one if that cannot. What is taller than 8 cm
+is taken from the front and the rest from above, up to 12 cm wide. The hand goes up close
+to the body, stops 7 cm before the object, advances in a straight line, closes, lifts
+5 cm and folds the arm slowly. If MoveIt does not find the way to one grasp, it tries up
+to two more. The torso only moves if the arm does not reach from where it is.
+Canceling leaves the arm where it is: fold it (`navigate`) before driving.
+The `pick_object` mission of the [executive](#executive) uses it.
+
+The arms are short: from the front of a table they reach about 35 cm past its edge.
+Farther than that Pick answers `NO_IK`.
+
+Only the angle of the fingers says whether there is something in the gripper: if they
+close completely, there is not. Pick looks at it when it closes, after lifting and with
+the arm folded, and answers `GRASP_FAILED` if the object is gone. After that
+`/manipulation/status` keeps watching it and says what each arm holds. So it does not
+notice what is thinner than about 3 cm (it answers that the gripper closed on nothing), nor
+that it took the wrong object.
+
+To take the object from the robot, open its gripper:
+
+```bash
+ros2 topic echo /manipulation/status
+ros2 action send_goal /gripper_left_controller/gripper_cmd \
+    control_msgs/action/ParallelGripperCommand \
+    "{command: {name: [gripper_left_left_finger_joint], position: [0.6]}}"
+```
+
+### MoveIt
+
 `justina_moveit_config` has what MoveIt needs: the groups and the links that may touch
-(`justina.srdf`), the speed limits and the inverse kinematics (pick_ik). After changing
+(`justina.srdf`), the speed limits, the inverse kinematics (pick_ik) and the head
+camera (`sensors_3d.yaml`). After changing
 the URDF, find again which links can touch (about a minute) and replace the last block of
 `justina.srdf` with the one of the new file:
 
@@ -558,13 +604,14 @@ BT nodes live in `justina_bt_nodes`:
 | `ReleaseSkill skill` | hands a Skill back to its profile's keep (hot, warm or cold) once no Task needs it |
 | `Say template_key slots text interrupt` | calls the Say Skill; activates it first if nobody did |
 | `Listen mode vocabulary timeout_s` | calls the Listen Skill; outputs `text`, `entity_id`, `code` |
-| `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `position` and `object_id` |
+| `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `object`, for `Pick`, `position` and `object_id` |
 | `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register` or `match`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, and `face_embedding` |
 | `PerceivePlacement mode category size location` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category` or `free_seat`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
 | `RememberPerson person_name face_embedding role favorite_drink description` | tells the knowledge base whose face it is |
 | `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` |
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
 | `MoveToNamedPose pose arm` | takes the arms and the torso to a pose with the Manipulation Skill; outputs `code` |
+| `Pick object arm` | takes what `DetectObjects` found with the Manipulation Skill; outputs `arm_used`, `code` |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
 
 A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`
@@ -592,8 +639,8 @@ to the hallway of the lab while saying so, and says it arrived. The
 `voice_goto` mission asks where to go, listens for a place of the knowledge
 base ("the fridge", "the white table", "the entrance"...) and drives there. The
 `find_object` mission drives to the white table, finds the coke and turns the
-head to it, and `find_space` looks there for room for a can next to the drinks; both
-need `detector.onnx` (see DetectObjects):
+head to it, `pick_object` takes it, and `find_space` looks there for room for a can next
+to the drinks; the three need `detector.onnx` (see DetectObjects):
 
 ```bash
 ros2 launch justina_executive demo.launch.py   # Gazebo, Nav2, knowledge, hri, executive
@@ -604,6 +651,8 @@ ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: voice_goto}"
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: find_object}"
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: pick_object}"
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: find_space}"
 ros2 topic echo /executive/status
