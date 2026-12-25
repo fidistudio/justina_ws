@@ -18,6 +18,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 
 #include "justina_manipulation/named_poses.hpp"
 
@@ -96,9 +97,11 @@ TEST_F(NamedPosesTest, FindsNothingToMove)
 TEST_F(NamedPosesTest, RejectsAFileItCannotUse)
 {
   EXPECT_THROW(NamedPoses{"/no/such/poses.yaml"}, std::runtime_error);
-  EXPECT_THROW(load("ready: {torso_controller: {torso_joint: high}}"), std::runtime_error);
+  EXPECT_THROW(
+    std::ignore = load("ready: {torso_controller: {torso_joint: high}}"), std::runtime_error);
   // No group of the SRDF has the torso and only one arm.
   EXPECT_THROW(
+    std::ignore =
     load("half: {torso_controller: {torso_joint: 0.1}, arm_left_controller: {a: 0.0}}"),
     std::runtime_error);
 }
