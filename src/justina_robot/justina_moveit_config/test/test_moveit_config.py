@@ -48,7 +48,8 @@ def test_every_commanded_joint_has_an_acceleration_limit() -> None:
     """Without it MoveIt cannot give times to a trajectory."""
     manager = load('moveit_controllers.yaml')['moveit_simple_controller_manager']
     limits = load('joint_limits.yaml')['joint_limits']
-    commanded = {joint for name in manager['controller_names'] for joint in manager[name]['joints']}
+    commanded = {
+        joint for name in manager['controller_names'] for joint in manager[name]['joints']}
 
     assert commanded == {
         joint for joint, limit in limits.items() if limit['has_acceleration_limits']}
