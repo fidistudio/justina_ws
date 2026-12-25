@@ -9,6 +9,10 @@
   The names are those of the knowledge base (person_names in the arena). It
   remembers the people until it stops or somebody calls
   /knowledge/forget_people. Meeting the same person again corrects the name.
+
+  Meanwhile the torso goes up (pose greet), to talk face to face. It is slow, so
+  nothing waits for it, and if it fails she meets the person from below. The
+  Navigate subtree takes it down when the robot leaves.
 -->
 <root BTCPP_format="4" main_tree_to_execute="MeetPerson">
   <include path="../subtrees/look_around.xml"/>
@@ -20,6 +24,20 @@
         <PrepareSkill skill="listen" state="active"/>
         <PrepareSkill skill="perceive_people" state="active"/>
       </Parallel>
+      <Parallel success_count="-1" failure_count="1">
+        <SubTree ID="FindAndIntroduce"/>
+        <ForceSuccess>
+          <MoveToNamedPose pose="greet"/>
+        </ForceSuccess>
+      </Parallel>
+      <ReleaseSkill skill="perceive_people"/>
+      <ReleaseSkill skill="listen"/>
+      <ReleaseSkill skill="say"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="FindAndIntroduce">
+    <Sequence>
       <Fallback>
         <SubTree ID="LookAround" mode="find" person="{person}"/>
         <ForceFailure>
@@ -30,9 +48,6 @@
         <SubTree ID="Introduce" person="{person}"/>
         <Gaze mode="track_person" person_id="{person}" priority="2"/>
       </Parallel>
-      <ReleaseSkill skill="perceive_people"/>
-      <ReleaseSkill skill="listen"/>
-      <ReleaseSkill skill="say"/>
     </Sequence>
   </BehaviorTree>
 

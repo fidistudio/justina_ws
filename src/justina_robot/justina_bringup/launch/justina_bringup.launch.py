@@ -18,6 +18,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import IfCondition
 from launch.substitutions import (
+    EqualsSubstitution,
     LaunchConfiguration,
     NotEqualsSubstitution,
     PathJoinSubstitution,
@@ -54,6 +55,16 @@ def generate_launch_description():
                 default_value='',
                 description='Pose from poses.yaml to adopt once controllers are '
                 'active; empty = do not move',
+            ),
+            # Gazebo runs the controller manager inside the simulation.
+            Node(
+                package='controller_manager',
+                executable='ros2_control_node',
+                parameters=[{'update_rate': 100}],
+                condition=IfCondition(
+                    EqualsSubstitution(LaunchConfiguration('hardware'), 'mock')
+                ),
+                output='screen',
             ),
             include(
                 'justina_controller_configuration', 'default_controllers.launch.py'

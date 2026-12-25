@@ -1,6 +1,12 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://ros.org/wiki/xacro">
 
+  <!-- 0 is closed; a negative angle would push one finger into the other. Zero
+       needs a small margin, or ros2_control clamps every command.
+       TODO(robot): measure the opening again on the new gripper. -->
+  <xacro:property name="finger_lower" value="-0.01"/>
+  <xacro:property name="finger_upper" value="1.3"/>  <!-- about 75 degrees -->
+
   <xacro:macro name="gripper" params="side">
     <link name="gripper_${side}_left_finger_link">
       <xacro:diagonal_inertial xyz="-0.05 0 -0.06" rpy="0 0 0" mass="0.05" ixx_iyy="0.0001" izz="0.0001"/>
@@ -17,7 +23,7 @@
       <child link="gripper_${side}_left_finger_link"/>
       <origin xyz="-0.005904 0.01614 -0.13759" rpy="0 0 0"/>
       <axis xyz="1 0 0"/>
-      <limit lower="-1.57" upper="1.57" effort="16" velocity="3"/>
+      <limit lower="${finger_lower}" upper="${finger_upper}" effort="16" velocity="3"/>
       <dynamics damping="0.1"/>
     </joint>
 
@@ -38,7 +44,7 @@
       <axis xyz="-1 0 0"/>
       <!-- One motor drives both fingers. The opposite axis makes the motion symmetric. -->
       <mimic joint="gripper_${side}_left_finger_joint" multiplier="1" offset="0"/>
-      <limit lower="-1.57" upper="1.57" effort="16" velocity="3"/>
+      <limit lower="${finger_lower}" upper="${finger_upper}" effort="16" velocity="3"/>
       <dynamics damping="0.1"/>
     </joint>
 

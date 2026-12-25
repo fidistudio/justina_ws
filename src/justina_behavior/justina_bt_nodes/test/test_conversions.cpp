@@ -20,6 +20,7 @@
 #include "justina_bt_nodes/detect_objects_action.hpp"
 #include "justina_bt_nodes/gaze_action.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
+#include "justina_bt_nodes/move_to_named_pose_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
 #include "justina_bt_nodes/perceive_people_action.hpp"
 #include "justina_bt_nodes/perceive_placement_action.hpp"
@@ -97,6 +98,15 @@ TEST(GazeMode, ReadsTheNames)
   EXPECT_EQ(gazeModeFromString("look_along_path"), Goal::LOOK_ALONG_PATH);
   EXPECT_EQ(gazeModeFromString("guide"), Goal::GUIDE);
   EXPECT_FALSE(gazeModeFromString("LOOK_ALONG_PATH"));
+}
+
+TEST(ArmName, ReadsTheNames)
+{
+  using justina_interfaces::msg::Arm;
+  EXPECT_EQ(justina_bt_nodes::armFromString("any"), Arm::ANY);
+  EXPECT_EQ(justina_bt_nodes::armFromString("left"), Arm::LEFT);
+  EXPECT_EQ(justina_bt_nodes::armFromString("both"), Arm::BOTH);
+  EXPECT_FALSE(justina_bt_nodes::armFromString("Left"));
 }
 
 TEST(CenterOf, KeepsTheFrameOfTheDetection)

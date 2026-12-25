@@ -1,20 +1,31 @@
 <?xml version="1.0"?>
 <!--
   Drives to goal with the head looking along the path, so the camera sees
-  where the robot goes. Every mission that navigates uses it:
+  where the robot goes, and with the arms folded and the torso down (pose
+  navigate). Every mission that navigates uses it:
 
     <include path="../subtrees/navigate.xml"/>
     ...
     <SubTree ID="Navigate" goal="{goal}"/>
 
-  Only NavigateTo decides how it ends. The head never makes it fail: if Gaze
+  Only NavigateTo decides how it ends. The torso takes 12 s to go all the way
+  down, so the robot does not wait for it to start: stability_guard limits the
+  speed by the height of the torso. On arrival it does wait for the pose.
+  If Manipulation cannot reach it, the robot drives as it is.
+
+  The head never makes it fail: if Gaze
   is not there, or something more important takes the head, it asks again
   every second. Halting Gaze at the end takes the head back to idle.
 -->
 <root BTCPP_format="4">
   <BehaviorTree ID="Navigate">
     <Parallel success_count="1" failure_count="1">
-      <NavigateTo goal="{goal}"/>
+      <Parallel success_count="-1" failure_count="1">
+        <NavigateTo goal="{goal}"/>
+        <ForceSuccess>
+          <MoveToNamedPose pose="navigate"/>
+        </ForceSuccess>
+      </Parallel>
       <KeepRunningUntilFailure>
         <Sequence>
           <ForceSuccess>

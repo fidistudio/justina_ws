@@ -1,0 +1,357 @@
+<?xml version="1.0"?>
+<!--
+  What the URDF does not say: the groups that MoveIt plans for, and the links
+  that may touch. The last block is generated: after changing the URDF, make it
+  again as the README of the workspace says (section Manipulation).
+-->
+<robot name="justina">
+  <!-- One group per controller, plus all of them for the poses that move the
+       torso and both arms at the same time. -->
+  <group name="torso">
+    <joint name="torso_joint"/>
+  </group>
+  <group name="arm_left">
+    <chain base_link="arm_left_base_link" tip_link="gripper_left_grasping_frame"/>
+  </group>
+  <group name="arm_right">
+    <chain base_link="arm_right_base_link" tip_link="gripper_right_grasping_frame"/>
+  </group>
+  <group name="upper_body">
+    <group name="torso"/>
+    <group name="arm_left"/>
+    <group name="arm_right"/>
+  </group>
+  <group name="gripper_left">
+    <link name="gripper_left_left_finger_link"/>
+    <link name="gripper_left_right_finger_link"/>
+  </group>
+  <group name="gripper_right">
+    <link name="gripper_right_left_finger_link"/>
+    <link name="gripper_right_right_finger_link"/>
+  </group>
+  <end_effector name="gripper_left" parent_link="arm_left_6_link" group="gripper_left" parent_group="arm_left"/>
+  <end_effector name="gripper_right" parent_link="arm_right_6_link" group="gripper_right" parent_group="arm_right"/>
+
+  <!-- They have no controller that MoveIt can command. -->
+  <passive_joint name="wheel0_joint"/>
+  <passive_joint name="wheel1_joint"/>
+  <passive_joint name="wheel2_joint"/>
+
+  <!-- By hand. The fingers of a gripper are made to meet, and Gaze tilts the
+       head as far as the neck: neither should keep MoveIt from planning. -->
+  <disable_collisions link1="gripper_left_left_finger_link" link2="gripper_left_right_finger_link" reason="User"/>
+  <disable_collisions link1="gripper_right_left_finger_link" link2="gripper_right_right_finger_link" reason="User"/>
+  <disable_collisions link1="neck_link" link2="head_frame_link" reason="User"/>
+
+  <!-- Generated: pairs that are next to each other, and pairs that did not
+       touch in a million random postures. -->
+  <disable_collisions link1="arm_left_1_link" link2="arm_left_2_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_left_1_link" link2="arm_left_3_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="arm_left_4_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="arm_left_5_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="arm_left_base_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_left_1_link" link2="arm_right_1_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="arm_right_2_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="arm_right_3_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="arm_right_4_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="arm_right_5_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="arm_right_base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="body_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="camera_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="gripper_left_left_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="gripper_left_right_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="head_frame_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="head_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="neck_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="spine_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="torso_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="arm_left_1_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="arm_left_3_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_left_2_link" link2="arm_left_4_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="arm_left_5_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="arm_left_6_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="arm_left_base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="arm_right_1_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="arm_right_2_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="arm_right_3_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="arm_right_4_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="arm_right_5_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="arm_right_base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="body_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="camera_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="gripper_left_left_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="gripper_left_right_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="head_frame_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="head_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="neck_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="spine_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="torso_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="arm_left_2_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="arm_left_4_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_left_3_link" link2="arm_left_5_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="arm_left_6_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="arm_left_base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="arm_right_1_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="arm_right_2_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="arm_right_3_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="arm_right_4_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="arm_right_base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="camera_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="gripper_left_left_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="gripper_left_right_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="head_frame_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="head_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="neck_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="spine_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="arm_left_3_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="arm_left_5_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_left_4_link" link2="arm_left_6_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="arm_left_base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="arm_right_1_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="arm_right_2_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="arm_right_3_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="arm_right_base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="camera_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="gripper_left_left_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="gripper_left_right_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="head_frame_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="head_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="neck_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="spine_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="arm_left_4_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="arm_left_5_link" link2="arm_left_6_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_left_5_link" link2="arm_left_base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_5_link" link2="arm_right_1_link" reason="Never"/>
+  <disable_collisions link1="arm_left_5_link" link2="arm_right_2_link" reason="Never"/>
+  <disable_collisions link1="arm_left_5_link" link2="arm_right_base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_5_link" link2="base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_5_link" link2="camera_link" reason="Never"/>
+  <disable_collisions link1="arm_left_5_link" link2="gripper_left_left_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_left_5_link" link2="gripper_left_right_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_left_5_link" link2="head_frame_link" reason="Never"/>
+  <disable_collisions link1="arm_left_5_link" link2="head_link" reason="Never"/>
+  <disable_collisions link1="arm_left_5_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="arm_left_5_link" link2="spine_link" reason="Never"/>
+  <disable_collisions link1="arm_left_5_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="arm_left_5_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="arm_left_5_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="arm_left_6_link" link2="base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_6_link" link2="gripper_left_left_finger_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_left_6_link" link2="gripper_left_right_finger_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_left_6_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="arm_left_6_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="arm_left_6_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="arm_left_6_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="arm_right_1_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="arm_right_2_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="arm_right_3_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="arm_right_4_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="arm_right_5_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="arm_right_base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="base_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="body_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="camera_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="head_frame_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="head_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="neck_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="spine_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_left_base_link" link2="torso_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="arm_left_base_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="arm_right_2_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_right_1_link" link2="arm_right_3_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="arm_right_4_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="arm_right_5_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="arm_right_base_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_right_1_link" link2="base_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="body_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="camera_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="gripper_right_left_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="gripper_right_right_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="head_frame_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="head_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="neck_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="spine_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="torso_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="arm_right_1_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="arm_right_3_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_right_2_link" link2="arm_right_4_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="arm_right_5_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="arm_right_6_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="arm_right_base_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="base_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="body_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="camera_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="gripper_right_left_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="gripper_right_right_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="head_frame_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="head_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="neck_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="spine_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="torso_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="arm_right_2_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="arm_right_3_link" link2="arm_right_4_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_right_3_link" link2="arm_right_5_link" reason="Never"/>
+  <disable_collisions link1="arm_right_3_link" link2="arm_right_6_link" reason="Never"/>
+  <disable_collisions link1="arm_right_3_link" link2="arm_right_base_link" reason="Never"/>
+  <disable_collisions link1="arm_right_3_link" link2="base_link" reason="Never"/>
+  <disable_collisions link1="arm_right_3_link" link2="camera_link" reason="Never"/>
+  <disable_collisions link1="arm_right_3_link" link2="gripper_right_left_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_right_3_link" link2="gripper_right_right_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_right_3_link" link2="head_frame_link" reason="Never"/>
+  <disable_collisions link1="arm_right_3_link" link2="head_link" reason="Never"/>
+  <disable_collisions link1="arm_right_3_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="arm_right_3_link" link2="neck_link" reason="Never"/>
+  <disable_collisions link1="arm_right_3_link" link2="spine_link" reason="Never"/>
+  <disable_collisions link1="arm_right_3_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="arm_right_3_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="arm_right_3_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="arm_right_4_link" link2="arm_right_5_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_right_4_link" link2="arm_right_6_link" reason="Never"/>
+  <disable_collisions link1="arm_right_4_link" link2="arm_right_base_link" reason="Never"/>
+  <disable_collisions link1="arm_right_4_link" link2="base_link" reason="Never"/>
+  <disable_collisions link1="arm_right_4_link" link2="camera_link" reason="Never"/>
+  <disable_collisions link1="arm_right_4_link" link2="gripper_right_left_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_right_4_link" link2="gripper_right_right_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_right_4_link" link2="head_frame_link" reason="Never"/>
+  <disable_collisions link1="arm_right_4_link" link2="head_link" reason="Never"/>
+  <disable_collisions link1="arm_right_4_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="arm_right_4_link" link2="neck_link" reason="Never"/>
+  <disable_collisions link1="arm_right_4_link" link2="spine_link" reason="Never"/>
+  <disable_collisions link1="arm_right_4_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="arm_right_4_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="arm_right_4_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="arm_right_5_link" link2="arm_right_6_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_right_5_link" link2="arm_right_base_link" reason="Never"/>
+  <disable_collisions link1="arm_right_5_link" link2="base_link" reason="Never"/>
+  <disable_collisions link1="arm_right_5_link" link2="camera_link" reason="Never"/>
+  <disable_collisions link1="arm_right_5_link" link2="gripper_right_left_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_right_5_link" link2="gripper_right_right_finger_link" reason="Never"/>
+  <disable_collisions link1="arm_right_5_link" link2="head_frame_link" reason="Never"/>
+  <disable_collisions link1="arm_right_5_link" link2="head_link" reason="Never"/>
+  <disable_collisions link1="arm_right_5_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="arm_right_5_link" link2="spine_link" reason="Never"/>
+  <disable_collisions link1="arm_right_5_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="arm_right_5_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="arm_right_5_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="arm_right_6_link" link2="base_link" reason="Never"/>
+  <disable_collisions link1="arm_right_6_link" link2="gripper_right_left_finger_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_right_6_link" link2="gripper_right_right_finger_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_right_6_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="arm_right_6_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="arm_right_6_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="arm_right_6_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="arm_right_base_link" link2="base_link" reason="Never"/>
+  <disable_collisions link1="arm_right_base_link" link2="body_link" reason="Never"/>
+  <disable_collisions link1="arm_right_base_link" link2="camera_link" reason="Never"/>
+  <disable_collisions link1="arm_right_base_link" link2="head_frame_link" reason="Never"/>
+  <disable_collisions link1="arm_right_base_link" link2="head_link" reason="Never"/>
+  <disable_collisions link1="arm_right_base_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="arm_right_base_link" link2="neck_link" reason="Never"/>
+  <disable_collisions link1="arm_right_base_link" link2="spine_link" reason="Adjacent"/>
+  <disable_collisions link1="arm_right_base_link" link2="torso_link" reason="Never"/>
+  <disable_collisions link1="arm_right_base_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="arm_right_base_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="arm_right_base_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="base_link" link2="body_link" reason="Adjacent"/>
+  <disable_collisions link1="base_link" link2="camera_link" reason="Never"/>
+  <disable_collisions link1="base_link" link2="head_frame_link" reason="Never"/>
+  <disable_collisions link1="base_link" link2="head_link" reason="Never"/>
+  <disable_collisions link1="base_link" link2="laser_link" reason="Adjacent"/>
+  <disable_collisions link1="base_link" link2="neck_link" reason="Never"/>
+  <disable_collisions link1="base_link" link2="spine_link" reason="Never"/>
+  <disable_collisions link1="base_link" link2="torso_link" reason="Never"/>
+  <disable_collisions link1="base_link" link2="wheel0_link" reason="Adjacent"/>
+  <disable_collisions link1="base_link" link2="wheel1_link" reason="Adjacent"/>
+  <disable_collisions link1="base_link" link2="wheel2_link" reason="Adjacent"/>
+  <disable_collisions link1="body_link" link2="camera_link" reason="Never"/>
+  <disable_collisions link1="body_link" link2="head_frame_link" reason="Never"/>
+  <disable_collisions link1="body_link" link2="head_link" reason="Never"/>
+  <disable_collisions link1="body_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="body_link" link2="neck_link" reason="Never"/>
+  <disable_collisions link1="body_link" link2="spine_link" reason="Never"/>
+  <disable_collisions link1="body_link" link2="torso_link" reason="Adjacent"/>
+  <disable_collisions link1="body_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="body_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="body_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="camera_link" link2="head_frame_link" reason="Adjacent"/>
+  <disable_collisions link1="camera_link" link2="head_link" reason="Never"/>
+  <disable_collisions link1="camera_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="camera_link" link2="neck_link" reason="Never"/>
+  <disable_collisions link1="camera_link" link2="spine_link" reason="Never"/>
+  <disable_collisions link1="camera_link" link2="torso_link" reason="Never"/>
+  <disable_collisions link1="camera_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="camera_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="camera_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="gripper_left_left_finger_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="gripper_left_left_finger_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="gripper_left_left_finger_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="gripper_left_right_finger_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="gripper_left_right_finger_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="gripper_left_right_finger_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="gripper_right_left_finger_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="gripper_right_left_finger_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="gripper_right_left_finger_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="gripper_right_right_finger_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="gripper_right_right_finger_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="gripper_right_right_finger_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="head_frame_link" link2="head_link" reason="Adjacent"/>
+  <disable_collisions link1="head_frame_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="head_frame_link" link2="spine_link" reason="Never"/>
+  <disable_collisions link1="head_frame_link" link2="torso_link" reason="Never"/>
+  <disable_collisions link1="head_frame_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="head_frame_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="head_frame_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="head_link" link2="laser_link" reason="Never"/>
+  <disable_collisions link1="head_link" link2="neck_link" reason="Adjacent"/>
+  <disable_collisions link1="head_link" link2="spine_link" reason="Never"/>
+  <disable_collisions link1="head_link" link2="torso_link" reason="Never"/>
+  <disable_collisions link1="head_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="head_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="head_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="laser_link" link2="neck_link" reason="Never"/>
+  <disable_collisions link1="laser_link" link2="spine_link" reason="Never"/>
+  <disable_collisions link1="laser_link" link2="torso_link" reason="Never"/>
+  <disable_collisions link1="laser_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="laser_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="laser_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="neck_link" link2="spine_link" reason="Adjacent"/>
+  <disable_collisions link1="neck_link" link2="torso_link" reason="Never"/>
+  <disable_collisions link1="neck_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="neck_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="neck_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="spine_link" link2="torso_link" reason="Adjacent"/>
+  <disable_collisions link1="spine_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="spine_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="spine_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="torso_link" link2="wheel0_link" reason="Never"/>
+  <disable_collisions link1="torso_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="torso_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="wheel0_link" link2="wheel1_link" reason="Never"/>
+  <disable_collisions link1="wheel0_link" link2="wheel2_link" reason="Never"/>
+  <disable_collisions link1="wheel1_link" link2="wheel2_link" reason="Never"/>
+</robot>

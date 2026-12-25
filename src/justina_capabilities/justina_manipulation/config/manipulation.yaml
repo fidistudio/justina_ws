@@ -1,0 +1,8 @@
+# Parameters of the Manipulation Skill (node /manipulation). poses_file comes
+# from the launch file: justina_bringup/config/poses.yaml.
+/manipulation:
+  ros__parameters:
+    planning_time_s: 2.0        # the most that MoveIt may think
+    velocity_scaling: 1.0       # of the limits in justina_moveit_config/config/joint_limits.yaml
+    motion_timeout_s: 40.0      # planning and moving; the torso alone takes 12 s
+    move_group_timeout_s: 30.0  # for move_group to start, when the Skill activates

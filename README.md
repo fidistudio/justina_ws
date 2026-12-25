@@ -23,7 +23,7 @@ src/
     justina_vision/            DetectObjects, PerceivePeople, PerceivePlacement,
                                PerceiveCloth (Python)
     justina_navigation/        Nav2, mapping, stability_guard, FollowPerson (C++)
-    justina_manipulation/      pick, place, handover and the rest (C++)
+    justina_manipulation/      MoveToNamedPose; later pick, place, handover (C++)
     justina_gaze/              Gaze (C++)
     justina_perception/        point cloud pipeline and body filter (C++)
   justina_knowledge/           knowledge base: places, objects, people (C++)
@@ -32,7 +32,8 @@ src/
 ```
 
 Some packages under `justina_capabilities` are still empty: so far there are
-`justina_navigation`, `justina_skill_utils`, `justina_gaze`, the point cloud
+`justina_navigation`, `justina_skill_utils`, `justina_gaze`, MoveToNamedPose in
+`justina_manipulation`, the point cloud
 filter of `justina_perception`, DetectObjects and PerceivePeople in
 `justina_vision`, Say and Listen in `justina_hri`, the arena layer of
 `justina_knowledge` and a minimal executive (`justina_executive` and
@@ -400,7 +401,8 @@ ros2 action send_goal /executive/run_mission \
 To look around, the head sweeps once level and once looking up, 20 seconds at most.
 With the torso down the camera is at 1.24 m, and the face of somebody standing within
 a metre is above the level image. In Gazebo, with the torso down, `recognize_person`
-finds a person of 1.9 m from 0.6 m to 2.8 m away.
+finds a person of 1.9 m from 0.6 m to 2.8 m away. `meet_person` raises the torso 30 cm
+meanwhile, to talk face to face.
 
 `min_face_score` (0.4, in `justina_knowledge/config/knowledge.yaml`) says how similar
 two faces must be. It was measured with 300 people of
@@ -498,6 +500,51 @@ ros2 action send_goal --feedback /gaze justina_interfaces/action/Gaze \
     "{mode: 1, point: {header: {frame_id: base_footprint}, point: {x: 1.0, y: 1.0, z: 0.8}}}"
 ```
 
+## Manipulation
+
+Manipulation (`/manipulation`, C++) is the only node that moves the arms, the grippers
+and the torso. So far it serves one Action, `/manipulation/move_to_named_pose`, which
+takes them to a pose of `justina_bringup/config/poses.yaml`:
+
+| Pose | Moves |
+| --- | --- |
+| `ready` | arms folded in front, torso at 25 cm: the pose at start-up |
+| `navigate` | the same arms with the torso down, to drive |
+| `greet` | only the torso, to 30 cm: to talk with a person who stands |
+
+[MoveIt](https://moveit.ai) plans each motion so that the robot does not touch itself; it
+does not see the tables or the people yet. With `arm` 1 (left) or 2 (right) only that arm
+moves. It takes one Goal at a time and another one ends with `ARM_BUSY`; canceling a Goal
+stops the arms where they are. The head of a pose is ignored, because it belongs to Gaze.
+The executive starts it with the missions; to try it alone, with Gazebo running:
+
+```bash
+ros2 launch justina_manipulation manipulation.launch.py use_sim_time:=true
+ros2 action send_goal /manipulation/move_to_named_pose \
+    justina_interfaces/action/MoveToNamedPose "{name: greet}"
+```
+
+Without Gazebo, `ros2 launch justina_bringup justina_bringup.launch.py hardware:=mock`
+starts a robot that obeys at once, and then `use_sim_time` is not needed.
+
+The torso takes 12 s from one end to the other, so the missions do not wait for it:
+`meet_person` raises it while Justina looks for the person, and the `Navigate` subtree
+lowers it while the robot is already leaving, slower as long as the torso is up
+(`stability_guard`).
+
+`justina_moveit_config` has what MoveIt needs: the groups and the links that may touch
+(`justina.srdf`), the speed limits and the inverse kinematics (pick_ik). After changing
+the URDF, find again which links can touch (about a minute) and replace the last block of
+`justina.srdf` with the one of the new file:
+
+```bash
+cd src/justina_robot
+xacro justina_description/robots/justina.urdf.xacro > /tmp/justina.urdf
+ros2 run moveit_setup_assistant collisions_updater --urdf /tmp/justina.urdf \
+    --srdf justina_moveit_config/config/justina.srdf --output /tmp/new.srdf \
+    --default --always --trials 1000000
+```
+
 ## Executive
 
 The executive serves `/executive/run_mission` (`justina_interfaces/RunMission`)
@@ -517,11 +564,12 @@ BT nodes live in `justina_bt_nodes`:
 | `RememberPerson person_name face_embedding role favorite_drink description` | tells the knowledge base whose face it is |
 | `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` |
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
+| `MoveToNamedPose pose arm` | takes the arms and the torso to a pose with the Manipulation Skill; outputs `code` |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
 
 A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`
 (`trees/subtrees/navigate.xml`), which runs `NavigateTo` with the head looking
-along the path.
+along the path, the arms folded and the torso down.
 
 Which lifecycle node is each Skill, and the VRAM its model takes, comes from
 `skills.<name>` in `justina_executive/config/executive.yaml`. The same file

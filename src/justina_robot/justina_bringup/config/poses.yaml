@@ -1,5 +1,8 @@
-# Named poses. Each pose lists, per controller, the target of every joint it owns
-# (a trajectory controller needs all its joints, so unlisted ones are not allowed).
+# Named poses, for go_to_pose at start-up and for the MoveToNamedPose action of
+# justina_manipulation. Each pose lists, per controller, the target of every
+# joint it owns (a trajectory controller needs all its joints, so unlisted ones
+# are not allowed). MoveToNamedPose leaves the head to Gaze, and besides the
+# head it takes one controller or the torso and both arms.
 # Units: metres for the torso, radians for the rest.
 
 ready:
@@ -41,3 +44,8 @@ navigate:
   head_controller:
     head_pan_joint: 0.0
     head_tilt_joint: 0.0
+
+# To talk with a person who stands: the camera at the height of the face.
+greet:
+  torso_controller:
+    torso_joint: 0.30
