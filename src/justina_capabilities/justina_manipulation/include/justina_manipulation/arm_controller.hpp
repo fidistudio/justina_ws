@@ -15,15 +15,22 @@
 #ifndef JUSTINA_MANIPULATION__ARM_CONTROLLER_HPP_
 #define JUSTINA_MANIPULATION__ARM_CONTROLLER_HPP_
 
+#include <Eigen/Geometry>
+
 #include <chrono>
-#include <functional>
+#include <cstdint>
+#include <optional>
+#include <string>
 
 #include "justina_interfaces/msg/manipulation_outcome.hpp"
+#include "justina_manipulation/calls.hpp"
 #include "justina_manipulation/named_poses.hpp"
+#include "moveit_msgs/action/execute_trajectory.hpp"
 #include "moveit_msgs/action/move_group.hpp"
 #include "moveit_msgs/msg/move_it_error_codes.hpp"
-#include "rclcpp/rclcpp.hpp"
-#include "rclcpp_action/rclcpp_action.hpp"
+#include "moveit_msgs/msg/robot_trajectory.hpp"
+#include "moveit_msgs/srv/get_cartesian_path.hpp"
+#include "moveit_msgs/srv/get_position_ik.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
 
 namespace justina_manipulation
@@ -36,15 +43,20 @@ struct ArmConfig
   std::chrono::duration<double> motionTimeout{0.0};  // planning and moving, all together
 };
 
+[[nodiscard]] justina_interfaces::msg::ManipulationOutcome makeOutcome(
+  std::uint8_t code, const std::string & message = "");
+
 /// The code of ManipulationOutcome for an error of MoveIt.
 [[nodiscard]] justina_interfaces::msg::ManipulationOutcome toOutcome(
   const moveit_msgs::msg::MoveItErrorCodes & error);
 
 /// Moves the arms and the torso with MoveIt: move_group plans a motion without
-/// collisions and executes it on the trajectory controllers.
+/// collisions and executes it on the trajectory controllers. Poses are those
+/// of the grasping frame of an arm, in kBaseFrame.
 ///
-/// It talks to the action of move_group and not through MoveGroupInterface,
-/// which only accepts an rclcpp::Node and this is a lifecycle node.
+/// It talks to the actions and services of move_group and not through
+/// MoveGroupInterface, which only accepts an rclcpp::Node and this is a
+/// lifecycle node.
 class ArmController
 {
 public:
@@ -53,22 +65,48 @@ public:
   /// Whether move_group answers before the timeout.
   [[nodiscard]] bool waitForMoveIt(std::chrono::duration<double> timeout) const;
 
-  /// Blocks until the motion ends. It asks shouldStop while it waits and stops
-  /// the arms when the answer is true. Call it outside the executor.
+  /// Plans a motion around what is in the way, and moves. The speed is a
+  /// fraction of the usual one, and of the acceleration too.
   [[nodiscard]] justina_interfaces::msg::ManipulationOutcome moveTo(
-    const JointTarget & target, const std::function<bool()> & shouldStop);
+    const JointTarget & target, const ShouldStop & shouldStop, double speed = 1.0);
+
+  /// The joints that take an arm to a pose without collisions, or std::nullopt.
+  /// The search begins at `seed`; the joints that it does not have are where
+  /// they are now.
+  [[nodiscard]] std::optional<JointPositions> solveIk(
+    Side side, const Eigen::Isometry3d & pose, const JointPositions & seed);
+
+  /// A straight motion of an arm that begins with the robot at `start` (joints
+  /// that it does not name are where they are now), or std::nullopt if the arm
+  /// cannot do all of it. Without collisions only if it is asked to.
+  [[nodiscard]] std::optional<moveit_msgs::msg::RobotTrajectory> planLine(
+    Side side, const JointPositions & start, const Eigen::Isometry3d & end,
+    bool avoidCollisions);
+
+  /// Moves along a planned trajectory.
+  [[nodiscard]] justina_interfaces::msg::ManipulationOutcome execute(
+    const moveit_msgs::msg::RobotTrajectory & trajectory, const ShouldStop & shouldStop);
 
 private:
   using MoveGroup = moveit_msgs::action::MoveGroup;
+  using ExecuteTrajectory = moveit_msgs::action::ExecuteTrajectory;
+  using GetPositionIK = moveit_msgs::srv::GetPositionIK;
+  using GetCartesianPath = moveit_msgs::srv::GetCartesianPath;
 
-  [[nodiscard]] MoveGroup::Goal makeGoal(const JointTarget & target) const;
+  [[nodiscard]] MoveGroup::Goal makeGoal(const JointTarget & target, double speed) const;
 
   ArmConfig m_config;
   rclcpp::Clock::SharedPtr m_clock;  // that of the simulation in Gazebo
   // Not the default group of the node: a callback there may wait for a motion.
   rclcpp::CallbackGroup::SharedPtr m_callbackGroup;
   rclcpp_action::Client<MoveGroup>::SharedPtr m_moveGroup;
+  rclcpp_action::Client<ExecuteTrajectory>::SharedPtr m_execute;
+  rclcpp::Client<GetPositionIK>::SharedPtr m_ik;
+  rclcpp::Client<GetCartesianPath>::SharedPtr m_linePlanner;
 };
+
+/// The joints at the end of a trajectory.
+[[nodiscard]] JointPositions lastPoint(const moveit_msgs::msg::RobotTrajectory & trajectory);
 
 }  // namespace justina_manipulation
 

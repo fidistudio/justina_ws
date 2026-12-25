@@ -42,9 +42,11 @@
       <child link="gripper_${side}_right_finger_link"/>
       <origin xyz="-0.005904 -0.01614 -0.13759" rpy="0 0 0"/>
       <axis xyz="-1 0 0"/>
-      <!-- One motor drives both fingers. The opposite axis makes the motion symmetric. -->
+      <!-- One motor drives both fingers. The opposite axis makes the motion symmetric.
+           Gazebo moves each finger by itself: with twice the effort, this one follows
+           the other even when an object pushes it, as if they were joined. -->
       <mimic joint="gripper_${side}_left_finger_joint" multiplier="1" offset="0"/>
-      <limit lower="${finger_lower}" upper="${finger_upper}" effort="16" velocity="3"/>
+      <limit lower="${finger_lower}" upper="${finger_upper}" effort="32" velocity="3"/>
       <dynamics damping="0.1"/>
     </joint>
 

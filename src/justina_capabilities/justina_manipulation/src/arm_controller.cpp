@@ -14,11 +14,11 @@
 
 #include "justina_manipulation/arm_controller.hpp"
 
-#include <cstdint>
-#include <future>
-#include <string>
-#include <tuple>
-#include <utility>
+#include <cstddef>
+#include <memory>
+
+#include "moveit_msgs/msg/robot_state.hpp"
+#include "tf2_eigen/tf2_eigen.hpp"
 
 namespace justina_manipulation
 {
@@ -28,47 +28,62 @@ namespace
 
 using justina_interfaces::msg::ManipulationOutcome;
 using moveit_msgs::msg::MoveItErrorCodes;
-using namespace std::chrono_literals;
+using moveit_msgs::msg::RobotTrajectory;
 
-constexpr auto kPollPeriod = 20ms;
-constexpr auto kAnswerTimeout = 5s;       // for move_group to accept a motion
-constexpr auto kStopTimeout = 3s;         // for the arms to stop after a cancel
 constexpr double kJointTolerance{0.0001};  // rad or m, of the plan and not of the motors
+constexpr int kPlanAttempts{5};
+constexpr double kLineStep{0.01};          // m between the points of a straight motion
+constexpr double kMaxJointJump{0.5};       // rad between two of them
+constexpr double kWholeLine{0.99};         // of its length
 
-[[nodiscard]] ManipulationOutcome makeOutcome(std::uint8_t code, std::string message)
+/// The robot as it is now, but with those joints there.
+[[nodiscard]] moveit_msgs::msg::RobotState makeState(const JointPositions & joints)
 {
-  ManipulationOutcome outcome;
-  outcome.code = code;
-  outcome.message = std::move(message);
-  return outcome;
+  moveit_msgs::msg::RobotState state;
+  state.is_diff = true;
+  for (const auto & [joint, position] : joints) {
+    state.joint_state.name.push_back(joint);
+    state.joint_state.position.push_back(position);
+  }
+  return state;
 }
 
-enum class WaitStatus { Ready, Stopped, TimedOut };
-
-template<class Future>
-[[nodiscard]] WaitStatus waitFor(
-  const Future & future, rclcpp::Clock & clock, std::chrono::duration<double> timeout,
-  const std::function<bool()> & shouldStop)
+[[nodiscard]] std::string groupOf(Side side)
 {
-  const auto deadline = clock.now() + rclcpp::Duration{timeout};
-  while (future.wait_for(kPollPeriod) != std::future_status::ready) {
-    if (shouldStop()) {
-      return WaitStatus::Stopped;
-    }
-    if (clock.now() >= deadline) {
-      return WaitStatus::TimedOut;
-    }
+  return "arm_" + toString(side);
+}
+
+/// The outcome of an Action of move_group.
+template<class ActionT>
+[[nodiscard]] ManipulationOutcome outcomeOf(const ActionAnswer<ActionT> & answer)
+{
+  switch (answer.status) {
+    case CallStatus::Done:
+      return toOutcome(answer.result->error_code);
+    case CallStatus::Stopped:
+      return makeOutcome(ManipulationOutcome::PREEMPTED, "canceled");
+    case CallStatus::Rejected:
+      return makeOutcome(ManipulationOutcome::PLAN_FAILED, "move_group rejected the motion");
+    default:
+      return makeOutcome(ManipulationOutcome::TIMEOUT, "the motion took too long");
   }
-  return WaitStatus::Ready;
 }
 
 }  // namespace
+
+ManipulationOutcome makeOutcome(std::uint8_t code, const std::string & message)
+{
+  ManipulationOutcome outcome;
+  outcome.code = code;
+  outcome.message = message;
+  return outcome;
+}
 
 ManipulationOutcome toOutcome(const MoveItErrorCodes & error)
 {
   switch (error.val) {
     case MoveItErrorCodes::SUCCESS:
-      return makeOutcome(ManipulationOutcome::SUCCEEDED, "");
+      return makeOutcome(ManipulationOutcome::SUCCEEDED);
     case MoveItErrorCodes::NO_IK_SOLUTION:
       return makeOutcome(ManipulationOutcome::NO_IK, "the target is out of reach");
     case MoveItErrorCodes::START_STATE_IN_COLLISION:
@@ -89,11 +104,27 @@ ManipulationOutcome toOutcome(const MoveItErrorCodes & error)
   }
 }
 
+JointPositions lastPoint(const RobotTrajectory & trajectory)
+{
+  JointPositions joints;
+  const auto & names = trajectory.joint_trajectory.joint_names;
+  const auto & positions = trajectory.joint_trajectory.points.back().positions;
+  for (std::size_t i = 0; i < names.size(); ++i) {
+    joints[names[i]] = positions[i];
+  }
+  return joints;
+}
+
 ArmController::ArmController(rclcpp_lifecycle::LifecycleNode & node, ArmConfig config)
 : m_config{config},
   m_clock{node.get_clock()},
   m_callbackGroup{node.create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive)},
-  m_moveGroup{rclcpp_action::create_client<MoveGroup>(&node, "move_action", m_callbackGroup)}
+  m_moveGroup{rclcpp_action::create_client<MoveGroup>(&node, "move_action", m_callbackGroup)},
+  m_execute{rclcpp_action::create_client<ExecuteTrajectory>(
+      &node, "execute_trajectory", m_callbackGroup)},
+  m_ik{node.create_client<GetPositionIK>("compute_ik", rclcpp::ServicesQoS{}, m_callbackGroup)},
+  m_linePlanner{node.create_client<GetCartesianPath>(
+      "compute_cartesian_path", rclcpp::ServicesQoS{}, m_callbackGroup)}
 {
 }
 
@@ -103,33 +134,70 @@ bool ArmController::waitForMoveIt(std::chrono::duration<double> timeout) const
 }
 
 ManipulationOutcome ArmController::moveTo(
-  const JointTarget & target, const std::function<bool()> & shouldStop)
+  const JointTarget & target, const ShouldStop & shouldStop, double speed)
 {
-  const auto never = [] {return false;};
-
-  // Without the handle there is nothing to cancel, so a stop waits for it.
-  auto goalFuture = m_moveGroup->async_send_goal(makeGoal(target));
-  if (waitFor(goalFuture, *m_clock, kAnswerTimeout, never) != WaitStatus::Ready) {
-    return makeOutcome(ManipulationOutcome::TIMEOUT, "move_group does not answer");
-  }
-  const auto goal = goalFuture.get();
-  if (!goal) {
-    return makeOutcome(ManipulationOutcome::PLAN_FAILED, "move_group rejected the motion");
-  }
-
-  const auto resultFuture = m_moveGroup->async_get_result(goal);
-  const auto status = waitFor(resultFuture, *m_clock, m_config.motionTimeout, shouldStop);
-  if (status == WaitStatus::Ready) {
-    return toOutcome(resultFuture.get().result->error_code);
-  }
-  m_moveGroup->async_cancel_goal(goal);
-  std::ignore = waitFor(resultFuture, *m_clock, kStopTimeout, never);
-  return status == WaitStatus::Stopped ?
-         makeOutcome(ManipulationOutcome::PREEMPTED, "canceled") :
-         makeOutcome(ManipulationOutcome::TIMEOUT, "the motion took too long");
+  return outcomeOf(
+    callAction(
+      *m_moveGroup, makeGoal(target, speed), *m_clock, m_config.motionTimeout, shouldStop));
 }
 
-ArmController::MoveGroup::Goal ArmController::makeGoal(const JointTarget & target) const
+ManipulationOutcome ArmController::execute(
+  const RobotTrajectory & trajectory, const ShouldStop & shouldStop)
+{
+  ExecuteTrajectory::Goal goal;
+  goal.trajectory = trajectory;
+  return outcomeOf(callAction(*m_execute, goal, *m_clock, m_config.motionTimeout, shouldStop));
+}
+
+std::optional<JointPositions> ArmController::solveIk(
+  Side side, const Eigen::Isometry3d & pose, const JointPositions & seed)
+{
+  auto request = std::make_shared<GetPositionIK::Request>();
+  auto & ik = request->ik_request;
+  ik.group_name = groupOf(side);
+  ik.robot_state = makeState(seed);
+  ik.avoid_collisions = true;
+  ik.pose_stamped.header.frame_id = kBaseFrame;
+  ik.pose_stamped.pose = tf2::toMsg(pose);
+  const auto response = callService(*m_ik, request, *m_clock);
+  if (!response || response->error_code.val != MoveItErrorCodes::SUCCESS) {
+    return std::nullopt;
+  }
+
+  // The answer has every joint of the robot.
+  JointPositions joints;
+  const auto & solution = response->solution.joint_state;
+  for (std::size_t i = 0; i < solution.name.size(); ++i) {
+    if (solution.name[i].starts_with(ik.group_name)) {
+      joints[solution.name[i]] = solution.position[i];
+    }
+  }
+  return joints;
+}
+
+std::optional<RobotTrajectory> ArmController::planLine(
+  Side side, const JointPositions & start, const Eigen::Isometry3d & end, bool avoidCollisions)
+{
+  auto request = std::make_shared<GetCartesianPath::Request>();
+  request->header.frame_id = kBaseFrame;
+  request->start_state = makeState(start);
+  request->group_name = groupOf(side);
+  request->link_name = graspingFrame(side);
+  request->waypoints = {tf2::toMsg(end)};
+  request->max_step = kLineStep;
+  request->revolute_jump_threshold = kMaxJointJump;
+  request->avoid_collisions = avoidCollisions;
+  request->max_velocity_scaling_factor = m_config.velocityScaling;
+  request->max_acceleration_scaling_factor = 1.0;
+  const auto response = callService(*m_linePlanner, request, *m_clock);
+  if (!response || response->fraction < kWholeLine) {
+    return std::nullopt;
+  }
+  return response->solution;
+}
+
+ArmController::MoveGroup::Goal ArmController::makeGoal(
+  const JointTarget & target, double speed) const
 {
   moveit_msgs::msg::Constraints constraints;
   for (const auto & [joint, position] : target.positions) {
@@ -146,8 +214,12 @@ ArmController::MoveGroup::Goal ArmController::makeGoal(const JointTarget & targe
   goal.request.goal_constraints = {constraints};
   goal.request.num_planning_attempts = 1;
   goal.request.allowed_planning_time = m_config.planningTime;
-  goal.request.max_velocity_scaling_factor = m_config.velocityScaling;
-  goal.request.max_acceleration_scaling_factor = 1.0;
+  goal.request.max_velocity_scaling_factor = speed * m_config.velocityScaling;
+  goal.request.max_acceleration_scaling_factor = speed;
+  // The corners of a plan are rounded at the end and may touch something:
+  // then plan again.
+  goal.planning_options.replan = true;
+  goal.planning_options.replan_attempts = kPlanAttempts;
   // Empty differences: start from where the robot is, in the scene as it is.
   goal.request.start_state.is_diff = true;
   goal.planning_options.planning_scene_diff.is_diff = true;

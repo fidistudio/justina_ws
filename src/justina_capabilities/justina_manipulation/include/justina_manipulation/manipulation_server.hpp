@@ -18,21 +18,34 @@
 #include <atomic>
 #include <memory>
 #include <optional>
+#include <string>
 #include <thread>
 
+#include "geometry_msgs/msg/pose_stamped.hpp"
+#include "geometry_msgs/msg/vector3.hpp"
 #include "justina_interfaces/action/move_to_named_pose.hpp"
+#include "justina_interfaces/action/pick.hpp"
+#include "justina_interfaces/msg/manipulation_status.hpp"
+#include "justina_manipulation/arm_allocator.hpp"
 #include "justina_manipulation/arm_controller.hpp"
+#include "justina_manipulation/gripper_controller.hpp"
+#include "justina_manipulation/joint_reader.hpp"
 #include "justina_manipulation/named_poses.hpp"
+#include "justina_manipulation/pick.hpp"
+#include "justina_manipulation/scene_editor.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_action/rclcpp_action.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
+#include "tf2_ros/buffer.hpp"
+#include "tf2_ros/transform_listener.hpp"
 
 namespace justina_manipulation
 {
 
 /// The Manipulation Skill (/manipulation): only owner of the arms, the
-/// grippers and the torso. Today it serves /manipulation/move_to_named_pose;
-/// the other Actions come with their own deliveries.
+/// grippers and the torso. It serves /manipulation/move_to_named_pose and
+/// /manipulation/pick; the other Actions come with their own deliveries.
+/// /manipulation/status tells what each gripper holds.
 ///
 /// One Goal at a time: while the robot moves, another one ends with ARM_BUSY.
 /// Canceling a Goal, or deactivating the node, stops the arms where they are.
@@ -53,20 +66,52 @@ public:
 
 private:
   using MoveToNamedPose = justina_interfaces::action::MoveToNamedPose;
-  using GoalHandle = rclcpp_action::ServerGoalHandle<MoveToNamedPose>;
+  using PickAction = justina_interfaces::action::Pick;
+  using Outcome = justina_interfaces::msg::ManipulationOutcome;
+  using Status = justina_interfaces::msg::ManipulationStatus;
+  template<class ActionT>
+  using GoalHandle = std::shared_ptr<rclcpp_action::ServerGoalHandle<ActionT>>;
 
-  [[nodiscard]] std::optional<JointTarget> findTarget(const MoveToNamedPose::Goal & goal) const;
-  [[nodiscard]] rclcpp_action::GoalResponse onGoal(const MoveToNamedPose::Goal & goal) const;
-  void onAccepted(const std::shared_ptr<GoalHandle> & goal);
-  void execute(const std::shared_ptr<GoalHandle> & goal, const std::stop_token & stop);
+  /// Serves an Action whose Goals the member function `work` does.
+  template<class ActionT>
+  [[nodiscard]] typename rclcpp_action::Server<ActionT>::SharedPtr serve(
+    const std::string & name,
+    Outcome (ManipulationServer::* work)(const GoalHandle<ActionT> &, const ShouldStop &));
+  template<class ActionT>
+  void finish(
+    const GoalHandle<ActionT> & goal, const Outcome & outcome, const std::stop_token & stop);
+
+  [[nodiscard]] bool isValid(const MoveToNamedPose::Goal & goal) const;
+  [[nodiscard]] bool isValid(const PickAction::Goal & goal) const;
+  [[nodiscard]] Outcome moveToNamedPose(
+    const GoalHandle<MoveToNamedPose> & goal, const ShouldStop & shouldStop);
+  [[nodiscard]] Outcome pick(const GoalHandle<PickAction> & goal, const ShouldStop & shouldStop);
+
+  /// std::nullopt if the robot does not know where it is.
+  [[nodiscard]] std::optional<Box> toBase(
+    const geometry_msgs::msg::PoseStamped & pose, const geometry_msgs::msg::Vector3 & size) const;
+  [[nodiscard]] std::optional<RobotPosture> readPosture() const;
+
+  void checkGrippers();
+  void publishStatus();
   void stopWorker();
   void release();
 
   bool m_isActive{false};
   std::atomic<bool> m_isBusy{false};
+  ArmAllocator m_allocator;  // it outlives a cleanup: the grippers do not open
   std::optional<NamedPoses> m_poses;
+  std::unique_ptr<JointReader> m_joints;
+  std::unique_ptr<tf2_ros::Buffer> m_tfBuffer;
+  std::unique_ptr<tf2_ros::TransformListener> m_tfListener;
   std::unique_ptr<ArmController> m_arms;
-  rclcpp_action::Server<MoveToNamedPose>::SharedPtr m_server;
+  std::unique_ptr<GripperController> m_grippers;
+  std::unique_ptr<SceneEditor> m_scene;
+  std::unique_ptr<Pick> m_pick;
+  rclcpp::Publisher<Status>::SharedPtr m_statusPublisher;
+  rclcpp::TimerBase::SharedPtr m_statusTimer;
+  rclcpp_action::Server<MoveToNamedPose>::SharedPtr m_moveServer;
+  rclcpp_action::Server<PickAction>::SharedPtr m_pickServer;
   std::jthread m_worker;  // last: it uses all of the above
 };
 

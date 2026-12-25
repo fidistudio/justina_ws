@@ -1,0 +1,13 @@
+# What the arms avoid besides the robot itself: the points of the head camera
+# without the body (justina_perception), kept as voxels where they were seen.
+sensors: [head_camera]
+head_camera:
+  sensor_plugin: occupancy_map_monitor/PointCloudOctomapUpdater
+  point_cloud_topic: /perception/points_filtered
+  max_range: 2.0         # m; the arms reach 0.7
+  max_update_rate: 2.0   # Hz
+  padding_offset: 0.02   # m around the object to pick or in the gripper, which is not an obstacle
+  padding_scale: 1.0
+  point_subsample: 1
+  filtered_cloud_topic: ''  # only to debug
+  ns: head_camera
