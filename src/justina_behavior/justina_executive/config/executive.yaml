@@ -9,7 +9,8 @@
     # Lifecycle node of every Skill that PrepareSkill, ReleaseSkill and the
     # Skill BT nodes can move, and the VRAM its model takes while loaded
     # (Inactive or Active) and gives back on cleanup; 0 for a Skill that runs
-    # on the CPU. Navigation is not here: Nav2's lifecycle manager starts it.
+    # on the CPU. Skills with the same model name load it once, so its VRAM
+    # counts once. Navigation is not here: Nav2's lifecycle manager starts it.
     # TODO(step 7): measure them again on the Aurora.
     skills:
       say:
@@ -25,6 +26,11 @@
       detect_objects:
         node: /perception/detect_objects
         vram_mb: 500            # YOLOE-26m: 428 MiB measured at the peak (RTX 5080), plus margin
+        model: object_detector
+      perceive_placement:
+        node: /perception/perceive_placement
+        vram_mb: 500            # the detector of detect_objects, the same one
+        model: object_detector
       perceive_people:
         node: /perception/perceive_people
         vram_mb: 450            # YOLO26m-pose: 360 MiB measured, loaded or in use (RTX 5080), plus margin
@@ -51,9 +57,11 @@
         listen: warm
         detect_objects: cold    # only find_object needs it; loads in a few seconds
         perceive_people: cold   # only the missions with people need it
+        perceive_placement: cold
       low_vram:                 # frees Whisper between uses
         gaze: hot
         say: warm
         listen: cold
         detect_objects: cold
         perceive_people: cold
+        perceive_placement: cold

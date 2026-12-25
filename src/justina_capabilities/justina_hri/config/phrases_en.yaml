@@ -33,6 +33,14 @@ object.not_found:
   - "Sorry, I cannot see the {object}."
   - "I looked for the {object}, but I did not find it."
 
+place.found:
+  - "There is room for it here."
+  - "I found a good place for it."
+
+place.not_found:
+  - "Sorry, I do not see any room here."
+  - "I looked, but nothing else fits here."
+
 person.found:
   - "I can see you. I will keep looking at you."
   - "There you are. I am looking at you."

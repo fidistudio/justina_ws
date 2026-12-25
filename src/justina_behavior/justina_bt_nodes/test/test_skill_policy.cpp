@@ -210,3 +210,21 @@ TEST_F(SkillPolicyTest, CountsTheSkillsAlreadyLoadedWhenTheExecutiveStarts)
   EXPECT_EQ(state("a"), State::PRIMARY_STATE_UNCONFIGURED);
   EXPECT_EQ(state("b"), State::PRIMARY_STATE_INACTIVE);
 }
+
+TEST_F(SkillPolicyTest, CountsOnceTheModelThatTwoSkillsShare)
+{
+  makeRegistry(
+    {{"detect", {.lifecycleNode = "/detect", .keep = Keep::Warm, .vramMb = 800, .model = "yolo"}},
+      {"place", {.lifecycleNode = "/place", .keep = Keep::Cold, .vramMb = 800, .model = "yolo"}},
+      {"llm", {.lifecycleNode = "/llm", .keep = Keep::Cold, .vramMb = 500}}},
+    1000);
+  applyProfile();
+  EXPECT_EQ(run(R"(<PrepareSkill skill="place" state="active"/>)"), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(state("detect"), State::PRIMARY_STATE_INACTIVE);
+
+  // The model is freed only when both Skills let it go.
+  EXPECT_EQ(run(R"(<PrepareSkill skill="place" state="inactive"/>)"), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(run(R"(<PrepareSkill skill="llm" state="active"/>)"), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(state("detect"), State::PRIMARY_STATE_UNCONFIGURED);
+  EXPECT_EQ(state("place"), State::PRIMARY_STATE_UNCONFIGURED);
+}

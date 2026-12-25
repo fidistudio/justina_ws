@@ -19,8 +19,10 @@ import argparse
 from justina_skill_utils import spin_skills
 from justina_vision.detect_objects_server import DetectObjectsServer
 from justina_vision.perceive_people_server import PerceivePeopleServer
+from justina_vision.perceive_placement_server import PerceivePlacementServer
 from justina_vision.result_view import ResultView
 from justina_vision.rgbd_source import RgbdSource
+from justina_vision.shared_detector import SharedDetector
 import rclpy
 from rclpy.lifecycle import TransitionCallbackReturn
 
@@ -34,15 +36,17 @@ def main(args: list[str] | None = None) -> None:
 
     # Shared by every Skill of the process.
     source = RgbdSource()
+    detector = SharedDetector()
     view = ResultView(source)
-    skills = [DetectObjectsServer(source, view), PerceivePeopleServer(source, view)]
+    skills = [DetectObjectsServer(source, detector, view), PerceivePeopleServer(source, view),
+              PerceivePlacementServer(source, detector, view)]
     if options.autostart == 'true':
         for skill in skills:
             _bring_up(skill)
     try:
-        spin_skills((source, *skills))
+        spin_skills((source, detector, *skills))
     finally:
-        for node in (*skills, source):
+        for node in (*skills, detector, source):
             node.destroy_node()
         rclpy.try_shutdown()
 

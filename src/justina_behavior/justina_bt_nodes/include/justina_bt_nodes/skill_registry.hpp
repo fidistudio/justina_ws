@@ -43,6 +43,7 @@ struct SkillConfig
   std::string lifecycleNode;  // e.g. /hri/say
   Keep keep{Keep::Cold};
   int vramMb{0};              // what its model takes while loaded; 0 if on the CPU
+  std::string model{};        // same name = same model, loaded once; empty = its own
 };
 
 /// Skill name (as the Tasks know it, e.g. "say") -> its configuration.
@@ -94,7 +95,8 @@ private:
   /// True when reaching target loads the Skill's model and no request is
   /// already doing it.
   [[nodiscard]] static bool needsLoading(const Skill & skill, SkillState target);
-  /// VRAM that loading skill would take beyond the budget; 0 or less if it fits.
+  /// VRAM beyond the budget with skill loaded; 0 or less if it fits. A model
+  /// that several Skills share counts once.
   [[nodiscard]] int vramMbOverBudget(const Skill & skill) const;
   /// Starts unloading Inactive Skills until skill fits. False while they unload.
   [[nodiscard]] bool makeRoomFor(const Skill & skill);

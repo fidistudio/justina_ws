@@ -15,7 +15,7 @@
 """
 Start the perception_skills process, with its Skills active by default.
 
-DetectObjects and PerceivePeople take their models (see the README) from
+The Skills take their models (see the README) from
 $JUSTINA_MODELS_DIR, or ~/justina_models when it is unset. Alone, with Gazebo running:
 
     ros2 launch justina_vision vision.launch.py use_sim_time:=true map_frame:=odom
@@ -58,7 +58,8 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument('use_sim_time', default_value='false',
                               description='Use the Gazebo clock'),
         # One process, several nodes, as in justina_hri: the nodes keep their
-        # own names (rgbd_source, detect_objects, perceive_people) under /perception.
+        # own names (rgbd_source, detector, detect_objects, perceive_people and
+        # perceive_placement) under /perception.
         Node(
             package='justina_vision',
             executable='perception_skills',

@@ -15,6 +15,7 @@
 
 #include "justina_bt_nodes/skill_registry.hpp"
 
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -72,6 +73,9 @@ SkillRegistry::Skill::Skill(
 : config{std::move(skillConfig)},
   client{node, config.lifecycleNode, timeout}
 {
+  if (config.model.empty()) {
+    config.model = config.lifecycleNode;
+  }
 }
 
 SkillRegistry::SkillRegistry(
@@ -140,13 +144,15 @@ bool SkillRegistry::needsLoading(const Skill & skill, SkillState target)
 
 int SkillRegistry::vramMbOverBudget(const Skill & skill) const
 {
+  std::set<std::string_view> models;
   int used = 0;
   for (const auto & [name, other] : m_skills) {
-    if (&other != &skill && holdsVram(other.client)) {
+    const bool counts = &other == &skill || holdsVram(other.client);
+    if (counts && models.insert(other.config.model).second) {
       used += other.config.vramMb;
     }
   }
-  return used + skill.config.vramMb - m_vramBudgetMb;
+  return used - m_vramBudgetMb;
 }
 
 bool SkillRegistry::makeRoomFor(const Skill & skill)
@@ -162,7 +168,8 @@ bool SkillRegistry::makeRoomFor(const Skill & skill)
   for (auto & [name, other] : m_skills) {
     const auto target = other.client.target();
     const bool isIdle = !target || *target == SkillState::Unconfigured;
-    if (overBudget <= 0 || &other == &skill || other.config.keep == Keep::Hot ||
+    if (overBudget <= 0 || other.config.model == skill.config.model ||
+      other.config.keep == Keep::Hot ||
       other.config.vramMb == 0 || other.client.state() != SkillState::Inactive || !isIdle)
     {
       continue;

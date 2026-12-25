@@ -6,12 +6,15 @@
     sync_slop_s: 0.02         # largest difference between the stamps of color and depth
     tf_timeout_s: 0.3         # wait this long for the pose of the camera at the image
 
-/perception/detect_objects:
+/perception/detector:         # one model for detect_objects and perceive_placement
   ros__parameters:
     backend: onnx             # justina_vision.detectors entry point
     device: auto              # auto: the GPU if ONNX Runtime can use it, else the CPU
     min_score: 0.35           # from 0 to 1; below it, a detection is noise
     max_overlap: 0.6          # two boxes that overlap more (IoU) are the same object
+
+/perception/detect_objects:
+  ros__parameters:
     map_frame: map            # frame of the answers
     frame_timeout_s: 2.0      # without a new image for this long, the camera is down
     once_attempts: 3          # images that mode ONCE looks at before NOT_FOUND
@@ -19,7 +22,7 @@
 /perception/perceive_people:
   ros__parameters:
     backend: onnx             # justina_vision.pose_estimators entry point
-    device: auto              # as in detect_objects
+    device: auto              # as in detector
     min_score: 0.5            # from 0 to 1; below it, it is not a person
     max_overlap: 0.7          # two boxes that overlap more (IoU) are the same person
     map_frame: map            # frame of /perception/people and of the answers
@@ -30,3 +33,12 @@
     min_face_score: 0.6       # from 0 to 1; below it, it is not a face
     min_face_px: 28           # width; smaller (farther than about 3 m), it is a guess
     register_samples: 5       # images of the face that REGISTER averages
+
+/perception/perceive_placement:
+  ros__parameters:
+    map_frame: map            # frame of the answers
+    frame_timeout_s: 2.0      # as in detect_objects
+    attempts: 3               # images it looks at before NO_SPACE
+    margin_m: 0.02            # room to leave around the object and over it
+    max_candidates: 5
+    default_footprint_m: [0.08, 0.08, 0.20]  # a can or a bottle, if the goal has no footprint

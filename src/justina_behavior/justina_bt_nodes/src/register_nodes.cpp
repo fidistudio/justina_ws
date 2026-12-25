@@ -23,6 +23,7 @@
 #include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
 #include "justina_bt_nodes/perceive_people_action.hpp"
+#include "justina_bt_nodes/perceive_placement_action.hpp"
 #include "justina_bt_nodes/prepare_skill.hpp"
 #include "justina_bt_nodes/release_skill.hpp"
 #include "justina_bt_nodes/remember_person.hpp"
@@ -51,6 +52,9 @@ void registerNodes(
     "DetectObjects", BT::RosNodeParams{node, "/perception/detect_objects"}, std::ref(registry));
   factory.registerNodeType<PerceivePeopleAction>(
     "PerceivePeople", BT::RosNodeParams{node, "/perception/perceive_people"}, std::ref(registry));
+  factory.registerNodeType<PerceivePlacementAction>(
+    "PerceivePlacement", BT::RosNodeParams{node, "/perception/perceive_placement"},
+    std::ref(registry));
   factory.registerNodeType<NavigateToAction>(
     "NavigateTo", BT::RosNodeParams{node, "/navigate_to_pose"});
   factory.registerNodeType<ResolveLocation>(
