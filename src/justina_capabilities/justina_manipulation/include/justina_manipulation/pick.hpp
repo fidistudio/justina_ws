@@ -98,13 +98,14 @@ private:
     const ShouldStop & shouldStop);
   /// From the folded arm to where the straight line begins, with the gripper open.
   [[nodiscard]] Outcome goInFront(const Plan & plan, const ShouldStop & shouldStop);
-  /// Lifts what the gripper holds and folds the arm.
+  /// Lifts what the gripper holds, also with the torso, and folds the arm.
   [[nodiscard]] Outcome carry(
     const Plan & plan, const OnStep & onStep, const ShouldStop & shouldStop);
   /// Whether the object is still between the fingers, as far as the gripper tells.
   [[nodiscard]] bool checkGrasp(Side side, const ShouldStop & shouldStop);
-  /// Through the raised pose, so the hand passes the edge of the table above it.
+  /// The shortest way, or through the raised pose if there is none.
   [[nodiscard]] Outcome fold(Side side, const ShouldStop & shouldStop, double speed = 1.0);
+  [[nodiscard]] Outcome moveTorso(double height, const ShouldStop & shouldStop);
   [[nodiscard]] Outcome moveToPose(
     Side side, const std::string & pose, const ShouldStop & shouldStop, double speed = 1.0);
   /// After a failure: opens the gripper and leaves, back and up.

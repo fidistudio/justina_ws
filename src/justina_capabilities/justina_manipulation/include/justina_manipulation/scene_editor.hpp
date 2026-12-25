@@ -47,15 +47,15 @@ public:
   /// the camera sees: only for the last centimetres, which are a straight line.
   [[nodiscard]] bool allowContact(Side side, bool isAllowed);
 
-  /// The object moves with the gripper from now on.
-  [[nodiscard]] bool attach(Side side);
+  /// The object moves with the gripper from now on, with a margin around it.
+  [[nodiscard]] bool attach(Side side, const Box & object);
 
   /// Takes the object out of the scene, held or not. The gripper may not touch
   /// anything any more.
   void remove(Side side);
 
-  /// Forgets what the camera saw and waits until it sees again. The hand hides
-  /// the surface where the object was, so a slab takes its place.
+  /// Forgets what the camera saw and waits until it sees again. The arm hides
+  /// part of the surface where the object was, so a slab takes its place.
   void lookAgain(const Box & object);
 
   /// Takes the slab of lookAgain out of the scene.

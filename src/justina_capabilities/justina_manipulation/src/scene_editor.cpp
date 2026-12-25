@@ -38,8 +38,13 @@ using moveit_msgs::msg::PlanningScene;
 using moveit_msgs::msg::PlanningSceneComponents;
 
 constexpr auto kSurface = "surface";
-constexpr double kSurfaceSide{0.30};       // m around where the object was
-constexpr double kSurfaceThickness{0.05};  // m
+// The slab under the object, in metres. It starts where the folded hands end.
+constexpr double kSurfaceStart{0.36};
+constexpr double kSurfaceBehindObject{0.15};
+constexpr double kSurfaceWidth{0.80};  // the arm folds sideways
+constexpr double kSurfaceThickness{0.05};
+// m around what the gripper holds: MoveIt lets it pass touching the obstacles.
+constexpr double kHeldMargin{0.02};
 constexpr std::chrono::seconds kTimeToSee{1};  // the octomap takes two clouds per second
 constexpr auto kOctomap = "<octomap>";  // the name MoveIt gives to what the camera sees
 
@@ -62,6 +67,20 @@ constexpr auto kOctomap = "<octomap>";  // the name MoveIt gives to what the cam
   scene.is_diff = true;
   scene.robot_state.is_diff = true;
   return scene;
+}
+
+[[nodiscard]] CollisionObject makeObject(const std::string & name, const Box & box)
+{
+  CollisionObject object;
+  object.header.frame_id = kBaseFrame;
+  object.id = name;
+  object.operation = CollisionObject::ADD;
+  object.pose = tf2::toMsg(box.pose);
+  auto & shape = object.primitives.emplace_back();
+  shape.type = shape_msgs::msg::SolidPrimitive::BOX;
+  shape.dimensions = {box.size.x(), box.size.y(), box.size.z()};
+  object.primitive_poses.emplace_back();
+  return object;
 }
 
 /// The row of a name in the matrix; it adds one if there is none.
@@ -125,13 +144,14 @@ bool SceneEditor::allowContact(Side side, bool isAllowed)
   return apply(scene);
 }
 
-bool SceneEditor::attach(Side side)
+bool SceneEditor::attach(Side side, const Box & object)
 {
+  Box held = object;
+  held.size += Eigen::Vector3d::Constant(2.0 * kHeldMargin);
   auto scene = makeDifference();
   auto & attached = scene.robot_state.attached_collision_objects.emplace_back();
   attached.link_name = graspingFrame(side);
-  attached.object.id = objectName(side);
-  attached.object.operation = CollisionObject::ADD;
+  attached.object = makeObject(objectName(side), held);
   attached.touch_links = gripperLinks(side);
   return apply(scene);
 }
@@ -153,11 +173,14 @@ void SceneEditor::remove(Side side)
 void SceneEditor::lookAgain(const Box & object)
 {
   // Not turned as the object, so no corner comes closer to the robot.
+  const Eigen::Vector3d center = object.pose.translation();
+  const double end = std::max(center.x(), kSurfaceStart) + kSurfaceBehindObject;
   Box surface{
     .pose = Eigen::Isometry3d::Identity(),
-    .size = {kSurfaceSide, kSurfaceSide, kSurfaceThickness}};
-  surface.pose.translation() = object.pose.translation() -
-    0.5 * (object.size.z() + kSurfaceThickness) * Eigen::Vector3d::UnitZ();
+    .size = {end - kSurfaceStart, kSurfaceWidth, kSurfaceThickness}};
+  surface.pose.translation() = Eigen::Vector3d{
+    0.5 * (kSurfaceStart + end), center.y(),
+    center.z() - 0.5 * (object.size.z() + kSurfaceThickness)};
   std::ignore = addBox(kSurface, surface);
 
   std::ignore =
@@ -173,15 +196,7 @@ void SceneEditor::removeSurface()
 bool SceneEditor::addBox(const std::string & name, const Box & box)
 {
   auto scene = makeDifference();
-  auto & added = scene.world.collision_objects.emplace_back();
-  added.header.frame_id = kBaseFrame;
-  added.id = name;
-  added.operation = CollisionObject::ADD;
-  added.pose = tf2::toMsg(box.pose);
-  auto & shape = added.primitives.emplace_back();
-  shape.type = shape_msgs::msg::SolidPrimitive::BOX;
-  shape.dimensions = {box.size.x(), box.size.y(), box.size.z()};
-  added.primitive_poses.emplace_back();
+  scene.world.collision_objects.push_back(makeObject(name, box));
   return apply(scene);
 }
 

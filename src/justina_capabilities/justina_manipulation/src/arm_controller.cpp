@@ -31,6 +31,7 @@ using moveit_msgs::msg::MoveItErrorCodes;
 using moveit_msgs::msg::RobotTrajectory;
 
 constexpr double kJointTolerance{0.0001};  // rad or m, of the plan and not of the motors
+constexpr int kPlansToCompare{4};           // MoveIt keeps the shortest
 constexpr int kPlanAttempts{5};
 constexpr double kLineStep{0.01};          // m between the points of a straight motion
 constexpr double kMaxJointJump{0.5};       // rad between two of them
@@ -212,7 +213,7 @@ ArmController::MoveGroup::Goal ArmController::makeGoal(
   MoveGroup::Goal goal;
   goal.request.group_name = target.group;
   goal.request.goal_constraints = {constraints};
-  goal.request.num_planning_attempts = 1;
+  goal.request.num_planning_attempts = kPlansToCompare;
   goal.request.allowed_planning_time = m_config.planningTime;
   goal.request.max_velocity_scaling_factor = speed * m_config.velocityScaling;
   goal.request.max_acceleration_scaling_factor = speed;

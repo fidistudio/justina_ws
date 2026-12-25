@@ -551,8 +551,15 @@ lowers it while the robot is already leaving, slower as long as the torso is up
 uses the free arm on that side, or the other one if that cannot. What is taller than 8 cm
 is taken from the front and the rest from above, up to 12 cm wide. The hand goes up close
 to the body, stops 7 cm before the object, advances in a straight line, closes, lifts
-5 cm and folds the arm slowly. If MoveIt does not find the way to one grasp, it tries up
-to two more. The torso only moves if the arm does not reach from where it is.
+5 cm, goes up 10 cm more with the torso and folds the arm slowly. If MoveIt does not find
+the way to one grasp, it tries up to two more.
+
+The arm moves best with the shoulder about 25 cm above the object, so for a table the
+torso goes to about 20 cm, unless it is already within 5 cm more or less of that. It stays
+up at the end; the `Navigate` subtree lowers it. On the way back the object takes its
+estimated size plus 2 cm around, and a flat box takes the place of the part of the table
+that the arm hides from the camera. Nothing limits how much the object tilts, so do not
+use it with an open drink.
 Canceling leaves the arm where it is: fold it (`navigate`) before driving.
 The `pick_object` mission of the [executive](#executive) uses it.
 

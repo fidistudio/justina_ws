@@ -41,6 +41,9 @@ constexpr int kMaxTries{3};
 constexpr double kCarrySpeed{0.4};        // of the full speed, so the object does not slip
 constexpr double kMinClosing{0.05};       // rad that the fingers close, at least, if they work
 constexpr std::array kTorsoHeights{0.0, 0.1, 0.2, 0.3};
+constexpr double kShoulderAbove{0.25};    // m over the object: there the arm folds best
+constexpr double kWorthMoving{0.05};      // m; the torso is slow
+constexpr double kTorsoLift{0.10};        // m that the torso adds to kLift
 
 [[nodiscard]] Eigen::Isometry3d movedBy(Eigen::Isometry3d pose, const Eigen::Vector3d & motion)
 {
@@ -55,14 +58,17 @@ constexpr std::array kTorsoHeights{0.0, 0.1, 0.2, 0.3};
   return (wrist - shoulder).norm() < kShoulderToWrist;
 }
 
-/// First where the torso is now, because it is slow, and then the closest.
-[[nodiscard]] std::vector<double> torsoHeights(double now)
+/// First the closest to the best one. Where the torso is now has some advantage.
+[[nodiscard]] std::vector<double> torsoHeights(double now, double best)
 {
   std::vector<double> heights{now};
   std::ranges::copy_if(
     kTorsoHeights, std::back_inserter(heights),
     [now](double height) {return std::abs(height - now) > kSameHeight;});
-  std::ranges::sort(heights, {}, [now](double height) {return std::abs(height - now);});
+  std::ranges::sort(
+    heights, {}, [now, best](double height) {
+      return std::abs(height - best) - (height == now ? kWorthMoving : 0.0);
+    });
   return heights;
 }
 
@@ -127,7 +133,9 @@ std::vector<Pick::Candidate> Pick::listCandidates(
 {
   std::vector<Candidate> candidates;
   for (const Side side : sides) {
-    for (const double torso : torsoHeights(posture.torso)) {
+    const double best = posture.torso + object.pose.translation().z() + kShoulderAbove -
+      posture.shoulders.at(side).z();
+    for (const double torso : torsoHeights(posture.torso, best)) {
       Eigen::Vector3d shoulder = posture.shoulders.at(side);
       shoulder.z() += torso - posture.torso;
       for (const Grasp & grasp : planGrasps(object, shoulder)) {
@@ -220,8 +228,7 @@ ManipulationOutcome Pick::goInFront(const Plan & plan, const ShouldStop & should
   std::ignore = m_scene.allowContact(plan.side, false);
   // The torso first, with the arm folded: it is slow and both arms share it.
   if (plan.hasToMoveTorso) {
-    const JointTarget torso{.group = "torso", .positions = {{kTorsoJoint, plan.torso}}};
-    if (const auto outcome = m_arms.moveTo(torso, shouldStop); !isDone(outcome)) {
+    if (const auto outcome = moveTorso(plan.torso, shouldStop); !isDone(outcome)) {
       return outcome;
     }
   }
@@ -244,21 +251,28 @@ ManipulationOutcome Pick::carry(
   const Plan & plan, const OnStep & onStep, const ShouldStop & shouldStop)
 {
   onStep("lift");
-  std::ignore = m_scene.attach(plan.side);
+  std::ignore = m_scene.attach(plan.side, plan.object);
   const auto lifted = movedBy(plan.grasp.frame, kLift * Eigen::Vector3d::UnitZ());
   auto outcome = moveLine(plan.side, lifted, shouldStop);
   std::ignore = m_scene.allowContact(plan.side, false);
   if (outcome.code == ManipulationOutcome::PREEMPTED) {
     return outcome;
   }
-  // The camera does not see where the object was, behind the hand, and there it
+  // The camera does not see behind the hand, where the object was, and there it
   // would still be an obstacle.
   m_scene.lookAgain(plan.object);
   const bool isLifted = checkGrasp(plan.side, shouldStop);
-  if (!isLifted) {
+  onStep("retreat");
+  if (isLifted) {
+    // Higher, the arm has room to fold. If the torso does not move, it tries anyway.
+    outcome = moveTorso(
+      std::min(plan.torso + kTorsoLift, kTorsoHeights.back()), shouldStop);
+    if (outcome.code == ManipulationOutcome::PREEMPTED) {
+      return outcome;
+    }
+  } else {
     m_scene.remove(plan.side);
   }
-  onStep("retreat");
   outcome = fold(plan.side, shouldStop, isLifted ? kCarrySpeed : 1.0);
   if (outcome.code == ManipulationOutcome::PREEMPTED) {
     return outcome;
@@ -291,8 +305,17 @@ void Pick::goBack(const Plan & plan, const ShouldStop & shouldStop)
 
 ManipulationOutcome Pick::fold(Side side, const ShouldStop & shouldStop, double speed)
 {
-  const auto outcome = moveToPose(side, kRaisedPose, shouldStop, speed);
+  auto outcome = moveToPose(side, kFoldedPose, shouldStop, speed);
+  if (isDone(outcome) || outcome.code == ManipulationOutcome::PREEMPTED) {
+    return outcome;
+  }
+  outcome = moveToPose(side, kRaisedPose, shouldStop, speed);
   return isDone(outcome) ? moveToPose(side, kFoldedPose, shouldStop, speed) : outcome;
+}
+
+ManipulationOutcome Pick::moveTorso(double height, const ShouldStop & shouldStop)
+{
+  return m_arms.moveTo({.group = "torso", .positions = {{kTorsoJoint, height}}}, shouldStop);
 }
 
 ManipulationOutcome Pick::moveToPose(
