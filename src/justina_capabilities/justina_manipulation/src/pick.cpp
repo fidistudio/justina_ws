@@ -31,6 +31,7 @@ using justina_interfaces::msg::ManipulationOutcome;
 
 constexpr auto kFoldedPose = "navigate";
 constexpr auto kRaisedPose = "raised";
+constexpr auto kCarryPose = "carry";
 constexpr auto kTorsoJoint = "torso_joint";
 constexpr double kApproach{0.07};         // m of the straight line to the object
 constexpr double kLift{0.05};             // m straight up
@@ -44,6 +45,7 @@ constexpr std::array kTorsoHeights{0.0, 0.1, 0.2, 0.3};
 constexpr double kShoulderAbove{0.25};    // m over the object: there the arm folds best
 constexpr double kWorthMoving{0.05};      // m; the torso is slow
 constexpr double kTorsoLift{0.10};        // m that the torso adds to kLift
+constexpr double kLowestCarry{0.15};      // m of the torso, for the pose carry
 
 [[nodiscard]] Eigen::Isometry3d movedBy(Eigen::Isometry3d pose, const Eigen::Vector3d & motion)
 {
@@ -216,7 +218,7 @@ ManipulationOutcome Pick::grasp(
     if (isInFront) {
       goBack(plan, shouldStop);
     }
-    std::ignore = fold(plan.side, shouldStop);
+    std::ignore = fold(plan.side, kFoldedPose, shouldStop);
   }
   m_scene.remove(plan.side);
   return outcome;
@@ -252,8 +254,14 @@ ManipulationOutcome Pick::carry(
 {
   onStep("lift");
   std::ignore = m_scene.attach(plan.side, plan.object);
+  // First with the arm, which is fast, and then with the torso, which gives the
+  // arm room to fold. If one of them cannot, the other may be enough.
   const auto lifted = movedBy(plan.grasp.frame, kLift * Eigen::Vector3d::UnitZ());
   auto outcome = moveLine(plan.side, lifted, shouldStop);
+  if (outcome.code != ManipulationOutcome::PREEMPTED) {
+    outcome = moveTorso(
+      std::clamp(plan.torso + kTorsoLift, kLowestCarry, kTorsoHeights.back()), shouldStop);
+  }
   std::ignore = m_scene.allowContact(plan.side, false);
   if (outcome.code == ManipulationOutcome::PREEMPTED) {
     return outcome;
@@ -263,17 +271,12 @@ ManipulationOutcome Pick::carry(
   m_scene.lookAgain(plan.object);
   const bool isLifted = checkGrasp(plan.side, shouldStop);
   onStep("retreat");
-  if (isLifted) {
-    // Higher, the arm has room to fold. If the torso does not move, it tries anyway.
-    outcome = moveTorso(
-      std::min(plan.torso + kTorsoLift, kTorsoHeights.back()), shouldStop);
-    if (outcome.code == ManipulationOutcome::PREEMPTED) {
-      return outcome;
-    }
-  } else {
+  if (!isLifted) {
     m_scene.remove(plan.side);
   }
-  outcome = fold(plan.side, shouldStop, isLifted ? kCarrySpeed : 1.0);
+  outcome = isLifted ?
+    fold(plan.side, kCarryPose, shouldStop, kCarrySpeed) :
+    fold(plan.side, kFoldedPose, shouldStop);
   if (outcome.code == ManipulationOutcome::PREEMPTED) {
     return outcome;
   }
@@ -303,14 +306,15 @@ void Pick::goBack(const Plan & plan, const ShouldStop & shouldStop)
   m_scene.lookAgain(plan.object);
 }
 
-ManipulationOutcome Pick::fold(Side side, const ShouldStop & shouldStop, double speed)
+ManipulationOutcome Pick::fold(
+  Side side, const std::string & pose, const ShouldStop & shouldStop, double speed)
 {
-  auto outcome = moveToPose(side, kFoldedPose, shouldStop, speed);
+  auto outcome = moveToPose(side, pose, shouldStop, speed);
   if (isDone(outcome) || outcome.code == ManipulationOutcome::PREEMPTED) {
     return outcome;
   }
   outcome = moveToPose(side, kRaisedPose, shouldStop, speed);
-  return isDone(outcome) ? moveToPose(side, kFoldedPose, shouldStop, speed) : outcome;
+  return isDone(outcome) ? moveToPose(side, pose, shouldStop, speed) : outcome;
 }
 
 ManipulationOutcome Pick::moveTorso(double height, const ShouldStop & shouldStop)

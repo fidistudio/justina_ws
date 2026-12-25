@@ -77,7 +77,7 @@ ManipulationServer::CallbackReturn ManipulationServer::on_configure(
   try {
     m_poses.emplace(get_parameter("poses_file").as_string());
     for (const Side side : kSides) {
-      for (const std::string pose : {"navigate", "raised"}) {
+      for (const std::string pose : {"navigate", "raised", "carry"}) {
         if (!m_poses->find(pose, side)) {
           throw std::runtime_error{"Pick needs the pose " + pose + " in poses.yaml"};
         }

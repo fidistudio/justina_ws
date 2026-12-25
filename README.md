@@ -530,6 +530,7 @@ starts a robot that obeys at once, and then `use_sim_time` is not needed.
 | `ready` | arms folded in front, torso at 25 cm: the pose at start-up |
 | `navigate` | the same arms with the torso down, to drive |
 | `raised` | the hands above a table, without passing over it: `pick` goes through here |
+| `carry` | an object in front of the body, level; needs the torso at 15 cm or more |
 | `greet` | only the torso, to 30 cm: to talk with a person who stands |
 
 With `arm` 1 (left) or 2 (right) only that arm moves. The head of a pose is ignored,

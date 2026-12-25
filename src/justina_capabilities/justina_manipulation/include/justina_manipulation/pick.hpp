@@ -104,7 +104,8 @@ private:
   /// Whether the object is still between the fingers, as far as the gripper tells.
   [[nodiscard]] bool checkGrasp(Side side, const ShouldStop & shouldStop);
   /// The shortest way, or through the raised pose if there is none.
-  [[nodiscard]] Outcome fold(Side side, const ShouldStop & shouldStop, double speed = 1.0);
+  [[nodiscard]] Outcome fold(
+    Side side, const std::string & pose, const ShouldStop & shouldStop, double speed = 1.0);
   [[nodiscard]] Outcome moveTorso(double height, const ShouldStop & shouldStop);
   [[nodiscard]] Outcome moveToPose(
     Side side, const std::string & pose, const ShouldStop & shouldStop, double speed = 1.0);
