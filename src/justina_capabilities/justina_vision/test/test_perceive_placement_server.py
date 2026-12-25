@@ -138,7 +138,7 @@ def test_without_a_surface_there_is_no_place(harness):
 def test_a_free_seat_needs_a_back(harness):
     harness.camera.depth[:] = 1.55  # as high as a seat
     assert harness.run(mode=Goal.FREE_SEAT).result.code == Result.NO_SPACE
-    harness.camera.depth[:30] = np.linspace(1.15, 1.55, 30)[:, np.newaxis]
+    harness.camera.depth[30:40] = np.linspace(1.15, 1.51, 10)[:, np.newaxis]
     result = harness.run(mode=Goal.FREE_SEAT).result
     assert result.code == Result.OK
     assert result.surface_height == pytest.approx(0.45, abs=0.01)
