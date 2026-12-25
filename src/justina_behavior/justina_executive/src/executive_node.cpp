@@ -34,7 +34,7 @@ namespace
 constexpr std::string_view kSkillsPrefix{"skills."};
 constexpr std::string_view kNodeSuffix{".node"};
 
-/// skills.<name>.node and skills.<name>.vram_mb of every Skill, and its keep
+/// skills.<name>.node, .vram_mb and .model of every Skill, and its keep
 /// in the chosen profile: profiles.<profile>.<name>, cold if missing. The
 /// names are not known in advance, so they come from the parameter file.
 [[nodiscard]] justina_bt_nodes::SkillConfigs declareSkills(rclcpp::Node & node)
@@ -63,6 +63,8 @@ constexpr std::string_view kNodeSuffix{".node"};
     config.keep = *keep;
     config.vramMb = static_cast<int>(
       node.declare_parameter<int>(std::string{kSkillsPrefix} + skill + ".vram_mb", 0));
+    config.model =
+      node.declare_parameter<std::string>(std::string{kSkillsPrefix} + skill + ".model", "");
     skills.emplace(skill, std::move(config));
     RCLCPP_INFO(node.get_logger(), "skill %s: keep %s", skill.c_str(), keepName.c_str());
   }

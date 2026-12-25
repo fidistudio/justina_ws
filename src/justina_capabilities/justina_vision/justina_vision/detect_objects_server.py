@@ -16,78 +16,49 @@
 
 from collections.abc import Iterable
 import math
-import threading
 
 from diagnostic_msgs.msg import KeyValue
 from justina_interfaces.action import DetectObjects
-from justina_interfaces.msg import Detection, KnowledgeChanged
-from justina_interfaces.srv import GetVocabulary
-from justina_skill_utils import GoalPolicy, LifecycleGatedActionServer, load_plugin
+from justina_interfaces.msg import Detection
+from justina_skill_utils import GoalPolicy, LifecycleGatedActionServer
 from justina_vision.attributes import dominant_color
-from justina_vision.detector import Detector, Segment
+from justina_vision.detector import Segment
 from justina_vision.lifter3d import Box3D, lift
-from justina_vision.object_catalog import ObjectCatalog, ObjectEntry
 from justina_vision.result_view import Mark, ResultView
 from justina_vision.rgbd_source import RgbdFrame, RgbdSource
+from justina_vision.shared_detector import SharedDetector
 from rclpy.action.server import ServerGoalHandle
-from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.lifecycle import LifecycleNode, LifecycleState, TransitionCallbackReturn
-from rclpy.qos import DurabilityPolicy, QoSProfile
-from rclpy.task import Future
 from vision_msgs.msg import ObjectHypothesisWithPose
-
-DETECTOR_GROUP = 'justina_vision.detectors'
-VOCABULARY_SERVICE = '/knowledge/get_vocabulary'
-OBJECTS = 'objects'  # the kind of the knowledge base that this Skill reads
-_LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-_CATALOG_TIMEOUT_S = 2.0
-
-_DETECTOR_PARAMETERS = ('model', 'device', 'min_score', 'max_overlap')
 
 
 class DetectObjectsServer(LifecycleNode):
     """Lifecycle node that serves DetectObjects; a new goal replaces the running one."""
 
-    def __init__(self, source: RgbdSource, view: ResultView, **kwargs) -> None:
+    def __init__(self, source: RgbdSource, detector: SharedDetector,
+                 view: ResultView, **kwargs) -> None:
         super().__init__('detect_objects', **kwargs)
-        self.declare_parameter('backend', 'onnx')
-        self.declare_parameter('model', '')
-        self.declare_parameter('device', 'auto')  # auto, cuda or cpu
-        self.declare_parameter('min_score', 0.35)
-        self.declare_parameter('max_overlap', 0.6)
         self.declare_parameter('map_frame', 'map')
         self.declare_parameter('frame_timeout_s', 2.0)
         self.declare_parameter('once_attempts', 3)
         self._source = source
         self._view = view
-        self._detector: Detector | None = None
-        self._catalog = ObjectCatalog()
-        self._has_catalog = threading.Event()
+        self._detector = detector
         self._server: LifecycleGatedActionServer | None = None
-        self._vocabulary_client = None
-        self._changed_sub = None
         self._holds_source = False
+        self._holds_detector = False
 
     # Lifecycle ---------------------------------------------------------------
 
     def on_configure(self, state: LifecycleState) -> TransitionCallbackReturn:
         try:
-            self._detector = load_plugin(DETECTOR_GROUP, self._param('backend'))()
-            self._detector.load({name: self._param(name) for name in _DETECTOR_PARAMETERS})
+            self._detector.acquire()
         except Exception as error:  # a missing model or library; anything goes
             self.get_logger().error(f'configure failed: {error!r}')
-            self._release()
             return TransitionCallbackReturn.FAILURE
-        group = MutuallyExclusiveCallbackGroup()  # answers arrive while a goal runs
-        self._vocabulary_client = self.create_client(
-            GetVocabulary, VOCABULARY_SERVICE, callback_group=group)
-        self._changed_sub = self.create_subscription(
-            KnowledgeChanged, '/knowledge/changed', self._on_knowledge_changed, _LATCHED,
-            callback_group=group)
+        self._holds_detector = True
         self._server = LifecycleGatedActionServer(
             self, DetectObjects, 'detect_objects', self._execute, GoalPolicy.PREEMPT)
-        self.get_logger().info(f'ready: {self._detector.description}, '
-                               f'{len(self._detector.class_ids)} classes')
         return super().on_configure(state)
 
     def on_activate(self, state: LifecycleState) -> TransitionCallbackReturn:
@@ -122,46 +93,17 @@ class DetectObjectsServer(LifecycleNode):
         if self._server is not None:
             self._server.destroy()
         self._release_source()
-        if self._changed_sub is not None:
-            self.destroy_subscription(self._changed_sub)
-        if self._vocabulary_client is not None:
-            self.destroy_client(self._vocabulary_client)
-        if self._detector is not None:
-            self._detector.unload()
-        self._detector = self._server = self._vocabulary_client = self._changed_sub = None
-        self._has_catalog.clear()
-
-    # Knowledge ---------------------------------------------------------------
-
-    def _on_knowledge_changed(self, changed: KnowledgeChanged) -> None:
-        # The topic is latched, so this also runs once at configure.
-        if OBJECTS in changed.kinds:
-            request = GetVocabulary.Request(kind=OBJECTS)
-            self._vocabulary_client.call_async(request).add_done_callback(self._on_vocabulary)
-
-    def _on_vocabulary(self, future: Future) -> None:
-        detector = self._detector
-        if future.result() is None or detector is None:
-            return
-        self._catalog = ObjectCatalog({
-            entry.id: ObjectEntry(frozenset((entry.display_name, *entry.aliases)), entry.category)
-            for entry in future.result().entries})
-        self._has_catalog.set()
-        if unseen := set(self._catalog) - set(detector.class_ids):
-            self.get_logger().warning(
-                f'the detector does not know {sorted(unseen)}: export it again from the arena')
-        if unknown := [name for name in detector.class_ids if name not in self._catalog]:
-            self.get_logger().warning(f'the arena does not have {unknown}, but the detector does')
+        if self._holds_detector:
+            self._detector.release()
+        self._holds_detector = False
+        self._server = None
 
     # Action ------------------------------------------------------------------
 
     def _execute(self, goal_handle: ServerGoalHandle) -> DetectObjects.Result:
         goal = goal_handle.request
         result = DetectObjects.Result(code=DetectObjects.Result.UNAVAILABLE)
-        if not self._has_catalog.wait(_CATALOG_TIMEOUT_S):
-            self.get_logger().warning('no knowledge base: only object ids work as queries',
-                                      throttle_duration_sec=30.0)
-        wanted = self._catalog.match(goal.queries, self._detector.class_ids)
+        wanted = self._detector.match(goal.queries)
         if goal.location_id:
             self.get_logger().warning('location_id is not supported yet: looking everywhere')
         if not wanted:
@@ -243,7 +185,7 @@ class DetectObjectsServer(LifecycleNode):
         return detections[:goal.max_results or None], marks
 
     def _to_message(self, segment: Segment, box: Box3D, frame: RgbdFrame) -> Detection:
-        message = Detection(category=self._catalog.category(segment.class_id))
+        message = Detection(category=self._detector.category(segment.class_id))
         message.detection.header.frame_id = self._param('map_frame')
         message.detection.header.stamp = frame.stamp.to_msg()
 

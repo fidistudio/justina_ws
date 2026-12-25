@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<!--
+  Smoke test of PerceivePlacement in Gazebo (biorobotics_lab): Justina drives
+  to the white table, looks for room for a can next to the drinks and turns the
+  head to it.
+
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: find_space}"
+
+  The table point is x;y;z in the map, until the knowledge base has the
+  surfaces. Without drinks on the table, any free place will do.
+-->
+<root BTCPP_format="4" main_tree_to_execute="FindSpace">
+  <include path="../subtrees/navigate.xml"/>
+
+  <BehaviorTree ID="FindSpace">
+    <Sequence>
+      <PrepareSkill skill="say" state="active"/>
+      <ResolveLocation spoken="white_table" pose="{goal}"/>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="perceive_placement" state="active"/>
+        <Say template_key="plan.goto" slots="location=white table"/>
+        <SubTree ID="Navigate" goal="{goal}"/>
+      </Parallel>
+      <SubTree ID="LookForRoom"/>
+      <ReleaseSkill skill="perceive_placement"/>
+      <ReleaseSkill skill="say"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="LookForRoom">
+    <Sequence>
+      <Gaze mode="look_at_point" point="-0.6;-2.35;0.8"/>
+      <Fallback>
+        <PerceivePlacement mode="next_to_category" category="drinks" position="{place}"/>
+        <ForceFailure>
+          <Say template_key="place.not_found"/>
+        </ForceFailure>
+      </Fallback>
+      <Gaze mode="look_at_point" point="{place}"/>
+      <Say template_key="place.found"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

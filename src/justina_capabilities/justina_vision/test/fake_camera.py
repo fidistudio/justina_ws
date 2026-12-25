@@ -38,10 +38,11 @@ def done(future):
 
 
 class FakeCamera:
-    """Publishes a red wall 1 m away, 2 m above the map and looking down."""
+    """Publishes a red surface 1 m away, 2 m above the map and looking down."""
 
     def __init__(self, node):
         self._node = node
+        self.depth = np.full((HEIGHT, WIDTH), 1.0, np.float32)  # tests may change it
         self._publishers = [node.create_publisher(message_type, topic, 1)
                             for message_type, topic in (
                                 (Image, COLOR_TOPIC), (Image, DEPTH_TOPIC),
@@ -65,12 +66,11 @@ class FakeCamera:
     def _publish(self):
         color = np.zeros((HEIGHT, WIDTH, 3), np.uint8)
         color[..., 0] = 200  # everything is red
-        depth = np.full((HEIGHT, WIDTH), 1.0, np.float32)
         messages = (
             Image(height=HEIGHT, width=WIDTH, encoding='rgb8', step=WIDTH * 3,
                   data=color.tobytes()),
             Image(height=HEIGHT, width=WIDTH, encoding='32FC1', step=WIDTH * 4,
-                  data=depth.tobytes()),
+                  data=self.depth.tobytes()),
             CameraInfo(k=[100.0, 0.0, 80.0, 0.0, 100.0, 60.0, 0.0, 0.0, 1.0]))
         stamp = self._node.get_clock().now().to_msg()
         for publisher, message in zip(self._publishers, messages):

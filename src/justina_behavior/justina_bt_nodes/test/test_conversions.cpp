@@ -22,6 +22,7 @@
 #include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
 #include "justina_bt_nodes/perceive_people_action.hpp"
+#include "justina_bt_nodes/perceive_placement_action.hpp"
 #include "justina_bt_nodes/say_action.hpp"
 
 using justina_bt_nodes::gazeModeFromString;
@@ -117,6 +118,16 @@ TEST(PeopleMode, ReadsTheNames)
   EXPECT_EQ(justina_bt_nodes::peopleModeFromString("register"), Goal::REGISTER);
   EXPECT_EQ(justina_bt_nodes::peopleModeFromString("match"), Goal::MATCH);
   EXPECT_FALSE(justina_bt_nodes::peopleModeFromString("hands"));
+}
+
+TEST(PlacementModeFromString, ReadsTheModesOfTheSkill)
+{
+  using Goal = justina_interfaces::action::PerceivePlacement::Goal;
+  EXPECT_EQ(justina_bt_nodes::placementModeFromString("free_space"), Goal::FREE_SPACE);
+  EXPECT_EQ(
+    justina_bt_nodes::placementModeFromString("next_to_category"), Goal::NEXT_TO_CATEGORY);
+  EXPECT_EQ(justina_bt_nodes::placementModeFromString("free_seat"), Goal::FREE_SEAT);
+  EXPECT_FALSE(justina_bt_nodes::placementModeFromString("stack"));
 }
 
 TEST(IdOf, PrefersTheKnowledgeBase)

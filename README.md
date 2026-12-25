@@ -424,6 +424,52 @@ registered, about 1 in 50000 strangers reaches it, against 1 in 800 for 0.4, and
 do 90 % of the second photos of the same person at 2 m. Below it the person is
 registered apart, with the new name; `/knowledge/forget_people` starts over.
 
+## PerceivePlacement
+
+PerceivePlacement tells where something fits on what the head camera sees. It is a
+lifecycle node, `/perception/perceive_placement`, in the `perception_skills` process.
+It moves nothing: point the head first, and it answers with up to 5 poses in the map,
+best first, each at the height of its surface.
+
+| Mode | Looks for |
+| --- | --- |
+| 0 `FREE_SPACE` | room on the surface with most of it, close to the robot first |
+| 1 `NEXT_TO_CATEGORY` | room beside the objects of `category`; if there are none, or no room there, as `FREE_SPACE`, and the log says so |
+| 2 `FREE_SEAT` | a seat with a back or an arm and nothing on it |
+| 3 to 6 | answer `UNAVAILABLE`: they come with the Tasks that need them |
+
+It uses only geometry: the heights of the depth image in a histogram give the
+surfaces, and each surface becomes a grid of 2 cm seen from above. A place is free
+only if the camera saw it empty, so what an object hides is not. Any `footprint`
+is taken as the circle around it, whatever way the object turns, plus 2 cm.
+Without `footprint` it is that of a can or a bottle. With `location_id: floor_here`
+the surface is the floor.
+
+It shares the detector of DetectObjects (`/perception/detector`), loaded once while
+any of the two Skills needs it. The detector tells the categories apart and marks
+the objects that the depth does not see, such as cutlery or a glass.
+
+The `find_space` mission of the [executive](#executive) uses it. To try it alone, with
+`vision.launch.py` running:
+
+```bash
+ros2 action send_goal /perception/perceive_placement \
+    justina_interfaces/action/PerceivePlacement "{mode: 1, category: drinks}"
+ros2 action send_goal /perception/perceive_placement \
+    justina_interfaces/action/PerceivePlacement "{mode: 2}"    # a free seat
+```
+
+It was measured with 180 real images of
+[YCB-Video](https://huggingface.co/datasets/bop-benchmark/ycbv), tables crowded with
+objects, tilting the camera pose about 1 degree at random. With every object marked, as
+a perfect detector would, none of its 235 places for a can touched one. With no detector at all,
+15 of 292 (5 %) did, all of them with parts lower than 1 cm of clamps and of a drill
+lying down. So the detector must know the flat objects of the arena.
+
+What it cannot do yet: `location_id` of a surface (it takes any that it sees) and `arm`
+(Manipulation will choose among the places). A chair seen from behind hides its
+seat, and a low table with other furniture right behind it can pass for a seat.
+
 ## Gaze
 
 Gaze (`/gaze`, C++) is the only node that moves the head. It serves one Goal
@@ -467,6 +513,7 @@ BT nodes live in `justina_bt_nodes`:
 | `Listen mode vocabulary timeout_s` | calls the Listen Skill; outputs `text`, `entity_id`, `code` |
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `position` and `object_id` |
 | `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register` or `match`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, and `face_embedding` |
+| `PerceivePlacement mode category size location` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category` or `free_seat`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
 | `RememberPerson person_name face_embedding role favorite_drink description` | tells the knowledge base whose face it is |
 | `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` |
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
@@ -490,13 +537,15 @@ Skill keeps while no Task needs it:
 While no mission runs, the executive takes every Skill to its keep; during a
 mission, `ReleaseSkill` does it for one Skill. Before loading a Skill that
 does not fit in `vram_budget_mb`, the executive unloads Inactive Skills that
-are not hot. The `vram_mb` values are estimates until they are measured on
+are not hot. Skills with the same `model` share it, so its VRAM counts once. The
+`vram_mb` values are estimates until they are measured on
 the Aurora. The `demo` mission greets, drives
 to the hallway of the lab while saying so, and says it arrived. The
 `voice_goto` mission asks where to go, listens for a place of the knowledge
 base ("the fridge", "the white table", "the entrance"...) and drives there. The
 `find_object` mission drives to the white table, finds the coke and turns the
-head to it; it needs `detector.onnx` (see DetectObjects):
+head to it, and `find_space` looks there for room for a can next to the drinks; both
+need `detector.onnx` (see DetectObjects):
 
 ```bash
 ros2 launch justina_executive demo.launch.py   # Gazebo, Nav2, knowledge, hri, executive
@@ -507,6 +556,8 @@ ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: voice_goto}"
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: find_object}"
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: find_space}"
 ros2 topic echo /executive/status
 ```
 

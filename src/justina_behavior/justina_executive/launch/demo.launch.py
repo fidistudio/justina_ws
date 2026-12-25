@@ -35,10 +35,13 @@ Everything the missions need in Gazebo: simulation, Nav2, the Skills and the exe
         justina_interfaces/action/RunMission "{mission: meet_person}"
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: recognize_person}"
+    # or, to find room for one more can next to the drinks of the white table:
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: find_space}"
 
-Say, Listen, Gaze, DetectObjects and PerceivePeople start unconfigured on
-purpose: the executive brings them to what the profile keeps (Gaze is always
-hot; profile:=default makes Say hot and Listen warm), and the missions'
+Say, Listen, Gaze and the perception Skills start unconfigured on purpose: the
+executive brings them to what the profile keeps (Gaze is always hot;
+profile:=default makes Say hot and Listen warm), and the missions'
 PrepareSkill and ReleaseSkill move them from there. The knowledge base starts
 active, like Nav2.
 """

@@ -19,14 +19,13 @@ import threading
 from action_msgs.msg import GoalStatus
 import cv2
 from fake_camera import done, FakeCamera, HEIGHT, wait_for, WIDTH
+from fake_detector import FakeDetector, publish_catalog
 from justina_interfaces.action import DetectObjects
-from justina_interfaces.msg import KnowledgeChanged, VocabularyEntry
-from justina_interfaces.srv import GetVocabulary
-from justina_vision import detect_objects_server
+from justina_vision import shared_detector
 from justina_vision.detect_objects_server import DetectObjectsServer
-from justina_vision.detector import Segment
 from justina_vision.result_view import RESULT_TOPIC, ResultView
 from justina_vision.rgbd_source import COLOR_TOPIC, RgbdSource
+from justina_vision.shared_detector import SharedDetector
 import numpy as np
 import pytest
 import rclpy
@@ -41,59 +40,28 @@ LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 Result, Goal = DetectObjects.Result, DetectObjects.Goal
 
 
-class FakeDetector:
-    """Sees a coke in the middle of every image and chips on its right."""
-
-    description = 'fake'
-    class_ids = ('coke', 'chips', 'water')
-
-    def load(self, params):
-        pass
-
-    def detect(self, image):
-        segments = []
-        for class_id, score, left in (('coke', 0.9, 70), ('chips', 0.6, 120)):
-            mask = np.zeros(image.shape[:2], bool)
-            mask[50:70, left:left + 20] = True
-            segments.append(Segment(class_id, score, (left, 50.0, left + 20.0, 70.0), mask))
-        return segments
-
-    def unload(self):
-        pass
-
-
 class Harness:
     """The Skill, a camera 2 m above the map looking down, a knowledge base and a client."""
 
     def __init__(self, monkeypatch):
-        monkeypatch.setattr(detect_objects_server, 'load_plugin', lambda group, name: FakeDetector)
+        monkeypatch.setattr(shared_detector, 'load_plugin', lambda group, name: FakeDetector)
         self.source = RgbdSource()
+        self.detector = SharedDetector()
         self.skill = DetectObjectsServer(
-            self.source, ResultView(self.source),
+            self.source, self.detector, ResultView(self.source),
             parameter_overrides=[Parameter('frame_timeout_s', value=1.0)])
         self.peer = rclpy.create_node('detect_objects_test_peer')
         self.client = ActionClient(self.peer, DetectObjects, 'detect_objects')
-        self.peer.create_service(GetVocabulary, '/knowledge/get_vocabulary', self._vocabulary)
-        self.changed = self.peer.create_publisher(KnowledgeChanged, '/knowledge/changed', LATCHED)
-        self.changed.publish(KnowledgeChanged(kinds=['objects']))
+        publish_catalog(self.peer)
         self.camera = FakeCamera(self.peer)
         self.feedback = []
         self.executor = MultiThreadedExecutor()
-        for node in (self.source, self.skill, self.peer):
+        for node in (self.source, self.detector, self.skill, self.peer):
             self.executor.add_node(node)
         threading.Thread(target=self.executor.spin, daemon=True).start()
         assert self.skill.trigger_configure() == TransitionCallbackReturn.SUCCESS
         assert self.skill.trigger_activate() == TransitionCallbackReturn.SUCCESS
         assert self.client.wait_for_server(timeout_sec=5.0)
-
-    @staticmethod
-    def _vocabulary(request, response):
-        if request.kind == 'objects':
-            response.entries = [
-                VocabularyEntry(id='coke', display_name='coke', category='drinks'),
-                VocabularyEntry(id='water', display_name='water', category='drinks'),
-                VocabularyEntry(id='chips', display_name='chips', category='snacks')]
-        return response
 
     def send(self, **fields):
         return done(self.client.send_goal_async(
@@ -106,7 +74,7 @@ class Harness:
     def close(self):
         self.executor.shutdown()
         self.client.destroy()
-        for node in (self.peer, self.skill, self.source):
+        for node in (self.peer, self.skill, self.detector, self.source):
             node.destroy_node()
 
 
