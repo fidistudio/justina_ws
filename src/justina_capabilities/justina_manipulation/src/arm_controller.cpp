@@ -14,10 +14,13 @@
 
 #include "justina_manipulation/arm_controller.hpp"
 
+#include <algorithm>
 #include <cstddef>
+#include <functional>
 #include <memory>
 
 #include "moveit_msgs/msg/robot_state.hpp"
+#include "rclcpp/duration.hpp"
 #include "tf2_eigen/tf2_eigen.hpp"
 
 namespace justina_manipulation
@@ -105,6 +108,20 @@ ManipulationOutcome toOutcome(const MoveItErrorCodes & error)
   }
 }
 
+RobotTrajectory reversed(RobotTrajectory trajectory)
+{
+  auto & points = trajectory.joint_trajectory.points;
+  std::ranges::reverse(points);
+  const rclcpp::Duration total{points.front().time_from_start};
+  for (auto & point : points) {
+    point.time_from_start = total - rclcpp::Duration{point.time_from_start};
+    std::ranges::transform(point.velocities, point.velocities.begin(), std::negate{});
+  }
+  // MoveIt begins almost at rest, and the controllers want to end at 0.
+  std::ranges::fill(points.back().velocities, 0.0);
+  return trajectory;
+}
+
 JointPositions lastPoint(const RobotTrajectory & trajectory)
 {
   JointPositions joints;
@@ -143,12 +160,16 @@ ManipulationOutcome ArmController::moveTo(
 ManipulationOutcome ArmController::moveDirectly(
   const JointTarget & target, const ShouldStop & shouldStop, double speed)
 {
-  auto goal = makeGoal(target, speed);
-  goal.request.pipeline_id = "pilz_industrial_motion_planner";
-  goal.request.planner_id = "PTP";
-  goal.request.num_planning_attempts = 1;
-  goal.planning_options.replan = false;
-  return move(goal, shouldStop);
+  return move(makeDirectGoal(target, speed), shouldStop);
+}
+
+bool ArmController::canMove(
+  const JointPositions & start, const JointTarget & target, bool isDirect)
+{
+  auto goal = isDirect ? makeDirectGoal(target, 1.0) : makeGoal(target, 1.0);
+  goal.request.start_state = makeState(start);
+  goal.planning_options.plan_only = true;
+  return move(goal, neverStop).code == ManipulationOutcome::SUCCEEDED;
 }
 
 ManipulationOutcome ArmController::move(
@@ -240,6 +261,17 @@ ArmController::MoveGroup::Goal ArmController::makeGoal(
   goal.request.start_state.is_diff = true;
   goal.planning_options.planning_scene_diff.is_diff = true;
   goal.planning_options.planning_scene_diff.robot_state.is_diff = true;
+  return goal;
+}
+
+ArmController::MoveGroup::Goal ArmController::makeDirectGoal(
+  const JointTarget & target, double speed) const
+{
+  auto goal = makeGoal(target, speed);
+  goal.request.pipeline_id = "pilz_industrial_motion_planner";
+  goal.request.planner_id = "PTP";
+  goal.request.num_planning_attempts = 1;
+  goal.planning_options.replan = false;
   return goal;
 }
 

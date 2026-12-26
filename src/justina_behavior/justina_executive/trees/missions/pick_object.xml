@@ -13,6 +13,7 @@
 -->
 <root BTCPP_format="4" main_tree_to_execute="PickObject">
   <include path="../subtrees/approach_object.xml"/>
+  <include path="../subtrees/pick_looking.xml"/>
 
   <BehaviorTree ID="PickObject">
     <Sequence>
@@ -24,10 +25,10 @@
             <PrepareSkill skill="detect_objects" state="active"/>
             <Say template_key="plan.goto" slots="location=white table"/>
             <SubTree ID="ApproachObject" place="{place}" surface="-0.6;-2.05;0.8"
-                     query="coke" position="{position}"/>
+                     query="coke" position="{position}" beside="{beside}"/>
           </Parallel>
           <RetryUntilSuccessful num_attempts="2">
-            <SubTree ID="TakeCoke" position="{position}"/>
+            <SubTree ID="TakeCoke" position="{position}" beside="{beside}"/>
           </RetryUntilSuccessful>
         </Sequence>
         <ForceFailure>
@@ -47,11 +48,7 @@
         <Gaze mode="look_at_point" point="{position}"/>
       </ForceSuccess>
       <DetectObjects queries="coke" object="{coke}" position="{position}"/>
-      <!-- The head stays on the table, because MoveIt avoids what the camera sees. -->
-      <Parallel success_count="1" failure_count="1">
-        <Pick object="{coke}"/>
-        <SubTree ID="KeepLookingAt" point="{position}"/>
-      </Parallel>
+      <SubTree ID="PickLooking" object="{coke}" beside="{beside}"/>
     </Sequence>
   </BehaviorTree>
 </root>

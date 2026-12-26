@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!--
+  Picks an object with the head on it, because MoveIt only avoids what the
+  camera has seen:
+
+    <include path="../subtrees/pick_looking.xml"/>
+    ...
+    <SubTree ID="PickLooking" object="{coke}" beside="{beside}"/>
+
+  object comes from DetectObjects and beside from FaceObject: next to the object,
+  on the side of the arm. The arm goes close to the body. If it cannot, the head
+  looks at that side, for MoveIt to know what is there, and only then the arm
+  opens. If something is in the way, it fails.
+-->
+<root BTCPP_format="4">
+  <include path="approach_object.xml"/>
+
+  <BehaviorTree ID="PickLooking">
+    <Fallback>
+      <SubTree ID="PickBeside" object="{object}" beside="{beside}" arm="any"
+               may_open_arm="false" arm_used="{arm_used}" code="{code}"/>
+      <Sequence>
+        <!-- PLAN_FAILED -->
+        <ScriptCondition code="code == 2"/>
+        <Script code="is_left := arm_used == 'left_arm';
+                      arm := is_left ? 'left' : 'right'; pan := is_left ? 1.1 : -1.1"/>
+        <Gaze mode="fixed" pan="{pan}" tilt="-0.4"/>
+        <!-- MoveIt takes two clouds per second. -->
+        <Sleep msec="1500"/>
+        <SubTree ID="PickBeside" object="{object}" beside="{beside}" arm="{arm}"
+                 may_open_arm="true" arm_used="{arm_used}" code="{code}"/>
+      </Sequence>
+    </Fallback>
+  </BehaviorTree>
+
+  <BehaviorTree ID="PickBeside">
+    <Parallel success_count="1" failure_count="1">
+      <Pick object="{object}" arm="{arm}" may_open_arm="{may_open_arm}"
+            arm_used="{arm_used}" code="{code}"/>
+      <SubTree ID="KeepLookingAt" point="{beside}"/>
+    </Parallel>
+  </BehaviorTree>
+</root>

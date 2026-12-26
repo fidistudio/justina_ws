@@ -102,9 +102,13 @@ protected:
   void serveMotions()
   {
     serve<MoveGroup>(
-      "move_action", [this](const auto &, auto & result) {
+      "move_action", [this](const auto & goal, auto & result) {
+        const bool isDirect = goal.request.planner_id == "PTP";
+        const bool isBlocked = goal.request.group_name == m_blockedArm ||
+        (isDirect && m_isDirectBlocked) || m_blockedMotions-- > 0;
         result.error_code.val =
-        m_blockedMotions-- > 0 ? MoveItErrorCodes::PLANNING_FAILED : MoveItErrorCodes::SUCCESS;
+        isBlocked ? MoveItErrorCodes::PLANNING_FAILED : MoveItErrorCodes::SUCCESS;
+        m_hasMoved = m_hasMoved || (!isBlocked && !goal.planning_options.plan_only);
       });
     serve<ExecuteTrajectory>(
       "execute_trajectory", [](const auto &, auto & result) {
@@ -188,7 +192,7 @@ protected:
   }
 
   /// Picks a can on the left of the robot.
-  ManipulationOutcome pick(std::uint8_t arm = Arm::ANY)
+  ManipulationOutcome pick(std::uint8_t arm = Arm::ANY, bool mayOpenArm = false)
   {
     std::this_thread::sleep_for(100ms);  // the posture arrives
     Pick::Goal goal;
@@ -200,6 +204,7 @@ protected:
     goal.object_size.x = goal.object_size.y = 0.065;
     goal.object_size.z = 0.12;
     goal.arm.value = arm;
+    goal.may_open_arm = mayOpenArm;
     const auto handle = get(m_client->async_send_goal(goal));
     if (!handle) {
       throw std::runtime_error{"rejected"};
@@ -224,6 +229,9 @@ protected:
   std::atomic<double> m_leftFinger{0.0};
   std::atomic<bool> m_isInReach{true};
   std::atomic<int> m_blockedMotions{0};
+  std::atomic<bool> m_isDirectBlocked{false};
+  std::atomic<bool> m_hasMoved{false};
+  std::string m_blockedArm;
   rclcpp::executors::MultiThreadedExecutor m_executor{rclcpp::ExecutorOptions{}, 3};
   std::jthread m_spinner;
 };
@@ -273,10 +281,34 @@ TEST_F(PickTest, TriesAnotherGraspWhenTheWayIsBlocked)
   EXPECT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
 }
 
-TEST_F(PickTest, GivesUpWhenEveryWayIsBlocked)
+TEST_F(PickTest, DoesNotMoveWhenEveryWayIsBlocked)
 {
   m_blockedMotions = 1000;
+
+  const auto outcome = pick();
+
+  EXPECT_EQ(outcome.code, ManipulationOutcome::PLAN_FAILED);
+  EXPECT_EQ(outcome.arm_used, "left_arm");  // the side to look at
+  EXPECT_FALSE(m_hasMoved);
+}
+
+TEST_F(PickTest, UsesTheOtherArmWhenTheNearestFindsNoWay)
+{
+  m_blockedArm = "arm_left";
+
+  const auto outcome = pick();
+
+  EXPECT_EQ(outcome.code, ManipulationOutcome::SUCCEEDED) << outcome.message;
+  EXPECT_EQ(outcome.arm_used, "right_arm");
+}
+
+TEST_F(PickTest, OpensTheArmOnlyIfItMay)
+{
+  m_isDirectBlocked = true;
+
   EXPECT_EQ(pick().code, ManipulationOutcome::PLAN_FAILED);
+  EXPECT_FALSE(m_hasMoved);
+  EXPECT_EQ(pick(Arm::ANY, true).code, ManipulationOutcome::SUCCEEDED);
 }
 
 TEST_F(PickTest, SaysThatTheObjectIsOutOfReach)

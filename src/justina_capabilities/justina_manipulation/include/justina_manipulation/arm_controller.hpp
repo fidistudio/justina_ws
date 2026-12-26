@@ -76,6 +76,11 @@ public:
   [[nodiscard]] justina_interfaces::msg::ManipulationOutcome moveDirectly(
     const JointTarget & target, const ShouldStop & shouldStop, double speed = 1.0);
 
+  /// Whether there is a way with the robot at `start` (joints that it does not
+  /// name are where they are now): the direct one, or any. Nothing moves.
+  [[nodiscard]] bool canMove(
+    const JointPositions & start, const JointTarget & target, bool isDirect);
+
   /// The joints that take an arm to a pose without collisions, or std::nullopt.
   /// The search begins at `seed`; the joints that it does not have are where
   /// they are now.
@@ -100,6 +105,7 @@ private:
   using GetCartesianPath = moveit_msgs::srv::GetCartesianPath;
 
   [[nodiscard]] MoveGroup::Goal makeGoal(const JointTarget & target, double speed) const;
+  [[nodiscard]] MoveGroup::Goal makeDirectGoal(const JointTarget & target, double speed) const;
   [[nodiscard]] justina_interfaces::msg::ManipulationOutcome move(
     const MoveGroup::Goal & goal, const ShouldStop & shouldStop);
 
@@ -112,6 +118,10 @@ private:
   rclcpp::Client<GetPositionIK>::SharedPtr m_ik;
   rclcpp::Client<GetCartesianPath>::SharedPtr m_linePlanner;
 };
+
+/// The same motion from its end to its beginning.
+[[nodiscard]] moveit_msgs::msg::RobotTrajectory reversed(
+  moveit_msgs::msg::RobotTrajectory trajectory);
 
 /// The joints at the end of a trajectory.
 [[nodiscard]] JointPositions lastPoint(const moveit_msgs::msg::RobotTrajectory & trajectory);

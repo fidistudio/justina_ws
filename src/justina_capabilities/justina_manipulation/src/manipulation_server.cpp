@@ -287,7 +287,8 @@ ManipulationOutcome ManipulationServer::pick(
     };
   const auto sides =
     m_allocator.freeArms(toSide(request.arm), object->pose.translation().y());
-  return m_pick->run(*object, sides, *posture, onStep, onHeld, shouldStop);
+  return m_pick->run(
+    *object, sides, *posture, request.may_open_arm, onStep, onHeld, shouldStop);
 }
 
 std::optional<Box> ManipulationServer::toBase(

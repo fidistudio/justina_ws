@@ -31,6 +31,7 @@
 using justina_bt_nodes::gazeModeFromString;
 using justina_bt_nodes::listenModeFromString;
 using justina_bt_nodes::parseSlots;
+using justina_bt_nodes::pointBeside;
 using justina_bt_nodes::poseFacing;
 
 TEST(ParseSlots, ReadsEveryPair)
@@ -109,6 +110,20 @@ TEST_F(PoseFacing, MovesSidewaysToAnObjectFartherThanTheShoulder)
 TEST_F(PoseFacing, MovesAwayFromAnObjectInTheMiddle)
 {
   EXPECT_NEAR(faceObjectAt(1.02).pose.position.x, 0.92, 1e-9);
+}
+
+TEST_F(PoseFacing, LooksBesideTheObjectOnTheSideOfTheArm)
+{
+  geometry_msgs::msg::PointStamped object;
+  object.header.frame_id = "map";
+  object.point.x = 1.2;
+  object.point.y = -2.0;
+  const auto beside = pointBeside(object, m_place);
+  EXPECT_NEAR(beside.point.x, 1.35, 1e-9);
+  EXPECT_NEAR(beside.point.y, -2.0, 1e-9);
+  EXPECT_EQ(beside.header.frame_id, "map");
+  object.point.x = 0.8;
+  EXPECT_NEAR(pointBeside(object, m_place).point.x, 0.65, 1e-9);
 }
 
 TEST(ListenMode, ReadsTheThreeModes)

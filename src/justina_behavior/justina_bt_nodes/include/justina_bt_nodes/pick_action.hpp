@@ -35,8 +35,10 @@ namespace justina_bt_nodes
 ///   <Pick object="{coke}" arm_used="{arm}"/>
 ///
 /// SUCCESS with the object in the gripper and the arm folded; otherwise
-/// FAILURE, and the code port says why. Before trying again, detect the object
-/// again: the gripper may have moved it.
+/// FAILURE, and the code port says why. Code 2, PLAN_FAILED, with an arm_used
+/// says that the arm cannot get there close to the body: look to its side and try
+/// with may_open_arm. Before any other try, detect the object again: the gripper
+/// may have moved it.
 class PickAction : public SkillActionNode<justina_interfaces::action::Pick>
 {
 public:

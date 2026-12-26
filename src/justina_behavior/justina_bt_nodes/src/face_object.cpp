@@ -33,25 +33,54 @@ namespace
 // 0.22: closer to the middle, the arm loses reach by crossing in front.
 constexpr double kMinSide{0.10};
 constexpr double kMaxSide{0.22};
+// m from the object to where the head looks while the arm moves: some 15 degrees,
+// so the object stays in the image.
+constexpr double kBeside{0.15};
+
+/// Unit vector to the left of the robot.
+[[nodiscard]] geometry_msgs::msg::Point leftOf(const geometry_msgs::msg::PoseStamped & robot)
+{
+  const auto & turn = robot.pose.orientation;
+  const double yaw = 2.0 * std::atan2(turn.z, turn.w);
+  geometry_msgs::msg::Point left;
+  left.x = -std::sin(yaw);
+  left.y = std::cos(yaw);
+  return left;
+}
+
+/// m from the middle of the robot to the object, positive to the left.
+[[nodiscard]] double sideOf(
+  const geometry_msgs::msg::Point & object, const geometry_msgs::msg::PoseStamped & robot)
+{
+  const auto left = leftOf(robot);
+  return (object.x - robot.pose.position.x) * left.x +
+         (object.y - robot.pose.position.y) * left.y;
+}
 
 }  // namespace
 
 geometry_msgs::msg::PoseStamped poseFacing(
   const geometry_msgs::msg::Point & object, const geometry_msgs::msg::PoseStamped & place)
 {
-  const auto & turn = place.pose.orientation;
-  const double yaw = 2.0 * std::atan2(turn.z, turn.w);
-  // Unit vector to the left of the robot.
-  const double leftX = -std::sin(yaw);
-  const double leftY = std::cos(yaw);
-  const double side = (object.x - place.pose.position.x) * leftX +
-    (object.y - place.pose.position.y) * leftY;
+  const auto left = leftOf(place);
+  const double side = sideOf(object, place);
   const double wanted = std::copysign(std::clamp(std::abs(side), kMinSide, kMaxSide), side);
 
   auto pose = place;
-  pose.pose.position.x += (side - wanted) * leftX;
-  pose.pose.position.y += (side - wanted) * leftY;
+  pose.pose.position.x += (side - wanted) * left.x;
+  pose.pose.position.y += (side - wanted) * left.y;
   return pose;
+}
+
+geometry_msgs::msg::PointStamped pointBeside(
+  const geometry_msgs::msg::PointStamped & object, const geometry_msgs::msg::PoseStamped & robot)
+{
+  const auto left = leftOf(robot);
+  const double distance = std::copysign(kBeside, sideOf(object.point, robot));
+  auto beside = object;
+  beside.point.x += distance * left.x;
+  beside.point.y += distance * left.y;
+  return beside;
 }
 
 FaceObject::FaceObject(const std::string & name, const BT::NodeConfig & config)
@@ -65,6 +94,7 @@ BT::PortsList FaceObject::providedPorts()
     BT::InputPort<geometry_msgs::msg::PoseStamped>("place", "Where to stand at the furniture"),
     BT::InputPort<geometry_msgs::msg::PointStamped>("position", "Center of the object"),
     BT::OutputPort<geometry_msgs::msg::PoseStamped>("pose", "Where to stand to take it"),
+    BT::OutputPort<geometry_msgs::msg::PointStamped>("beside", "Where to look meanwhile"),
   };
 }
 
@@ -78,7 +108,9 @@ BT::NodeStatus FaceObject::tick()
       name().c_str());
     return BT::NodeStatus::FAILURE;
   }
-  setOutput("pose", poseFacing(position->point, *place));
+  const auto pose = poseFacing(position->point, *place);
+  setOutput("pose", pose);
+  setOutput("beside", pointBeside(*position, pose));
   return BT::NodeStatus::SUCCESS;
 }
 
