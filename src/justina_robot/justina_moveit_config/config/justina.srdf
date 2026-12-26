@@ -5,6 +5,10 @@
   again as the README of the workspace says (section Manipulation).
 -->
 <robot name="justina">
+  <!-- The robot drives. MoveIt keeps the octomap in the parent frame, so what the
+       camera saw stays where it was. -->
+  <virtual_joint name="base_joint" type="planar" parent_frame="odom" child_link="base_footprint"/>
+
   <!-- One group per controller, plus all of them for the poses that move the
        torso and both arms at the same time. -->
   <group name="torso">

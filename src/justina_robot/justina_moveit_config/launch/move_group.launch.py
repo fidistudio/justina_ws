@@ -42,8 +42,6 @@ def generate_launch_description() -> LaunchDescription:
                 moveit_config.to_dict(),
                 {
                     'use_sim_time': LaunchConfiguration('use_sim_time'),
-                    # A frame that stays while the robot drives.
-                    'octomap_frame': 'odom',
                     'octomap_resolution': 0.02,  # m
                     # m around the robot, only against what is not the robot: the
                     # camera and the arms are not exact.
