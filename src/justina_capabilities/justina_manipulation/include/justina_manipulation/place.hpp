@@ -68,20 +68,22 @@ private:
     double torso;          // m, to leave it
     JointPositions joints;  // of the arm, for both
     moveit_msgs::msg::RobotTrajectory back;  // of the empty hand
-    Box object;            // where it ends
   };
 
   [[nodiscard]] std::optional<Plan> findPlan(
     const HeldObject & object, Side side, const Eigen::Vector3d & spot,
     const RobotPosture & posture, const ShouldStop & shouldStop, Outcome & outcome);
-  /// The whole way of one placement, which leaves the object in `placed`, or
-  /// std::nullopt; outcome says if it was because something is in the way.
+  /// The whole way of one placement, also of the way back, or std::nullopt;
+  /// outcome says if it was because something is in the way.
   [[nodiscard]] std::optional<Plan> check(
-    const Box & placed, const Grasp & placement, Side side, double torso, double torsoAbove,
-    Outcome & outcome);
+    const Grasp & placement, Side side, double torso, double torsoAbove, Outcome & outcome);
   /// To the surface, with the object still in the gripper.
   [[nodiscard]] Outcome lower(
     const Plan & plan, Side side, const OnStep & onStep, const ShouldStop & shouldStop);
+  /// The empty hand backwards, the torso up and the arm folds against the body.
+  /// If something is in the way it stops there: the other ways open the arm to
+  /// the side, where the camera is not looking.
+  [[nodiscard]] Outcome retreat(const Plan & plan, Side side, const ShouldStop & shouldStop);
 
   ArmController & m_arms;
   GripperController & m_grippers;

@@ -43,6 +43,13 @@ locations:
     class: table
     nav_poses:
       - [-1.77, -1.68, -1.5708]
+  - id: work_desk
+    display_name: work desk
+    aliases: [drawer desk]
+    room: lab
+    class: table
+    nav_poses:
+      - [3.91, 0.27, 0.0]
   - id: shelf
     display_name: shelf
     aliases: [bookshelf, shelves]

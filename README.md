@@ -435,7 +435,7 @@ best first, each at the height of its surface.
 
 | Mode | Looks for |
 | --- | --- |
-| 0 `FREE_SPACE` | room on the surface with most of it, close to the robot first |
+| 0 `FREE_SPACE` | room on the surface with most of it: in front of the robot, and with 10 cm to spare for the hand if there are |
 | 1 `NEXT_TO_CATEGORY` | room beside the objects of `category`; if there are none, or no room there, as `FREE_SPACE`, and the log says so |
 | 2 `FREE_SEAT` | a seat with a back or an arm and nothing on it |
 | 3 to 6 | answer `UNAVAILABLE`: they come with the Tasks that need them |
@@ -610,12 +610,23 @@ The way is the way back of Pick in reverse: the torso up, the object against the
 (`carry`), over the edge of the table (`over_edge`) and above the place. Then only the
 torso goes down, so the object descends in a vertical line, and the gripper opens 5 mm over
 the surface. The object keeps the tilt that it had when it was taken, whatever the hand
-does. The empty hand leaves backwards and folds.
+does. The empty hand leaves backwards, the torso goes up again and the arm folds against
+the body.
+
+The arm never opens to the side, neither with the object nor on the way back. If something
+gets in the way of folding after leaving the object, the arm stops there and Place answers
+`NOT_FOLDED`: `PlaceObject` then looks at that side, for MoveIt to know what is there, and
+folds it by any free way.
 
 In front of a table there is no room to bring the object against the body, so do it before
 arriving. The `CarryTo` subtree does: it is `Navigate`, but with less than 2 m left it goes
-to the pose `carry`. Then `PlaceObject` looks for room and leaves the object
-(`trees/subtrees/place_object.xml`). The `carry_object` mission uses both.
+to the pose `carry`, and if the whole way is shorter the torso does not go down. Then
+`PlaceObject` (`trees/subtrees/place_object.xml`), with the robot
+stopped, looks for room and leaves the object there, with the head turned a little to the
+side of the arm, as in `PickLooking`. If Place answers that the arm cannot get to any of
+the places, the robot moves in front of the best one with `FaceObject`, looks again and
+tries once more. The `carry_object` mission uses both,
+through `LeaveObject` (`trees/subtrees/leave_object.xml`).
 
 ### MoveIt
 
@@ -655,7 +666,7 @@ BT nodes live in `justina_bt_nodes`:
 | `MoveToNamedPose pose arm` | takes the arms and the torso to a pose with the Manipulation Skill; outputs `code` |
 | `Pick object arm may_open_arm` | takes what `DetectObjects` found with the Manipulation Skill; outputs `arm_used`, `code` |
 | `Place placements arm` | leaves what a gripper holds in one of the `candidates` of `PerceivePlacement`, with the Manipulation Skill; outputs `arm_used`, `code` |
-| `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm; outputs `pose`, and `beside`, a point next to the object on the side of that arm, for `Gaze` |
+| `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm, or of `arm_used`; outputs `pose`, and `beside`, a point next to the object on the side of that arm, for `Gaze` |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
 
 A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`
@@ -688,8 +699,9 @@ to the hallway of the lab while saying so, and says it arrived. The
 `voice_goto` mission asks where to go, listens for a place of the knowledge
 base ("the fridge", "the white table", "the entrance"...) and drives there. The
 `find_object` mission drives to the white table, finds the coke and turns the
-head to it, `pick_object` takes it, `carry_object` also leaves it on the computer desk, and
-`find_space` looks on the white table for room for a can next to the drinks; the four need
+head to it, `pick_object` takes it, `carry_object` also leaves it on the computer desk,
+`carry_object_far` takes the chips to a desk 5 m away, and
+`find_space` looks on the white table for room for a can next to the drinks; the five need
 `detector.onnx` (see DetectObjects):
 
 ```bash
@@ -705,6 +717,8 @@ ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: pick_object}"
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: carry_object}"
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: carry_object_far}"
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: find_space}"
 ros2 topic echo /executive/status

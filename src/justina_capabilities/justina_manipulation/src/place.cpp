@@ -28,8 +28,11 @@ namespace
 
 using justina_interfaces::msg::ManipulationOutcome;
 
-// The way from the body, as in the way back of Pick.
-const Route kOverEdge{.poses = {kEdgePose}, .isDirect = true};
+// Between the body and the surface, as in Pick. Always straight from one pose to
+// the next, so the arm never opens to the side.
+const Route kToSurface{.poses = {kCarryPose, kEdgePose}, .isDirect = true};
+const Route kToBody{.poses = {kEdgePose, kCarryPose}, .isDirect = true};
+const Route kToFold{.poses = {kEdgePose, kCarryPose, kFoldedPose}, .isDirect = true};
 
 }  // namespace
 
@@ -71,7 +74,7 @@ ManipulationOutcome Place::run(
       std::ignore = m_scene.allowContact(side, false);
       // With the torso down the arm would meet the edge of the table.
       if (isDone(m_motions.moveTorso(plan->torsoAbove, shouldStop))) {
-        std::ignore = m_motions.carryThrough({kEdgePose, kCarryPose}, side, shouldStop);
+        std::ignore = m_motions.goAlong(kToBody, side, shouldStop, kCarrySpeed);
       }
     }
     return outcome;
@@ -90,17 +93,14 @@ ManipulationOutcome Place::run(
   m_scene.remove(side);
 
   onStep("retreat");
-  outcome = m_arms.execute(plan->back, shouldStop);
-  if (isDone(outcome)) {
-    m_scene.lookAgain(plan->object);
-    outcome = m_motions.fold(side, shouldStop);
-    m_scene.removeSurface();
-  }
+  outcome = retreat(*plan, side, shouldStop);
   if (isGone) {
     return makeOutcome(ManipulationOutcome::GRASP_FAILED, "the object slipped off the gripper");
   }
   if (!isDone(outcome) && outcome.code != ManipulationOutcome::PREEMPTED) {
-    outcome.message = "it left the object, but the arm cannot fold: " + outcome.message;
+    outcome = makeOutcome(
+      ManipulationOutcome::NOT_FOLDED,
+      "it left the object, but the arm cannot fold: " + outcome.message);
   }
   return outcome;
 }
@@ -123,8 +123,7 @@ std::optional<Place::Plan> Place::findPlan(
       if (!isInReach(placement, shoulder)) {
         continue;
       }
-      const Box placed{placement.frame * object.box.pose, object.box.size};
-      if (auto plan = check(placed, placement, side, torso, torsoAbove, outcome)) {
+      if (const auto plan = check(placement, side, torso, torsoAbove, outcome)) {
         return plan;
       }
     }
@@ -133,8 +132,7 @@ std::optional<Place::Plan> Place::findPlan(
 }
 
 std::optional<Place::Plan> Place::check(
-  const Box & placed, const Grasp & placement, Side side, double torso, double torsoAbove,
-  Outcome & outcome)
+  const Grasp & placement, Side side, double torso, double torsoAbove, Outcome & outcome)
 {
   // On the surface, the object touches it.
   std::ignore = m_scene.allowContact(side, true);
@@ -153,17 +151,25 @@ std::optional<Place::Plan> Place::check(
   auto above = *joints;
   above[kTorsoJoint] = torsoAbove;
   const JointTarget down{.group = "torso", .positions = {{kTorsoJoint, torso}}};
-  bool isFree = m_arms.canMove(above, down, false);
+  // The way back too, before moving anything: with the object still in the hand
+  // there is even less room.
+  auto behind = lastPoint(*back);
+  behind[fingerJoint(side)] = placement.opening;
+  behind[kTorsoJoint] = torso;
+  const JointTarget up{.group = "torso", .positions = {{kTorsoJoint, torsoAbove}}};
+  bool isFree = m_arms.canMove(above, down, false) && m_arms.canMove(behind, up, false);
   std::ignore = m_scene.allowContact(side, false);
-  isFree = isFree && m_motions.isFree(kCarryPose, kOverEdge, side, torsoAbove) &&
-    m_arms.canMove(
-    m_motions.jointsAt(kEdgePose, side, torsoAbove), targetOf(side, *joints), true);
+  auto overEdge = m_motions.jointsAt(kEdgePose, side, torsoAbove);
+  isFree = isFree && m_motions.isFree(kFoldedPose, kToSurface, side, torsoAbove) &&
+    m_arms.canMove(overEdge, targetOf(side, *joints), true);
+  overEdge[fingerJoint(side)] = placement.opening;
+  isFree = isFree && m_arms.canMove(overEdge, targetOf(side, lastPoint(*back)), true);
   if (!isFree) {
     outcome = makeOutcome(
       ManipulationOutcome::PLAN_FAILED, "something is in the way of every place");
     return std::nullopt;
   }
-  return Plan{torsoAbove, torso, *joints, *back, placed};
+  return Plan{torsoAbove, torso, *joints, *back};
 }
 
 ManipulationOutcome Place::lower(
@@ -172,7 +178,7 @@ ManipulationOutcome Place::lower(
   // The torso first: with it down, the arm touches the base in carry.
   auto outcome = m_motions.moveTorso(plan.torsoAbove, shouldStop);
   if (isDone(outcome)) {
-    outcome = m_motions.carryThrough({kCarryPose, kEdgePose}, side, shouldStop);
+    outcome = m_motions.goAlong(kToSurface, side, shouldStop, kCarrySpeed);
   }
   if (isDone(outcome)) {
     outcome = m_arms.moveDirectly(targetOf(side, plan.joints), shouldStop, kCarrySpeed);
@@ -181,6 +187,20 @@ ManipulationOutcome Place::lower(
     onStep("lower");
     std::ignore = m_scene.allowContact(side, true);
     outcome = m_motions.moveTorso(plan.torso, shouldStop);
+  }
+  return outcome;
+}
+
+ManipulationOutcome Place::retreat(
+  const Plan & plan, Side side, const ShouldStop & shouldStop)
+{
+  auto outcome = m_arms.execute(plan.back, shouldStop);
+  if (isDone(outcome)) {
+    // With the torso down the arm would meet the edge of the table.
+    outcome = m_motions.moveTorso(plan.torsoAbove, shouldStop);
+  }
+  if (isDone(outcome)) {
+    outcome = m_motions.goAlong(kToFold, side, shouldStop);
   }
   return outcome;
 }

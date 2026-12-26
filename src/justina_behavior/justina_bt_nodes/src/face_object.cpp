@@ -60,11 +60,15 @@ constexpr double kBeside{0.15};
 }  // namespace
 
 geometry_msgs::msg::PoseStamped poseFacing(
-  const geometry_msgs::msg::Point & object, const geometry_msgs::msg::PoseStamped & place)
+  const geometry_msgs::msg::Point & object, const geometry_msgs::msg::PoseStamped & place,
+  std::string_view arm)
 {
   const auto left = leftOf(place);
   const double side = sideOf(object, place);
-  const double wanted = std::copysign(std::clamp(std::abs(side), kMinSide, kMaxSide), side);
+  const double wanted =
+    arm == "left_arm" ? std::clamp(side, kMinSide, kMaxSide) :
+    arm == "right_arm" ? std::clamp(side, -kMaxSide, -kMinSide) :
+    std::copysign(std::clamp(std::abs(side), kMinSide, kMaxSide), side);
 
   auto pose = place;
   pose.pose.position.x += (side - wanted) * left.x;
@@ -93,6 +97,7 @@ BT::PortsList FaceObject::providedPorts()
   return {
     BT::InputPort<geometry_msgs::msg::PoseStamped>("place", "Where to stand at the furniture"),
     BT::InputPort<geometry_msgs::msg::PointStamped>("position", "Center of the object"),
+    BT::InputPort<std::string>("arm_used", "", "left_arm or right_arm; empty = the nearest one"),
     BT::OutputPort<geometry_msgs::msg::PoseStamped>("pose", "Where to stand to take it"),
     BT::OutputPort<geometry_msgs::msg::PointStamped>("beside", "Where to look meanwhile"),
   };
@@ -108,7 +113,8 @@ BT::NodeStatus FaceObject::tick()
       name().c_str());
     return BT::NodeStatus::FAILURE;
   }
-  const auto pose = poseFacing(position->point, *place);
+  const auto pose = poseFacing(
+    position->point, *place, getInput<std::string>("arm_used").value_or(""));
   setOutput("pose", pose);
   setOutput("beside", pointBeside(*position, pose));
   return BT::NodeStatus::SUCCESS;

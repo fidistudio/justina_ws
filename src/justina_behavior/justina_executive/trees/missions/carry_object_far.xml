@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!--
+  As carry_object, but Justina takes the chips to the work desk, some 5 m away
+  (biorobotics_lab). On the way the torso goes down, as in any other drive, and
+  up again with less than 2 m left.
+
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: carry_object_far}"
+-->
+<root BTCPP_format="4" main_tree_to_execute="CarryObjectFar">
+  <include path="../subtrees/take_object.xml"/>
+  <include path="../subtrees/leave_object.xml"/>
+
+  <BehaviorTree ID="CarryObjectFar">
+    <Sequence>
+      <SubTree ID="TakeObject" object="chips" from="white_table" from_name="white table"
+               surface="-0.6;-2.05;0.8" arm_used="{arm_used}"/>
+      <SubTree ID="LeaveObject" object="chips" to="work_desk" to_name="work desk"
+               surface="4.45;0.27;0.75" arm_used="{arm_used}"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

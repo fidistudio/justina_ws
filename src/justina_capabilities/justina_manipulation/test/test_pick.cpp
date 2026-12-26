@@ -109,7 +109,10 @@ protected:
         (isDirect && m_isDirectBlocked) || m_blockedMotions-- > 0;
         result.error_code.val =
         isBlocked ? MoveItErrorCodes::PLANNING_FAILED : MoveItErrorCodes::SUCCESS;
-        m_hasMoved = m_hasMoved || (!isBlocked && !goal.planning_options.plan_only);
+        const bool isMotion = !isBlocked && !goal.planning_options.plan_only;
+        m_hasMoved = m_hasMoved || isMotion;
+        m_hasOpenedArm = m_hasOpenedArm ||
+        (isMotion && !isDirect && goal.request.group_name.starts_with("arm_"));
       });
     serve<ExecuteTrajectory>(
       "execute_trajectory", [](const auto &, auto & result) {
@@ -119,6 +122,7 @@ protected:
       serve<ParallelGripperCommand>(
         "gripper_" + side + "_controller/gripper_cmd", [this](const auto & goal, auto & result) {
           const double angle = goal.command.position.front();
+          m_isDirectBlocked = m_isDirectBlocked || (m_isBlockedOnceOpen && angle > 0.0);
           result.reached_goal = angle > 0.0;
           result.state.position = {angle > 0.0 ? angle : nextStop()};
         });
@@ -250,6 +254,8 @@ protected:
   std::atomic<int> m_blockedMotions{0};
   std::atomic<bool> m_isDirectBlocked{false};
   std::atomic<bool> m_hasMoved{false};
+  std::atomic<bool> m_hasOpenedArm{false};
+  std::atomic<bool> m_isBlockedOnceOpen{false};
   std::string m_blockedArm;
   rclcpp::executors::MultiThreadedExecutor m_executor{rclcpp::ExecutorOptions{}, 3};
   std::jthread m_spinner;
@@ -362,6 +368,19 @@ TEST_F(PickTest, KeepsTheObjectWhenThereIsNoWayToThePlace)
 
   EXPECT_FALSE(m_hasMoved);
   EXPECT_EQ(pick(Arm::LEFT).code, ManipulationOutcome::ARM_BUSY);  // it still holds the can
+}
+
+TEST_F(PickTest, DoesNotOpenTheArmToComeBackFromThePlace)
+{
+  ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
+  m_isBlockedOnceOpen = true;
+
+  const auto outcome = place();
+
+  EXPECT_EQ(outcome.code, ManipulationOutcome::NOT_FOLDED) << outcome.message;
+  EXPECT_EQ(outcome.arm_used, "left_arm");
+  EXPECT_FALSE(m_hasOpenedArm);
+  EXPECT_EQ(place().code, ManipulationOutcome::GRASP_FAILED);  // it left the can
 }
 
 TEST_F(PickTest, NoticesThatTheObjectSlippedOnTheWayToThePlace)

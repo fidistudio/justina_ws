@@ -88,7 +88,8 @@ public:
   /// Whether nothing is in the way of the poses of a route, from the pose `start`.
   [[nodiscard]] bool isFree(
     const std::string & start, const Route & route, Side side, double torso);
-  [[nodiscard]] Outcome goAlong(const Route & route, Side side, const ShouldStop & shouldStop);
+  [[nodiscard]] Outcome goAlong(
+    const Route & route, Side side, const ShouldStop & shouldStop, double speed = 1.0);
   /// Slowly through some poses with an object in the gripper, always with the same
   /// motions. If something is in the way of one of them, MoveIt looks for another
   /// way to the same place.

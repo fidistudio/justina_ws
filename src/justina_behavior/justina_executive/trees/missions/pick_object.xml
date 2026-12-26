@@ -6,49 +6,14 @@
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: pick_object}"
 
-  If she cannot take it, she looks for it again and tries once more, because the
-  first try may have moved it. Pick only reaches what is less than 35 cm from
-  the edge of the table. She keeps the coke when the mission ends: to take it
-  from her, open the gripper (README, Manipulation).
+  She keeps the coke when the mission ends: to take it from her, open the gripper
+  (README, Manipulation).
 -->
 <root BTCPP_format="4" main_tree_to_execute="PickObject">
-  <include path="../subtrees/approach_object.xml"/>
-  <include path="../subtrees/pick_looking.xml"/>
+  <include path="../subtrees/take_object.xml"/>
 
   <BehaviorTree ID="PickObject">
-    <Sequence>
-      <PrepareSkill skill="say" state="active"/>
-      <ResolveLocation spoken="white_table" pose="{place}"/>
-      <Fallback>
-        <Sequence>
-          <Parallel success_count="-1" failure_count="1">
-            <PrepareSkill skill="detect_objects" state="active"/>
-            <Say template_key="plan.goto" slots="location=white table"/>
-            <SubTree ID="ApproachObject" place="{place}" surface="-0.6;-2.05;0.8"
-                     query="coke" position="{position}" beside="{beside}"/>
-          </Parallel>
-          <RetryUntilSuccessful num_attempts="2">
-            <SubTree ID="TakeCoke" position="{position}" beside="{beside}"/>
-          </RetryUntilSuccessful>
-        </Sequence>
-        <ForceFailure>
-          <Say template_key="object.not_picked" slots="object=coke"/>
-        </ForceFailure>
-      </Fallback>
-      <Say template_key="object.picked" slots="object=coke"/>
-      <ReleaseSkill skill="detect_objects"/>
-      <ReleaseSkill skill="say"/>
-    </Sequence>
-  </BehaviorTree>
-
-  <BehaviorTree ID="TakeCoke">
-    <Sequence>
-      <!-- From so close the head may not tilt enough, but the camera still sees it. -->
-      <ForceSuccess>
-        <Gaze mode="look_at_point" point="{position}"/>
-      </ForceSuccess>
-      <DetectObjects queries="coke" object="{coke}" position="{position}"/>
-      <SubTree ID="PickLooking" object="{coke}" beside="{beside}"/>
-    </Sequence>
+    <SubTree ID="TakeObject" object="coke" from="white_table" from_name="white table"
+             surface="-0.6;-2.05;0.8"/>
   </BehaviorTree>
 </root>

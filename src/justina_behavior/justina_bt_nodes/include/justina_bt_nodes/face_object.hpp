@@ -16,6 +16,7 @@
 #define JUSTINA_BT_NODES__FACE_OBJECT_HPP_
 
 #include <string>
+#include <string_view>
 
 #include "behaviortree_cpp/action_node.h"
 #include "geometry_msgs/msg/point_stamped.hpp"
@@ -26,9 +27,11 @@ namespace justina_bt_nodes
 
 /// Where to stand to take an object: at the place, as close to the furniture
 /// and turned the same, but sideways until the object is in front of the
-/// nearest arm. It stays at the place if the object already is.
+/// nearest arm, or of the one given (left_arm or right_arm). It stays at the
+/// place if the object already is.
 [[nodiscard]] geometry_msgs::msg::PoseStamped poseFacing(
-  const geometry_msgs::msg::Point & object, const geometry_msgs::msg::PoseStamped & place);
+  const geometry_msgs::msg::Point & object, const geometry_msgs::msg::PoseStamped & place,
+  std::string_view arm = {});
 
 /// A point next to the object, away from the middle of the robot at that pose.
 [[nodiscard]] geometry_msgs::msg::PointStamped pointBeside(
@@ -41,7 +44,8 @@ namespace justina_bt_nodes
 ///   <FaceObject place="{place}" position="{position}" pose="{goal}" beside="{beside}"/>
 ///
 /// beside is a point next to the object, on the side of the arm that will take
-/// it: looking there, the camera sees both.
+/// it: looking there, the camera sees both. To leave an object, position is the
+/// free place and arm_used the arm that holds it.
 ///
 /// FAILURE if the place and the object are not in the same frame.
 class FaceObject : public BT::SyncActionNode

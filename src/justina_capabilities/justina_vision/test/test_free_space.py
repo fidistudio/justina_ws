@@ -34,10 +34,11 @@ def cloud_of(boxes, camera=CAMERA, objects=()):
     return to_cloud(depth, INTRINSICS, camera, np.isin(owner, objects))
 
 
-def spots_on_table(boxes, target=(0.0, 0.0), clear_height=0.2, **kwargs):
+def spots_on_table(boxes, target=(0.0, 0.0), clear_height=0.2, comfort=0.05, **kwargs):
     cloud = cloud_of([TABLE, FLOOR, *boxes], **kwargs)
     plane = find_surfaces(cloud, 0.15, 1.8)[0]
-    return FreeArea(cloud, plane, clear_height).spots(RADIUS, target, 2 * RADIUS, 5)
+    return FreeArea(cloud, plane, clear_height).spots(
+        RADIUS, target, 2 * RADIUS, 5, comfort)
 
 
 def gap(spot, corners):
@@ -91,6 +92,13 @@ def test_goes_as_close_to_the_target_as_it_fits():
     best, *others = spots_on_table([can], target=(1.1, 0.2))
     assert RADIUS - 0.02 <= gap(best, can) < RADIUS + 0.08
     assert best.cost <= min(spot.cost for spot in others)
+
+
+def test_goes_farther_from_things_if_the_hand_needs_room():
+    can = box(1.0, 0.0, 0.75, *CAN)
+    close, *_ = spots_on_table([can], target=(1.0, 0.1))
+    roomy, *_ = spots_on_table([can], target=(1.0, 0.1), comfort=0.10)
+    assert gap(roomy, can) > gap(close, can) + 0.03
 
 
 def test_what_hides_behind_an_object_is_not_free():

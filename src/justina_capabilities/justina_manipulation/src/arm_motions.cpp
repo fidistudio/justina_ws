@@ -118,12 +118,12 @@ bool ArmMotions::isFree(
 }
 
 ManipulationOutcome ArmMotions::goAlong(
-  const Route & route, Side side, const ShouldStop & shouldStop)
+  const Route & route, Side side, const ShouldStop & shouldStop, double speed)
 {
   for (const auto & pose : route.poses) {
     const auto target = poseOf(pose, side);
     const auto outcome = route.isDirect ?
-      m_arms.moveDirectly(target, shouldStop) : m_arms.moveTo(target, shouldStop);
+      m_arms.moveDirectly(target, shouldStop, speed) : m_arms.moveTo(target, shouldStop, speed);
     if (!isDone(outcome)) {
       return outcome;
     }
