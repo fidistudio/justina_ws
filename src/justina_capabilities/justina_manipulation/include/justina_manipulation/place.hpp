@@ -80,7 +80,8 @@ private:
   /// To the surface, with the object still in the gripper.
   [[nodiscard]] Outcome lower(
     const Plan & plan, Side side, const OnStep & onStep, const ShouldStop & shouldStop);
-  /// The empty hand backwards, the torso up and the arm folds against the body.
+  /// The empty hand backwards, the torso up and the arm against the body, folded if
+  /// there is room.
   /// If something is in the way it stops there: the other ways open the arm to
   /// the side, where the camera is not looking.
   [[nodiscard]] Outcome retreat(const Plan & plan, Side side, const ShouldStop & shouldStop);

@@ -610,8 +610,8 @@ The way is the way back of Pick in reverse: the torso up, the object against the
 (`carry`), over the edge of the table (`over_edge`) and above the place. Then only the
 torso goes down, so the object descends in a vertical line, and the gripper opens 5 mm over
 the surface. The object keeps the tilt that it had when it was taken, whatever the hand
-does. The empty hand leaves backwards, the torso goes up again and the arm folds against
-the body.
+does. The empty hand leaves backwards, the torso goes up again and the arm goes
+against the body (`carry`), and folds if the table lets it.
 
 The arm never opens to the side, neither with the object nor on the way back. If something
 gets in the way of folding after leaving the object, the arm stops there and Place answers

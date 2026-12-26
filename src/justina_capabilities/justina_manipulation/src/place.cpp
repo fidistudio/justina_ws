@@ -32,7 +32,8 @@ using justina_interfaces::msg::ManipulationOutcome;
 // the next, so the arm never opens to the side.
 const Route kToSurface{.poses = {kCarryPose, kEdgePose}, .isDirect = true};
 const Route kToBody{.poses = {kEdgePose, kCarryPose}, .isDirect = true};
-const Route kToFold{.poses = {kEdgePose, kCarryPose, kFoldedPose}, .isDirect = true};
+const Route kOverEdge{.poses = {kEdgePose}, .isDirect = true};
+const Route kToFold{.poses = {kFoldedPose}, .isDirect = true};
 
 }  // namespace
 
@@ -160,7 +161,7 @@ std::optional<Place::Plan> Place::check(
   bool isFree = m_arms.canMove(above, down, false) && m_arms.canMove(behind, up, false);
   std::ignore = m_scene.allowContact(side, false);
   auto overEdge = m_motions.jointsAt(kEdgePose, side, torsoAbove);
-  isFree = isFree && m_motions.isFree(kFoldedPose, kToSurface, side, torsoAbove) &&
+  isFree = isFree && m_motions.isFree(kCarryPose, kOverEdge, side, torsoAbove) &&
     m_arms.canMove(overEdge, targetOf(side, *joints), true);
   overEdge[fingerJoint(side)] = placement.opening;
   isFree = isFree && m_arms.canMove(overEdge, targetOf(side, lastPoint(*back)), true);
@@ -200,9 +201,13 @@ ManipulationOutcome Place::retreat(
     outcome = m_motions.moveTorso(plan.torsoAbove, shouldStop);
   }
   if (isDone(outcome)) {
-    outcome = m_motions.goAlong(kToFold, side, shouldStop);
+    outcome = m_motions.goAlong(kToBody, side, shouldStop);
   }
-  return outcome;
+  if (isDone(outcome)) {
+    // Not as close to the body as carry: if the table does not let it, it stays.
+    std::ignore = m_motions.goAlong(kToFold, side, shouldStop);
+  }
+  return shouldStop() ? makeOutcome(ManipulationOutcome::PREEMPTED, "canceled") : outcome;
 }
 
 }  // namespace justina_manipulation
