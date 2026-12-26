@@ -74,10 +74,11 @@ private:
   [[nodiscard]] std::optional<Plan> findPlan(
     const HeldObject & object, Side side, const Eigen::Vector3d & spot,
     const RobotPosture & posture, const ShouldStop & shouldStop, Outcome & outcome);
-  /// The whole way of one placement, or std::nullopt; outcome says if it was
-  /// because something is in the way.
+  /// The whole way of one placement, which leaves the object in `placed`, or
+  /// std::nullopt; outcome says if it was because something is in the way.
   [[nodiscard]] std::optional<Plan> check(
-    const Grasp & placement, Side side, double torso, double torsoAbove, Outcome & outcome);
+    const Box & placed, const Grasp & placement, Side side, double torso, double torsoAbove,
+    Outcome & outcome);
   /// To the surface, with the object still in the gripper.
   [[nodiscard]] Outcome lower(
     const Plan & plan, Side side, const OnStep & onStep, const ShouldStop & shouldStop);

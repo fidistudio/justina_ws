@@ -123,8 +123,8 @@ std::optional<Place::Plan> Place::findPlan(
       if (!isInReach(placement, shoulder)) {
         continue;
       }
-      if (auto plan = check(placement, side, torso, torsoAbove, outcome)) {
-        plan->object = {placement.frame * object.box.pose, object.box.size};
+      const Box placed{placement.frame * object.box.pose, object.box.size};
+      if (auto plan = check(placed, placement, side, torso, torsoAbove, outcome)) {
         return plan;
       }
     }
@@ -133,7 +133,8 @@ std::optional<Place::Plan> Place::findPlan(
 }
 
 std::optional<Place::Plan> Place::check(
-  const Grasp & placement, Side side, double torso, double torsoAbove, Outcome & outcome)
+  const Box & placed, const Grasp & placement, Side side, double torso, double torsoAbove,
+  Outcome & outcome)
 {
   // On the surface, the object touches it.
   std::ignore = m_scene.allowContact(side, true);
@@ -162,7 +163,7 @@ std::optional<Place::Plan> Place::check(
       ManipulationOutcome::PLAN_FAILED, "something is in the way of every place");
     return std::nullopt;
   }
-  return Plan{torsoAbove, torso, *joints, *back, {}};
+  return Plan{torsoAbove, torso, *joints, *back, placed};
 }
 
 ManipulationOutcome Place::lower(
