@@ -1,6 +1,6 @@
 # Contract 12: place the held object at a pose from PerceivePlacement.
-geometry_msgs/PoseStamped placement
-Arm arm
+geometry_msgs/PoseStamped[] placements  # the base of the object, best first; any of them will do
+Arm arm                                 # ANY: the one that holds something
 ---
 ManipulationOutcome outcome
 ---

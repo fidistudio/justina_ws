@@ -27,6 +27,7 @@
 #include "justina_bt_nodes/perceive_people_action.hpp"
 #include "justina_bt_nodes/perceive_placement_action.hpp"
 #include "justina_bt_nodes/pick_action.hpp"
+#include "justina_bt_nodes/place_action.hpp"
 #include "justina_bt_nodes/prepare_skill.hpp"
 #include "justina_bt_nodes/release_skill.hpp"
 #include "justina_bt_nodes/remember_person.hpp"
@@ -64,6 +65,8 @@ void registerNodes(
     std::ref(registry));
   factory.registerNodeType<PickAction>(
     "Pick", BT::RosNodeParams{node, "/manipulation/pick"}, std::ref(registry));
+  factory.registerNodeType<PlaceAction>(
+    "Place", BT::RosNodeParams{node, "/manipulation/place"}, std::ref(registry));
   factory.registerNodeType<NavigateToAction>(
     "NavigateTo", BT::RosNodeParams{node, "/navigate_to_pose"});
   factory.registerNodeType<ResolveLocation>(

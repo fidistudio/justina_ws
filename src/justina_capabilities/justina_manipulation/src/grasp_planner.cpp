@@ -41,6 +41,9 @@ constexpr double kMargin{0.005};      // to the surface under the object
 
 // What stands higher than this is taken from the front.
 constexpr double kTallHeight{0.08};
+constexpr double kDrop{0.005};  // m over the surface where the hand lets go
+// rad from the line between the shoulder and the object
+constexpr std::array kTurns{0.0, 0.3, -0.3, 0.6, -0.6};
 
 /// The angle of the fingers when they touch an object of that width. They
 /// are curved; between 4 and 9 cm this line is off by 1 mm.
@@ -88,7 +91,7 @@ void addFrontGrasps(const Box & object, const Vector3d & shoulder, std::vector<G
   }
 
   const double straight = std::atan2(center.y() - shoulder.y(), center.x() - shoulder.x());
-  for (const double turn : {0.0, 0.3, -0.3, 0.6, -0.6}) {
+  for (const double turn : kTurns) {
     const Vector3d level{std::cos(straight + turn), std::sin(straight + turn), 0.0};
     const Vector3d left = Vector3d::UnitZ().cross(level);
     const double depth = extentAlong(object, level);
@@ -145,6 +148,30 @@ std::vector<Grasp> planGrasps(const Box & object, const Vector3d & shoulder)
     addFrontGrasps(object, shoulder, grasps);
   }
   return grasps;
+}
+
+std::vector<Grasp> planPlacements(
+  const Box & held, double opening, const Vector3d & spot, const Vector3d & shoulder)
+{
+  // The hand seen from the object, which stands upright.
+  const Eigen::Isometry3d hand = held.pose.inverse();
+  const Vector3d approach = -hand.linear().col(2);
+  // Where the hand points, seen from above; if it points down, where its x does.
+  const bool isFromTop = approach.head<2>().norm() < 0.5;
+  const Vector3d heading = isFromTop ? Vector3d{hand.linear().col(0)} : approach;
+  const double straight = std::atan2(spot.y() - shoulder.y(), spot.x() - shoulder.x());
+  const Eigen::Translation3d center{spot + (0.5 * held.size.z() + kDrop) * Vector3d::UnitZ()};
+
+  std::vector<Grasp> placements;
+  for (const double turn : kTurns) {
+    const AngleAxisd rotation{
+      straight + turn - std::atan2(heading.y(), heading.x()), Vector3d::UnitZ()};
+    Grasp & placement = placements.emplace_back();
+    placement.frame = center * rotation * hand;
+    placement.approach = rotation * approach;
+    placement.opening = opening;
+  }
+  return placements;
 }
 
 }  // namespace justina_manipulation

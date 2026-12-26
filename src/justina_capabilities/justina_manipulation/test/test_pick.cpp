@@ -37,6 +37,7 @@ using moveit_msgs::action::ExecuteTrajectory;
 using moveit_msgs::action::MoveGroup;
 using moveit_msgs::msg::MoveItErrorCodes;
 using Pick = justina_interfaces::action::Pick;
+using Place = justina_interfaces::action::Place;
 
 namespace
 {
@@ -108,7 +109,10 @@ protected:
         (isDirect && m_isDirectBlocked) || m_blockedMotions-- > 0;
         result.error_code.val =
         isBlocked ? MoveItErrorCodes::PLANNING_FAILED : MoveItErrorCodes::SUCCESS;
-        m_hasMoved = m_hasMoved || (!isBlocked && !goal.planning_options.plan_only);
+        const bool isMotion = !isBlocked && !goal.planning_options.plan_only;
+        m_hasMoved = m_hasMoved || isMotion;
+        m_hasOpenedArm = m_hasOpenedArm ||
+        (isMotion && !isDirect && goal.request.group_name.starts_with("arm_"));
       });
     serve<ExecuteTrajectory>(
       "execute_trajectory", [](const auto &, auto & result) {
@@ -118,6 +122,7 @@ protected:
       serve<ParallelGripperCommand>(
         "gripper_" + side + "_controller/gripper_cmd", [this](const auto & goal, auto & result) {
           const double angle = goal.command.position.front();
+          m_isDirectBlocked = m_isDirectBlocked || (m_isBlockedOnceOpen && angle > 0.0);
           result.reached_goal = angle > 0.0;
           result.state.position = {angle > 0.0 ? angle : nextStop()};
         });
@@ -212,12 +217,30 @@ protected:
     return get(m_client->async_get_result(handle)).result->outcome;
   }
 
+  /// Leaves it a bit farther to the right.
+  ManipulationOutcome place()
+  {
+    Place::Goal goal;
+    auto & placement = goal.placements.emplace_back();
+    placement.header.frame_id = "base_footprint";
+    placement.pose.position.x = 0.5;
+    placement.pose.position.y = 0.1;
+    placement.pose.position.z = 0.75;
+    const auto handle = get(m_placeClient->async_send_goal(goal));
+    if (!handle) {
+      throw std::runtime_error{"rejected"};
+    }
+    return get(m_placeClient->async_get_result(handle)).result->outcome;
+  }
+
   std::shared_ptr<justina_manipulation::ManipulationServer> m_manipulation{
     std::make_shared<justina_manipulation::ManipulationServer>(
       rclcpp::NodeOptions{}.parameter_overrides({{"poses_file", POSES_FILE}}))};
   rclcpp::Node::SharedPtr m_robot{std::make_shared<rclcpp::Node>("fake_robot")};
   rclcpp_action::Client<Pick>::SharedPtr m_client{
     rclcpp_action::create_client<Pick>(m_robot, "manipulation/pick")};
+  rclcpp_action::Client<Place>::SharedPtr m_placeClient{
+    rclcpp_action::create_client<Place>(m_robot, "manipulation/place")};
   rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr m_joints{
     m_robot->create_publisher<sensor_msgs::msg::JointState>("joint_states", 1)};
   tf2_ros::StaticTransformBroadcaster m_transforms{*m_robot};
@@ -231,6 +254,8 @@ protected:
   std::atomic<int> m_blockedMotions{0};
   std::atomic<bool> m_isDirectBlocked{false};
   std::atomic<bool> m_hasMoved{false};
+  std::atomic<bool> m_hasOpenedArm{false};
+  std::atomic<bool> m_isBlockedOnceOpen{false};
   std::string m_blockedArm;
   rclcpp::executors::MultiThreadedExecutor m_executor{rclcpp::ExecutorOptions{}, 3};
   std::jthread m_spinner;
@@ -316,4 +341,52 @@ TEST_F(PickTest, SaysThatTheObjectIsOutOfReach)
   m_isInReach = false;
 
   EXPECT_EQ(pick().code, ManipulationOutcome::NO_IK);
+}
+
+TEST_F(PickTest, LeavesWhatItTook)
+{
+  ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
+
+  const auto outcome = place();
+
+  EXPECT_EQ(outcome.code, ManipulationOutcome::SUCCEEDED) << outcome.message;
+  EXPECT_EQ(outcome.arm_used, "left_arm");
+  EXPECT_EQ(place().code, ManipulationOutcome::GRASP_FAILED);  // it holds nothing now
+  EXPECT_EQ(pick(Arm::LEFT).code, ManipulationOutcome::SUCCEEDED);  // the arm is free
+}
+
+TEST_F(PickTest, KeepsTheObjectWhenThereIsNoWayToThePlace)
+{
+  ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
+  m_hasMoved = false;
+
+  m_isInReach = false;
+  EXPECT_EQ(place().code, ManipulationOutcome::NO_IK);
+  m_isInReach = true;
+  m_isDirectBlocked = true;
+  EXPECT_EQ(place().code, ManipulationOutcome::PLAN_FAILED);
+
+  EXPECT_FALSE(m_hasMoved);
+  EXPECT_EQ(pick(Arm::LEFT).code, ManipulationOutcome::ARM_BUSY);  // it still holds the can
+}
+
+TEST_F(PickTest, DoesNotOpenTheArmToComeBackFromThePlace)
+{
+  ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
+  m_isBlockedOnceOpen = true;
+
+  const auto outcome = place();
+
+  EXPECT_EQ(outcome.code, ManipulationOutcome::NOT_FOLDED) << outcome.message;
+  EXPECT_EQ(outcome.arm_used, "left_arm");
+  EXPECT_FALSE(m_hasOpenedArm);
+  EXPECT_EQ(place().code, ManipulationOutcome::GRASP_FAILED);  // it left the can
+}
+
+TEST_F(PickTest, NoticesThatTheObjectSlippedOnTheWayToThePlace)
+{
+  setStops({kAroundACan, kAroundACan, kAroundACan, 0.0});
+  ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
+
+  EXPECT_EQ(place().code, ManipulationOutcome::GRASP_FAILED);
 }

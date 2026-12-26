@@ -1,0 +1,119 @@
+<?xml version="1.0"?>
+<!--
+  Takes what a gripper holds to a piece of furniture, and leaves it there in any
+  free place that the arm reaches:
+
+    <include path="../subtrees/place_object.xml"/>
+    ...
+    <SubTree ID="CarryTo" goal="{place}"/>
+    <SubTree ID="PlaceObject" place="{place}" surface="-1.77;-2.15;0.75"
+             arm_used="{arm_used}"/>
+
+  CarryTo is Navigate, with its same pose, but with less than 2 m left the torso
+  goes up, even if it was still going down, and the arm holds the object against
+  the body (pose carry). On a way of less than 2 m the torso stays up. In front of the table there is
+  no room to do it: the object would meet the edge.
+
+  PlaceObject looks for room once it has stopped, because from afar other furniture
+  may look free. surface is where to look, a point x;y;z of the map, place is the
+  pose of the furniture and arm_used the arm that holds the object, from Pick.
+  perceive_placement has to be active.
+
+  If the arm does not reach any free place from there, or something is in its way,
+  nothing moves: then the robot goes in front of the best one, as to pick an
+  object (FaceObject), looks again and tries once more.
+
+  The arm goes and comes back close to the body. If it left the object and
+  something is in the way of folding, the head looks at that side, and only then
+  the arm opens. If PlaceObject fails, the gripper usually still holds the object:
+  /manipulation/status says so.
+-->
+<root BTCPP_format="4">
+  <include path="approach_object.xml"/>
+  <include path="look_beside.xml"/>
+
+  <BehaviorTree ID="CarryTo">
+    <Sequence>
+      <Script code="distance := 1000.0"/>
+      <Parallel success_count="1" failure_count="1">
+        <Parallel success_count="-1" failure_count="1">
+          <NavigateTo goal="{goal}" distance="{distance}"/>
+          <Sequence>
+            <!-- The route tells how far it is. On a short one the torso does not go down. -->
+            <RetryUntilSuccessful num_attempts="-1">
+              <Sequence>
+                <Sleep msec="200"/>
+                <ScriptCondition code="distance &lt; 1000.0"/>
+              </Sequence>
+            </RetryUntilSuccessful>
+            <Fallback>
+              <ScriptCondition code="distance &lt; 2.0"/>
+              <!-- As in Navigate, until it is close. -->
+              <Parallel success_count="1" failure_count="2">
+                <SubTree ID="WaitToArrive" distance="{distance}"/>
+                <ForceFailure>
+                  <MoveToNamedPose pose="navigate"/>
+                </ForceFailure>
+              </Parallel>
+            </Fallback>
+            <ForceSuccess>
+              <!-- Manipulation may still be stopping the other motion. -->
+              <RetryUntilSuccessful num_attempts="5">
+                <Sequence>
+                  <Sleep msec="1000"/>
+                  <MoveToNamedPose pose="carry"/>
+                </Sequence>
+              </RetryUntilSuccessful>
+            </ForceSuccess>
+          </Sequence>
+        </Parallel>
+        <SubTree ID="LookAhead"/>
+      </Parallel>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="PlaceObject">
+    <Fallback>
+      <SubTree ID="LookAndPlace" _autoremap="true"/>
+      <Sequence>
+        <!-- GRASP_FAILED or NOT_FOLDED: it does not hold the object any more. -->
+        <ScriptCondition code="is_seen &amp;&amp; code != 3 &amp;&amp; code != 8"/>
+        <Parallel success_count="1" failure_count="1">
+          <NavigateTo goal="{goal}"/>
+          <SubTree ID="KeepLookingAt" point="{position}"/>
+        </Parallel>
+        <SubTree ID="LookAndPlace" _autoremap="true"/>
+      </Sequence>
+    </Fallback>
+  </BehaviorTree>
+
+  <BehaviorTree ID="LookAndPlace">
+    <Sequence>
+      <Script code="is_seen := false; code := 0"/>
+      <RetryUntilSuccessful num_attempts="2">
+        <Sequence>
+          <!-- From so close the head may not tilt enough, but the camera still sees it. -->
+          <ForceSuccess>
+            <Gaze mode="look_at_point" point="{surface}"/>
+          </ForceSuccess>
+          <PerceivePlacement mode="free_space" candidates="{places}" position="{position}"/>
+        </Sequence>
+      </RetryUntilSuccessful>
+      <FaceObject place="{place}" position="{position}" arm_used="{arm_used}" pose="{goal}"
+                  beside="{beside}" _onSuccess="is_seen := true"/>
+      <Fallback>
+        <!-- MoveIt only avoids what the camera sees: the place and the side of the arm. -->
+        <Parallel success_count="1" failure_count="1">
+          <Place placements="{places}" arm_used="{arm_used}" code="{code}"/>
+          <SubTree ID="KeepLookingAt" point="{beside}"/>
+        </Parallel>
+        <Sequence>
+          <!-- NOT_FOLDED: it left the object. To open the arm, first look at its side. -->
+          <ScriptCondition code="code == 8"/>
+          <SubTree ID="LookBeside" arm_used="{arm_used}" arm="{arm}"/>
+          <MoveToNamedPose pose="navigate" arm="{arm}"/>
+        </Sequence>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+</root>
