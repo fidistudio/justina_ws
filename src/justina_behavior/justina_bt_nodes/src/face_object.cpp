@@ -37,42 +37,55 @@ constexpr double kMaxSide{0.22};
 // so the object stays in the image.
 constexpr double kBeside{0.15};
 
-/// Unit vector to the left of the robot.
-[[nodiscard]] geometry_msgs::msg::Point leftOf(const geometry_msgs::msg::PoseStamped & robot)
+/// Unit vector to the front of the robot.
+[[nodiscard]] geometry_msgs::msg::Point frontOf(const geometry_msgs::msg::PoseStamped & robot)
 {
   const auto & turn = robot.pose.orientation;
   const double yaw = 2.0 * std::atan2(turn.z, turn.w);
+  geometry_msgs::msg::Point front;
+  front.x = std::cos(yaw);
+  front.y = std::sin(yaw);
+  return front;
+}
+
+/// Unit vector to the left of the robot.
+[[nodiscard]] geometry_msgs::msg::Point leftOf(const geometry_msgs::msg::PoseStamped & robot)
+{
+  const auto front = frontOf(robot);
   geometry_msgs::msg::Point left;
-  left.x = -std::sin(yaw);
-  left.y = std::cos(yaw);
+  left.x = -front.y;
+  left.y = front.x;
   return left;
 }
 
-/// m from the middle of the robot to the object, positive to the left.
-[[nodiscard]] double sideOf(
-  const geometry_msgs::msg::Point & object, const geometry_msgs::msg::PoseStamped & robot)
+/// m from the middle of the robot to the object, along a direction.
+[[nodiscard]] double distanceAlong(
+  const geometry_msgs::msg::Point & direction, const geometry_msgs::msg::Point & object,
+  const geometry_msgs::msg::PoseStamped & robot)
 {
-  const auto left = leftOf(robot);
-  return (object.x - robot.pose.position.x) * left.x +
-         (object.y - robot.pose.position.y) * left.y;
+  return (object.x - robot.pose.position.x) * direction.x +
+         (object.y - robot.pose.position.y) * direction.y;
 }
 
 }  // namespace
 
 geometry_msgs::msg::PoseStamped poseFacing(
   const geometry_msgs::msg::Point & object, const geometry_msgs::msg::PoseStamped & place,
-  std::string_view arm)
+  std::string_view arm, double minDistance)
 {
   const auto left = leftOf(place);
-  const double side = sideOf(object, place);
+  const double side = distanceAlong(left, object, place);
   const double wanted =
     arm == "left_arm" ? std::clamp(side, kMinSide, kMaxSide) :
     arm == "right_arm" ? std::clamp(side, -kMaxSide, -kMinSide) :
     std::copysign(std::clamp(std::abs(side), kMinSide, kMaxSide), side);
 
+  const auto front = frontOf(place);
+  const double back = std::max(0.0, minDistance - distanceAlong(front, object, place));
+
   auto pose = place;
-  pose.pose.position.x += (side - wanted) * left.x;
-  pose.pose.position.y += (side - wanted) * left.y;
+  pose.pose.position.x += (side - wanted) * left.x - back * front.x;
+  pose.pose.position.y += (side - wanted) * left.y - back * front.y;
   return pose;
 }
 
@@ -80,7 +93,7 @@ geometry_msgs::msg::PointStamped pointBeside(
   const geometry_msgs::msg::PointStamped & object, const geometry_msgs::msg::PoseStamped & robot)
 {
   const auto left = leftOf(robot);
-  const double distance = std::copysign(kBeside, sideOf(object.point, robot));
+  const double distance = std::copysign(kBeside, distanceAlong(left, object.point, robot));
   auto beside = object;
   beside.point.x += distance * left.x;
   beside.point.y += distance * left.y;
@@ -98,6 +111,7 @@ BT::PortsList FaceObject::providedPorts()
     BT::InputPort<geometry_msgs::msg::PoseStamped>("place", "Where to stand at the furniture"),
     BT::InputPort<geometry_msgs::msg::PointStamped>("position", "Center of the object"),
     BT::InputPort<std::string>("arm_used", "", "left_arm or right_arm; empty = the nearest one"),
+    BT::InputPort<double>("min_distance", 0.0, "m to leave in front, up to the object"),
     BT::OutputPort<geometry_msgs::msg::PoseStamped>("pose", "Where to stand to take it"),
     BT::OutputPort<geometry_msgs::msg::PointStamped>("beside", "Where to look meanwhile"),
   };
@@ -114,7 +128,8 @@ BT::NodeStatus FaceObject::tick()
     return BT::NodeStatus::FAILURE;
   }
   const auto pose = poseFacing(
-    position->point, *place, getInput<std::string>("arm_used").value_or(""));
+    position->point, *place, getInput<std::string>("arm_used").value_or(""),
+    getInput<double>("min_distance").value_or(0.0));
   setOutput("pose", pose);
   setOutput("beside", pointBeside(*position, pose));
   return BT::NodeStatus::SUCCESS;

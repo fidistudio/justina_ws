@@ -46,7 +46,7 @@ public:
     NamedPoses poses);
 
   /// Called when a step begins: approach, grasp, lift or retreat.
-  using OnStep = std::function<void(const std::string &)>;
+  using OnStep = std::function<void(const std::string & step, Side side)>;
 
   /// Called when the gripper closes on the object, before lifting it. If it slips
   /// later, the outcome is GRASP_FAILED. Pick does not know the id of the object.

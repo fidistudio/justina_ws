@@ -631,8 +631,8 @@ to the pose `carry`, and if the whole way is shorter the torso does not go down.
 `PlaceObject` (`trees/subtrees/place_object.xml`), with the robot
 stopped, looks for room and leaves the object there, with the head turned a little to the
 side of the arm, as in `PickLooking`. If Place answers that the arm cannot get to any of
-the places, the robot moves in front of the best one with `FaceObject`, looks again and
-tries once more. The `carry_object` mission uses both,
+the places, the robot moves in front of the best one with `FaceObject`, 52 cm from it so
+that a tall object passes over the edge, looks again and tries once more. The `carry_object` mission uses both,
 through `LeaveObject` (`trees/subtrees/leave_object.xml`).
 
 ### MoveIt
@@ -673,7 +673,7 @@ BT nodes live in `justina_bt_nodes`:
 | `MoveToNamedPose pose arm` | takes the arms and the torso to a pose with the Manipulation Skill; outputs `code` |
 | `Pick object arm may_open_arm` | takes what `DetectObjects` found with the Manipulation Skill; outputs `arm_used`, `code` |
 | `Place placements arm` | leaves what a gripper holds in one of the `candidates` of `PerceivePlacement`, with the Manipulation Skill; outputs `arm_used`, `code` |
-| `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm, or of `arm_used`; outputs `pose`, and `beside`, a point next to the object on the side of that arm, for `Gaze` |
+| `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm, or of `arm_used`, and back until it is `min_distance` ahead; outputs `pose`, and `beside`, a point next to the object on the side of that arm, for `Gaze` |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
 
 A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`

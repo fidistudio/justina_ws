@@ -50,7 +50,7 @@ BT::PortsList PickAction::providedPorts()
       BT::InputPort<Detection>("object", "What to pick, from DetectObjects"),
       BT::InputPort<std::string>("arm", "any", "any, left or right"),
       BT::InputPort<bool>("may_open_arm", false, "To the side; look there before"),
-      BT::OutputPort<std::string>("arm_used", "left_arm or right_arm"),
+      BT::OutputPort<std::string>("arm_used", "left_arm or right_arm, as soon as it chooses"),
       BT::OutputPort<std::uint8_t>("code", "Code of ManipulationOutcome, 0 SUCCEEDED"),
   });
 }
@@ -72,6 +72,12 @@ bool PickAction::setGoal(Goal & goal)
   goal.arm.value = *arm;
   goal.may_open_arm = getInput<bool>("may_open_arm").value_or(false);
   return true;
+}
+
+BT::NodeStatus PickAction::onFeedback(const std::shared_ptr<const Feedback> feedback)
+{
+  setOutput("arm_used", feedback->arm_used);
+  return BT::NodeStatus::RUNNING;
 }
 
 BT::NodeStatus PickAction::onResultReceived(const WrappedResult & result)

@@ -21,7 +21,10 @@
 
   If the arm does not reach any free place from there, or something is in its way,
   nothing moves: then the robot goes in front of the best one, as to pick an
-  object (FaceObject), looks again and tries once more.
+  object (FaceObject), looks again and tries once more. A tall object needs 40 cm
+  up to the edge to pass over it, and the pose of the furniture may leave less,
+  because the robot never knows exactly where it is. So it stands 52 cm from the
+  place, which is some 10 cm inside the edge.
 
   The arm goes and comes back close to the body. If it left the object and
   something is in the way of folding, the head looks at that side, and only then
@@ -75,8 +78,8 @@
           <PerceivePlacement mode="free_space" candidates="{places}" position="{position}"/>
         </Sequence>
       </RetryUntilSuccessful>
-      <FaceObject place="{place}" position="{position}" arm_used="{arm_used}" pose="{goal}"
-                  beside="{beside}" _onSuccess="is_seen := true"/>
+      <FaceObject place="{place}" position="{position}" arm_used="{arm_used}" min_distance="0.52"
+                  pose="{goal}" beside="{beside}" _onSuccess="is_seen := true"/>
       <Fallback>
         <!-- MoveIt only avoids what the camera sees: the place and the side of the arm. -->
         <Parallel success_count="1" failure_count="1">

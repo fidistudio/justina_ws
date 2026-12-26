@@ -9,3 +9,4 @@ bool may_open_arm                    # to the side, where the camera has to look
 ManipulationOutcome outcome
 ---
 string step                          # approach, grasp, lift, retreat
+string arm_used                      # left_arm or right_arm

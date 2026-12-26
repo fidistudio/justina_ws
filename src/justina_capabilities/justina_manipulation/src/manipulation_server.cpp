@@ -61,18 +61,6 @@ constexpr auto kTransformTimeout = 1s;
   }
 }
 
-/// Tells the client of a Goal which step begins.
-template<class ActionT>
-[[nodiscard]] auto stepPublisher(
-  const std::shared_ptr<rclcpp_action::ServerGoalHandle<ActionT>> & goal)
-{
-  return [goal](const std::string & step) {
-           auto feedback = std::make_shared<typename ActionT::Feedback>();
-           feedback->step = step;
-           goal->publish_feedback(feedback);
-         };
-}
-
 }  // namespace
 
 ManipulationServer::ManipulationServer(const rclcpp::NodeOptions & options)
@@ -343,6 +331,12 @@ ManipulationOutcome ManipulationServer::pick(
       ManipulationOutcome::PLAN_FAILED, "no transform to the object or no joint states");
   }
 
+  const auto onStep = [&goal](const std::string & step, Side side) {
+      auto feedback = std::make_shared<PickAction::Feedback>();
+      feedback->step = step;
+      feedback->arm_used = toString(side) + "_arm";
+      goal->publish_feedback(feedback);
+    };
   std::optional<Side> taken;
   const auto onHeld = [this, &request, &taken](Side side, HeldObject object) {
       taken = side;
@@ -353,7 +347,7 @@ ManipulationOutcome ManipulationServer::pick(
   const auto sides =
     m_allocator.freeArms(toSide(request.arm), object->pose.translation().y());
   const auto outcome = m_pick->run(
-    *object, sides, *posture, request.may_open_arm, stepPublisher<PickAction>(goal), onHeld,
+    *object, sides, *posture, request.may_open_arm, onStep, onHeld,
     shouldStop);
   if (taken && outcome.code == ManipulationOutcome::GRASP_FAILED) {
     m_allocator.release(*taken);  // it slipped on the way
@@ -390,8 +384,13 @@ ManipulationOutcome ManipulationServer::place(
       m_allocator.release(side);
       publishStatus();
     };
+  const auto onStep = [&goal](const std::string & step) {
+      auto feedback = std::make_shared<PlaceAction::Feedback>();
+      feedback->step = step;
+      goal->publish_feedback(feedback);
+    };
   auto outcome = m_place->run(
-    *held, side, spots, *posture, stepPublisher<PlaceAction>(goal), onReleased, shouldStop);
+    *held, side, spots, *posture, onStep, onReleased, shouldStop);
   outcome.arm_used = toString(side) + "_arm";
   return outcome;
 }

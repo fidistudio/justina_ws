@@ -28,7 +28,7 @@
             <PrepareSkill skill="detect_objects" state="active"/>
             <Say template_key="plan.goto" slots="{goto_slots}"/>
             <SubTree ID="ApproachObject" place="{place}" surface="{surface}"
-                     query="{object}" position="{position}" beside="{beside}"/>
+                     query="{object}" position="{position}"/>
           </Parallel>
           <RetryUntilSuccessful num_attempts="2">
             <SubTree ID="LookAndTake" _autoremap="true"/>
@@ -46,12 +46,23 @@
 
   <BehaviorTree ID="LookAndTake">
     <Sequence>
+      <!-- It was seen on the move, so it may not be right there: then look at the table. -->
+      <Fallback>
+        <SubTree ID="LookAt" point="{position}" _autoremap="true"/>
+        <SubTree ID="LookAt" point="{surface}" _autoremap="true"/>
+      </Fallback>
+      <SubTree ID="PickLooking" object="{detected}" position="{position}" place="{place}"
+               arm_used="{arm_used}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="LookAt">
+    <Sequence>
       <!-- From so close the head may not tilt enough, but the camera still sees it. -->
       <ForceSuccess>
-        <Gaze mode="look_at_point" point="{position}"/>
+        <Gaze mode="look_at_point" point="{point}"/>
       </ForceSuccess>
       <DetectObjects queries="{object}" object="{detected}" position="{position}"/>
-      <SubTree ID="PickLooking" object="{detected}" beside="{beside}" arm_used="{arm_used}"/>
     </Sequence>
   </BehaviorTree>
 </root>

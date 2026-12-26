@@ -15,6 +15,7 @@
 #ifndef JUSTINA_BT_NODES__PICK_ACTION_HPP_
 #define JUSTINA_BT_NODES__PICK_ACTION_HPP_
 
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -51,6 +52,7 @@ public:
   static BT::PortsList providedPorts();
 
   bool setGoal(Goal & goal) override;
+  BT::NodeStatus onFeedback(const std::shared_ptr<const Feedback> feedback) override;
   BT::NodeStatus onResultReceived(const WrappedResult & result) override;
   BT::NodeStatus onFailure(BT::ActionNodeErrorCode error) override;
 };

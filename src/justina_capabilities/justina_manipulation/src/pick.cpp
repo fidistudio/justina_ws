@@ -57,7 +57,6 @@ ManipulationOutcome Pick::run(
   if (sides.empty()) {
     return makeOutcome(ManipulationOutcome::ARM_BUSY, "the arm already holds something");
   }
-  onStep("approach");
   const Route route = mayOpenArm ? kOpenRoute : kCloseRoute;
   auto outcome = makeOutcome(
     ManipulationOutcome::NO_IK, "no free arm can hold the object from where the robot is");
@@ -96,6 +95,7 @@ ManipulationOutcome Pick::run(
     RCLCPP_INFO(
       kLogger, "%s arm, torso at %.2f m and then at %.2f m",
       toString(plan.side).c_str(), plan.torsoAbove, plan.torso);
+    onStep("approach", plan.side);
     bool isHeld = false;
     outcome = grasp(
       plan, onStep, [&](Side side, const HeldObject & held) {
@@ -185,7 +185,7 @@ ManipulationOutcome Pick::grasp(
     outcome = m_arms.execute(reversed(plan.back), shouldStop);
   }
   if (isDone(outcome)) {
-    onStep("grasp");
+    onStep("grasp", plan.side);
     const auto angle = m_grippers.close(plan.side, shouldStop);
     if (shouldStop()) {
       // Nobody would know what is in the gripper.
@@ -251,7 +251,7 @@ ManipulationOutcome Pick::goInFront(const Plan & plan, const ShouldStop & should
 ManipulationOutcome Pick::carry(
   const Plan & plan, const OnStep & onStep, const ShouldStop & shouldStop)
 {
-  onStep("lift");
+  onStep("lift", plan.side);
   std::ignore = m_scene.attach(plan.side, plan.object);
   // First with the arm, which is fast, and then with the torso, which gives the
   // arm room to fold. If one of them cannot, the other may be enough.
@@ -268,7 +268,7 @@ ManipulationOutcome Pick::carry(
   // would still be an obstacle.
   m_scene.lookAgain(plan.object);
   const bool isLifted = checkGrasp(plan.side, shouldStop);
-  onStep("retreat");
+  onStep("retreat", plan.side);
   if (!isLifted) {
     m_scene.remove(plan.side);
   }

@@ -5,26 +5,27 @@
 
     <include path="../subtrees/pick_looking.xml"/>
     ...
-    <SubTree ID="PickLooking" object="{coke}" beside="{beside}"/>
+    <SubTree ID="PickLooking" object="{coke}" position="{position}" place="{place}"/>
 
-  object comes from DetectObjects and beside from FaceObject: next to the object,
-  on the side of the arm. The arm goes close to the body. If it cannot, the head
+  object and position come from DetectObjects, and place is the pose of the
+  furniture. The head looks next to the object, on the side of the arm that Pick
+  chooses (FaceObject): until Pick tells which one, the nearest to the object from
+  place. The arm goes close to the body. If it cannot, the head
   looks at that side, for MoveIt to know what is there, and only then the arm
   opens. It does the same if it holds the object and cannot bring it back.
 -->
 <root BTCPP_format="4">
-  <include path="approach_object.xml"/>
   <include path="look_beside.xml"/>
 
   <BehaviorTree ID="PickLooking">
     <Fallback>
-      <SubTree ID="PickBeside" object="{object}" beside="{beside}" arm="any"
+      <SubTree ID="PickBeside" object="{object}" position="{position}" place="{place}" arm="any"
                may_open_arm="false" arm_used="{arm_used}" code="{code}"/>
       <Sequence>
         <!-- PLAN_FAILED -->
         <ScriptCondition code="code == 2"/>
         <SubTree ID="LookBeside" arm_used="{arm_used}" arm="{arm}"/>
-        <SubTree ID="PickBeside" object="{object}" beside="{beside}" arm="{arm}"
+        <SubTree ID="PickBeside" object="{object}" position="{position}" place="{place}" arm="{arm}"
                  may_open_arm="true" arm_used="{arm_used}" code="{code}"/>
       </Sequence>
       <Sequence>
@@ -40,7 +41,16 @@
     <Parallel success_count="1" failure_count="1">
       <Pick object="{object}" arm="{arm}" may_open_arm="{may_open_arm}"
             arm_used="{arm_used}" code="{code}"/>
-      <SubTree ID="KeepLookingAt" point="{beside}"/>
+      <KeepRunningUntilFailure>
+        <Sequence>
+          <FaceObject place="{place}" position="{position}" arm_used="{arm_used}"
+                      beside="{beside}"/>
+          <ForceSuccess>
+            <Gaze mode="look_at_point" point="{beside}"/>
+          </ForceSuccess>
+          <Sleep msec="500"/>
+        </Sequence>
+      </KeepRunningUntilFailure>
     </Parallel>
   </BehaviorTree>
 </root>
