@@ -1,9 +1,10 @@
 # Inverse kinematics of each arm. The other groups have no tip to solve for.
-# Of 300 random reachable poses, pick_ik solved 96 % and KDL 91 % in this time
-# (89 % each in 0.05 s). Half of them take pick_ik less than 13 ms.
+# Of 300 random reachable poses, pick_ik solved 89 % in this time and 96 % in
+# 0.2 s; half of them in less than 13 ms. Pick asks for many poses that the arm
+# does not reach, and each one takes the whole time.
 arm_left: &arm
   kinematics_solver: pick_ik/PickIkPlugin
-  kinematics_solver_timeout: 0.2  # s
+  kinematics_solver_timeout: 0.05  # s
   mode: global
   position_threshold: 0.001     # m
   orientation_threshold: 0.01   # rad

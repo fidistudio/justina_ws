@@ -53,6 +53,7 @@ BT::PortsList DetectObjectsAction::providedPorts()
       BT::InputPort<bool>("want_attributes", false, "Also tell the color"),
       BT::InputPort<std::uint16_t>("max_results", 0, "Only the best ones; 0 = all"),
       BT::OutputPort<Detections>("detections", "Every object found, best first"),
+      BT::OutputPort<Detections::value_type>("object", "The best one, for Pick"),
       BT::OutputPort<geometry_msgs::msg::PointStamped>("position", "Center of the best one"),
       BT::OutputPort<std::string>("object_id", "Knowledge id of the best one"),
       BT::OutputPort<int>("count", "How many were found"),
@@ -80,6 +81,7 @@ BT::NodeStatus DetectObjectsAction::onResultReceived(const WrappedResult & resul
     return BT::NodeStatus::FAILURE;
   }
   const auto & best = detections.front();
+  setOutput("object", best);
   setOutput("position", centerOf(best));
   setOutput("object_id", best.detection.results.front().hypothesis.class_id);
   return BT::NodeStatus::SUCCESS;

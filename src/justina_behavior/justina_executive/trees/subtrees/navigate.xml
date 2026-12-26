@@ -16,12 +16,22 @@
   The head never makes it fail: if Gaze
   is not there, or something more important takes the head, it asks again
   every second. Halting Gaze at the end takes the head back to idle.
+
+  To do something before the robot arrives, WaitToArrive waits, in parallel,
+  until there are less than 2 m left. `distance` needs a value before:
+
+    <Script code="distance := 1000.0"/>
+    <Parallel success_count="-1" failure_count="1">
+      <SubTree ID="Navigate" goal="{goal}" distance="{distance}"/>
+      <Sequence>
+        <SubTree ID="WaitToArrive" distance="{distance}"/>
+        ...
 -->
 <root BTCPP_format="4">
   <BehaviorTree ID="Navigate">
     <Parallel success_count="1" failure_count="1">
       <Parallel success_count="-1" failure_count="1">
-        <NavigateTo goal="{goal}"/>
+        <NavigateTo goal="{goal}" distance="{distance}"/>
         <ForceSuccess>
           <MoveToNamedPose pose="navigate"/>
         </ForceSuccess>
@@ -35,5 +45,14 @@
         </Sequence>
       </KeepRunningUntilFailure>
     </Parallel>
+  </BehaviorTree>
+
+  <BehaviorTree ID="WaitToArrive">
+    <RetryUntilSuccessful num_attempts="-1">
+      <Sequence>
+        <Sleep msec="200"/>
+        <ScriptCondition code="distance &lt; 2.0"/>
+      </Sequence>
+    </RetryUntilSuccessful>
   </BehaviorTree>
 </root>

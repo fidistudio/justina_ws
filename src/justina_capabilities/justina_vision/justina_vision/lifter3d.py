@@ -24,6 +24,7 @@ import numpy as np
 _MIN_POINTS = 20  # fewer pixels with depth are not enough to place an object
 _EDGE = np.ones((3, 3), np.uint8)
 _SUPPORT_ROWS = 6  # pixels under an object that show what it stands on
+_MAX_HIDDEN = 0.05  # m of the lower part of an object that its upper part can hide
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,13 +43,17 @@ def lift(mask: np.ndarray, depth: np.ndarray, intrinsics: Intrinsics,
 
     The hidden back of the object is not guessed. From above, as the robot
     looks at a table, the top shows how deep it is; at eye level the box is
-    only as deep as the visible front.
+    only as deep as the visible front. The box does reach down to what is right
+    under the object, because from above an apple hides its lower half.
     """
     points = _points(mask, depth, intrinsics)
     if len(points) < _MIN_POINTS:
         return None
     points = points @ map_from_camera[:3, :3].T + map_from_camera[:3, 3]
     bottom, top = np.percentile(points[:, 2], (1, 99))
+    support = _support_height(mask, depth, intrinsics, map_from_camera)
+    if 0.0 < bottom - support < _MAX_HIDDEN:
+        bottom = support
     middle = points[:, :2].mean(axis=0)  # float32 is exact enough only near zero
     (x, y), (length, width), degrees = cv2.minAreaRect((points[:, :2] - middle).astype(np.float32))
     return Box3D(
@@ -76,6 +81,16 @@ def _points(mask: np.ndarray, depth: np.ndarray, intrinsics: Intrinsics) -> np.n
     y = (rows - intrinsics.cy) * z / intrinsics.fy
     points = np.column_stack((x, y, z))
     return points[np.isfinite(z)]
+
+
+def _support_height(mask: np.ndarray, depth: np.ndarray, intrinsics: Intrinsics,
+                    map_from_camera: np.ndarray) -> float:
+    """Return the height in the map of what is right under the object; NaN if unknown."""
+    rows, columns = np.nonzero(mask)
+    row, column = rows.max() + (1 + _SUPPORT_ROWS) / 2, (columns.min() + columns.max()) / 2
+    ray = ((column - intrinsics.cx) / intrinsics.fx, (row - intrinsics.cy) / intrinsics.fy, 1.0)
+    below = np.multiply(ray, _support_depth(mask, depth))
+    return float(map_from_camera[2, :3] @ below + map_from_camera[2, 3])
 
 
 def _support_depth(mask: np.ndarray, depth: np.ndarray) -> float:

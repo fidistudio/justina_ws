@@ -1,0 +1,7 @@
+# Pilz asks for them when it starts, but Justina only uses its PTP motions, which
+# take the limits of the joints (joint_limits.yaml).
+cartesian_limits:
+  max_trans_vel: 0.5   # m/s
+  max_trans_acc: 1.0   # m/s^2
+  max_trans_dec: -1.0  # m/s^2
+  max_rot_vel: 1.0     # rad/s

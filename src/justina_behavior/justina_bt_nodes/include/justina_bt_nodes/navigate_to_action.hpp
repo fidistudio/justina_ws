@@ -16,6 +16,7 @@
 #ifndef JUSTINA_BT_NODES__NAVIGATE_TO_ACTION_HPP_
 #define JUSTINA_BT_NODES__NAVIGATE_TO_ACTION_HPP_
 
+#include <memory>
 #include <string>
 
 #include "geometry_msgs/msg/pose_stamped.hpp"
@@ -38,7 +39,7 @@ namespace justina_bt_nodes
 /// Drives the base to a pose with Nav2 (nav2_msgs/NavigateToPose).
 ///
 ///   <NavigateTo goal="2.0;-1.2;0.0"/>
-///   <NavigateTo goal="{pose}"/>
+///   <NavigateTo goal="{pose}" distance="{distance}"/>
 ///
 /// Navigation is not prepared on demand: Nav2's own lifecycle manager starts
 /// it with the robot, so this is a plain DrainedActionNode.
@@ -51,6 +52,7 @@ public:
   static BT::PortsList providedPorts();
 
   bool setGoal(Goal & goal) override;
+  BT::NodeStatus onFeedback(const std::shared_ptr<const Feedback> feedback) override;
   BT::NodeStatus onResultReceived(const WrappedResult & result) override;
   BT::NodeStatus onFailure(
     BT::ActionNodeErrorCode error, const std::optional<WrappedResult> & result) override;

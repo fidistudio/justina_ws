@@ -23,6 +23,7 @@ add_library(${PROJECT_NAME} SHARED
   src/navigate_to_action.cpp
   src/perceive_people_action.cpp
   src/perceive_placement_action.cpp
+  src/pick_action.cpp
   src/prepare_skill.cpp
   src/register_nodes.cpp
   src/release_skill.cpp

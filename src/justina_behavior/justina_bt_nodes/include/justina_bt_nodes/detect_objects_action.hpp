@@ -33,6 +33,7 @@ namespace justina_bt_nodes
 /// Looks once for objects with the DetectObjects Skill (/perception/detect_objects).
 ///
 ///   <DetectObjects queries="coke" position="{coke}"/>
+///   <DetectObjects queries="coke" object="{coke}"/>
 ///   <DetectObjects queries="drinks;snacks" detections="{objects}" count="{count}"/>
 ///
 /// SUCCESS only when it finds something; otherwise FAILURE, with the code on

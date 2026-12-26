@@ -24,6 +24,7 @@
 #include "justina_bt_nodes/navigate_to_action.hpp"
 #include "justina_bt_nodes/perceive_people_action.hpp"
 #include "justina_bt_nodes/perceive_placement_action.hpp"
+#include "justina_bt_nodes/pick_action.hpp"
 #include "justina_bt_nodes/say_action.hpp"
 
 using justina_bt_nodes::gazeModeFromString;
@@ -119,6 +120,21 @@ TEST(CenterOf, KeepsTheFrameOfTheDetection)
   EXPECT_EQ(center.header.frame_id, "map");
   EXPECT_DOUBLE_EQ(center.point.x, 2.0);
   EXPECT_DOUBLE_EQ(center.point.z, 0.8);
+}
+
+TEST(PickGoal, TakesTheObjectOfTheDetection)
+{
+  justina_interfaces::msg::Detection detection;
+  detection.detection.header.frame_id = "map";
+  detection.detection.results.emplace_back().hypothesis.class_id = "coke";
+  detection.detection.bbox.center.position.x = 2.0;
+  detection.detection.bbox.size.z = 0.12;
+
+  const auto goal = justina_bt_nodes::pickGoalOf(detection);
+  EXPECT_EQ(goal.object_id, "coke");
+  EXPECT_EQ(goal.object_pose.header.frame_id, "map");
+  EXPECT_DOUBLE_EQ(goal.object_pose.pose.position.x, 2.0);
+  EXPECT_DOUBLE_EQ(goal.object_size.z, 0.12);
 }
 
 TEST(PeopleMode, ReadsTheNames)

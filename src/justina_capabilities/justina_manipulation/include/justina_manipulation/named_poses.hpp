@@ -26,6 +26,21 @@ namespace justina_manipulation
 /// Which arms a Goal is about.
 enum class Side { Both, Left, Right };
 
+/// "left" or "right", as in the names of links, joints and controllers.
+[[nodiscard]] inline std::string toString(Side side)
+{
+  return side == Side::Left ? "left" : "right";
+}
+
+/// Where the gripper holds things: it advances along -z and closes along y.
+[[nodiscard]] inline std::string graspingFrame(Side side)
+{
+  return "gripper_" + toString(side) + "_grasping_frame";
+}
+
+/// Every pose of this package is in this frame: z up, x to the front.
+constexpr auto kBaseFrame = "base_footprint";
+
 /// Joint name -> position, in metres for the torso and radians for the rest.
 using JointPositions = std::map<std::string, double>;
 

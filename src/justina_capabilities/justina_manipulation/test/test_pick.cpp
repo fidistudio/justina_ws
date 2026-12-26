@@ -1,0 +1,287 @@
+// Copyright 2026 Fidel Martinez
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+#include <gtest/gtest.h>
+
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <deque>
+#include <future>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "justina_manipulation/manipulation_server.hpp"
+#include "tf2_ros/static_transform_broadcaster.hpp"
+
+using namespace std::chrono_literals;
+using control_msgs::action::ParallelGripperCommand;
+using justina_interfaces::msg::Arm;
+using justina_interfaces::msg::ManipulationOutcome;
+using moveit_msgs::action::ExecuteTrajectory;
+using moveit_msgs::action::MoveGroup;
+using moveit_msgs::msg::MoveItErrorCodes;
+using Pick = justina_interfaces::action::Pick;
+
+namespace
+{
+
+constexpr double kAroundACan{0.25};  // rad of the fingers
+
+/// ManipulationServer with a robot that reaches everything and moves at once.
+/// Its fingers stop at the angles that the test says.
+class PickTest : public ::testing::Test
+{
+protected:
+  static void SetUpTestSuite() {rclcpp::init(0, nullptr);}
+  static void TearDownTestSuite() {rclcpp::shutdown();}
+
+  PickTest()
+  {
+    serveMotions();
+    serveMoveIt();
+    publishPosture();
+    m_executor.add_node(m_manipulation->get_node_base_interface());
+    m_executor.add_node(m_robot);
+    m_spinner = std::jthread{[this] {m_executor.spin();}};
+  }
+
+  ~PickTest() override {m_executor.cancel();}
+
+  void SetUp() override
+  {
+    m_manipulation->configure();
+    m_manipulation->activate();
+    ASSERT_TRUE(m_client->wait_for_action_server(5s));
+  }
+
+  /// An Action server that answers every Goal at once.
+  template<class ActionT, class Answer>
+  void serve(const std::string & name, Answer answer)
+  {
+    using Handle = std::shared_ptr<rclcpp_action::ServerGoalHandle<ActionT>>;
+    m_servers.push_back(
+      rclcpp_action::create_server<ActionT>(
+        m_robot, name,
+        [](const rclcpp_action::GoalUUID &, std::shared_ptr<const typename ActionT::Goal>) {
+          return rclcpp_action::GoalResponse::ACCEPT_AND_EXECUTE;
+        },
+        [](const Handle &) {return rclcpp_action::CancelResponse::ACCEPT;},
+        [answer](const Handle & handle) {
+          auto result = std::make_shared<typename ActionT::Result>();
+          answer(*handle->get_goal(), *result);
+          handle->succeed(result);
+        }));
+  }
+
+  template<class ServiceT, class Answer>
+  void answer(const std::string & name, Answer answer)
+  {
+    m_services.push_back(
+      m_robot->create_service<ServiceT>(
+        name,
+        [answer](const typename ServiceT::Request::SharedPtr,
+        typename ServiceT::Response::SharedPtr response) {answer(*response);}));
+  }
+
+  void serveMotions()
+  {
+    serve<MoveGroup>(
+      "move_action", [this](const auto &, auto & result) {
+        result.error_code.val =
+        m_blockedMotions-- > 0 ? MoveItErrorCodes::PLANNING_FAILED : MoveItErrorCodes::SUCCESS;
+      });
+    serve<ExecuteTrajectory>(
+      "execute_trajectory", [](const auto &, auto & result) {
+        result.error_code.val = MoveItErrorCodes::SUCCESS;
+      });
+    for (const std::string side : {"left", "right"}) {
+      serve<ParallelGripperCommand>(
+        "gripper_" + side + "_controller/gripper_cmd", [this](const auto & goal, auto & result) {
+          const double angle = goal.command.position.front();
+          result.reached_goal = angle > 0.0;
+          result.state.position = {angle > 0.0 ? angle : nextStop()};
+        });
+    }
+  }
+
+  void serveMoveIt()
+  {
+    answer<moveit_msgs::srv::GetPositionIK>(
+      "compute_ik", [this](auto & response) {
+        response.solution.joint_state.name = {"arm_left_1_joint", "arm_right_1_joint"};
+        response.solution.joint_state.position = {0.1, 0.1};
+        response.error_code.val =
+        m_isInReach ? MoveItErrorCodes::SUCCESS : MoveItErrorCodes::NO_IK_SOLUTION;
+      });
+    answer<moveit_msgs::srv::GetCartesianPath>(
+      "compute_cartesian_path", [](auto & response) {
+        response.solution.joint_trajectory.points.resize(1);
+        response.fraction = 1.0;
+      });
+    answer<moveit_msgs::srv::GetPlanningScene>("get_planning_scene", [](auto &) {});
+    answer<moveit_msgs::srv::ApplyPlanningScene>(
+      "apply_planning_scene", [](auto & response) {response.success = true;});
+    answer<std_srvs::srv::Empty>("clear_octomap", [](auto &) {});
+  }
+
+  void publishPosture()
+  {
+    std::vector<geometry_msgs::msg::TransformStamped> transforms;
+    for (const auto & [side, y] : {std::pair{"left", 0.22}, std::pair{"right", -0.22}}) {
+      auto & shoulder = transforms.emplace_back();
+      shoulder.header.frame_id = "base_footprint";
+      shoulder.child_frame_id = std::string{"arm_"} + side + "_1_link";
+      shoulder.transform.translation.y = y;
+      shoulder.transform.translation.z = 0.85;
+    }
+    m_transforms.sendTransform(transforms);
+    m_jointTimer = m_robot->create_wall_timer(
+      20ms, [this] {
+        sensor_msgs::msg::JointState joints;
+        joints.name = {"torso_joint", "gripper_left_left_finger_joint"};
+        joints.position = {0.0, m_leftFinger};
+        m_joints->publish(joints);
+      });
+  }
+
+  /// The last angle stays: the fingers keep pressing.
+  double nextStop()
+  {
+    const std::scoped_lock lock{m_mutex};
+    const double angle = m_stops.front();
+    if (m_stops.size() > 1) {
+      m_stops.pop_front();
+    }
+    m_leftFinger = angle;
+    return angle;
+  }
+
+  void setStops(std::deque<double> angles)
+  {
+    const std::scoped_lock lock{m_mutex};
+    m_stops = std::move(angles);
+  }
+
+  template<class Future>
+  static auto get(Future future)
+  {
+    if (future.wait_for(15s) != std::future_status::ready) {
+      throw std::runtime_error{"no answer"};
+    }
+    return future.get();
+  }
+
+  /// Picks a can on the left of the robot.
+  ManipulationOutcome pick(std::uint8_t arm = Arm::ANY)
+  {
+    std::this_thread::sleep_for(100ms);  // the posture arrives
+    Pick::Goal goal;
+    goal.object_id = "coke";
+    goal.object_pose.header.frame_id = "base_footprint";
+    goal.object_pose.pose.position.x = 0.5;
+    goal.object_pose.pose.position.y = 0.2;
+    goal.object_pose.pose.position.z = 0.81;
+    goal.object_size.x = goal.object_size.y = 0.065;
+    goal.object_size.z = 0.12;
+    goal.arm.value = arm;
+    const auto handle = get(m_client->async_send_goal(goal));
+    if (!handle) {
+      throw std::runtime_error{"rejected"};
+    }
+    return get(m_client->async_get_result(handle)).result->outcome;
+  }
+
+  std::shared_ptr<justina_manipulation::ManipulationServer> m_manipulation{
+    std::make_shared<justina_manipulation::ManipulationServer>(
+      rclcpp::NodeOptions{}.parameter_overrides({{"poses_file", POSES_FILE}}))};
+  rclcpp::Node::SharedPtr m_robot{std::make_shared<rclcpp::Node>("fake_robot")};
+  rclcpp_action::Client<Pick>::SharedPtr m_client{
+    rclcpp_action::create_client<Pick>(m_robot, "manipulation/pick")};
+  rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr m_joints{
+    m_robot->create_publisher<sensor_msgs::msg::JointState>("joint_states", 1)};
+  tf2_ros::StaticTransformBroadcaster m_transforms{*m_robot};
+  rclcpp::TimerBase::SharedPtr m_jointTimer;
+  std::vector<rclcpp_action::ServerBase::SharedPtr> m_servers;
+  std::vector<rclcpp::ServiceBase::SharedPtr> m_services;
+  std::mutex m_mutex;
+  std::deque<double> m_stops{kAroundACan};
+  std::atomic<double> m_leftFinger{0.0};
+  std::atomic<bool> m_isInReach{true};
+  std::atomic<int> m_blockedMotions{0};
+  rclcpp::executors::MultiThreadedExecutor m_executor{rclcpp::ExecutorOptions{}, 3};
+  std::jthread m_spinner;
+};
+
+}  // namespace
+
+TEST_F(PickTest, TakesTheObjectWithTheNearestArm)
+{
+  const auto outcome = pick();
+
+  EXPECT_EQ(outcome.code, ManipulationOutcome::SUCCEEDED) << outcome.message;
+  EXPECT_EQ(outcome.arm_used, "left_arm");
+  EXPECT_EQ(pick(Arm::LEFT).code, ManipulationOutcome::ARM_BUSY);  // it holds the can
+}
+
+TEST_F(PickTest, SaysThatTheGripperClosedOnNothing)
+{
+  setStops({0.0});
+
+  EXPECT_EQ(pick().code, ManipulationOutcome::GRASP_FAILED);
+  setStops({kAroundACan});
+  EXPECT_EQ(pick(Arm::LEFT).code, ManipulationOutcome::SUCCEEDED);  // the arm is free
+}
+
+TEST_F(PickTest, SaysThatTheGripperDoesNotMove)
+{
+  setStops({1.0});
+
+  EXPECT_EQ(pick().code, ManipulationOutcome::GRASP_FAILED);
+}
+
+TEST_F(PickTest, NoticesThatTheObjectSlipped)
+{
+  setStops({kAroundACan, 0.0});  // while lifting
+  EXPECT_EQ(pick().code, ManipulationOutcome::GRASP_FAILED);
+
+  setStops({kAroundACan, kAroundACan, 0.0});  // while folding the arm
+  EXPECT_EQ(pick().code, ManipulationOutcome::GRASP_FAILED);
+
+  setStops({kAroundACan});
+  EXPECT_EQ(pick(Arm::LEFT).code, ManipulationOutcome::SUCCEEDED);  // the arm is free
+}
+
+TEST_F(PickTest, TriesAnotherGraspWhenTheWayIsBlocked)
+{
+  m_blockedMotions = 1;
+  EXPECT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
+}
+
+TEST_F(PickTest, GivesUpWhenEveryWayIsBlocked)
+{
+  m_blockedMotions = 1000;
+  EXPECT_EQ(pick().code, ManipulationOutcome::PLAN_FAILED);
+}
+
+TEST_F(PickTest, SaysThatTheObjectIsOutOfReach)
+{
+  m_isInReach = false;
+
+  EXPECT_EQ(pick().code, ManipulationOutcome::NO_IK);
+}

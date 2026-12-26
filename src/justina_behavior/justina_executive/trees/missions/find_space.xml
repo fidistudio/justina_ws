@@ -30,7 +30,7 @@
 
   <BehaviorTree ID="LookForRoom">
     <Sequence>
-      <Gaze mode="look_at_point" point="-0.6;-2.35;0.8"/>
+      <Gaze mode="look_at_point" point="-0.6;-2.05;0.8"/>
       <Fallback>
         <PerceivePlacement mode="next_to_category" category="drinks" position="{place}"/>
         <ForceFailure>

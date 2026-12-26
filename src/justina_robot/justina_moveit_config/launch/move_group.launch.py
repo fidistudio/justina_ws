@@ -23,7 +23,15 @@ from moveit_configs_utils import MoveItConfigsBuilder
 
 def generate_launch_description() -> LaunchDescription:
     moveit_config = (
-        MoveItConfigsBuilder('justina').planning_pipelines(pipelines=['ompl']).to_moveit_configs())
+        MoveItConfigsBuilder('justina')
+        # Pilz moves the joints straight to their target, always the same way.
+        .planning_pipelines(
+            default_planning_pipeline='ompl',
+            pipelines=['ompl', 'pilz_industrial_motion_planner'])
+        .pilz_cartesian_limits()
+        .sensors_3d()
+        .to_moveit_configs()
+    )
     return LaunchDescription([
         DeclareLaunchArgument('use_sim_time', default_value='false',
                               description='Use the Gazebo clock'),
@@ -34,6 +42,21 @@ def generate_launch_description() -> LaunchDescription:
                 moveit_config.to_dict(),
                 {
                     'use_sim_time': LaunchConfiguration('use_sim_time'),
+                    # A frame that stays while the robot drives.
+                    'octomap_frame': 'odom',
+                    'octomap_resolution': 0.02,  # m
+                    # m around the robot, only against what is not the robot: the
+                    # camera and the arms are not exact.
+                    'robot_description_planning.default_robot_padding': 0.02,
+                    # The controllers settle up to 0.02 rad away from the end of a
+                    # trajectory and take up to 1 s to do it (controllers.yaml).
+                    'trajectory_execution.allowed_start_tolerance': 0.03,
+                    'trajectory_execution.allowed_goal_duration_margin': 1.5,
+                    # Rounds the corners of the plans less, closer to what was checked.
+                    'ompl.path_tolerance': 0.03,
+                    # Checks the arms and the torso together every 3 cm of joint motion or
+                    # so: with the default it goes through the corners of the body.
+                    'ompl.upper_body.longest_valid_segment_fraction': 0.002,
                     # For RViz and for whoever plans without these files.
                     'publish_robot_description_semantic': True,
                 },

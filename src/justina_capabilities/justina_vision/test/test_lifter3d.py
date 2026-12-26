@@ -72,6 +72,15 @@ def test_background_inside_the_mask_does_not_stretch_the_box():
     assert box.center == pytest.approx(center, abs=0.015)
 
 
+def test_the_box_reaches_down_to_the_table():
+    pose = camera_looking_down(40)
+    # Its lower 4 cm are not seen, as under the belly of an apple.
+    depth, mask = render_box(pose, (0.8, 0.0, 0.81), (0.08, 0.08, 0.04))
+    box = lift(mask, depth, INTRINSICS, pose)
+    assert box.center[2] - box.size[2] / 2 == pytest.approx(TABLE_Z, abs=0.01)
+    assert box.center[2] + box.size[2] / 2 == pytest.approx(0.83, abs=0.01)
+
+
 def test_glass_takes_the_depth_of_its_support():
     center, size = (0.8, 0.0, 0.80), (0.07, 0.07, 0.10)
     pose = camera_looking_down(40)
