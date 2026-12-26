@@ -79,9 +79,8 @@ private:
   {
     Box object;
     Side side;
-    double torso;
-    double torsoToCarry;
-    bool hasToMoveTorso;
+    double torsoAbove;  // m, to pass over the edge, on the way there and back
+    double torso;       // m, to take it
     Grasp grasp;
     moveit_msgs::msg::RobotTrajectory back;  // from the grasp to the front of the object
     Route route;
@@ -96,9 +95,10 @@ private:
   [[nodiscard]] std::optional<moveit_msgs::msg::RobotTrajectory> findLine(
     const Route & route, const Box & object, const Candidate & candidate);
   /// Whether nothing is in the way from the end of the route to the front of the
-  /// object, with the gripper open.
+  /// object, with the gripper open, and then of the torso.
   [[nodiscard]] bool canGoInFront(
-    const Route & route, const Candidate & candidate, const JointPositions & before);
+    const Route & route, const Candidate & candidate, double torsoAbove,
+    const JointPositions & before);
   [[nodiscard]] Outcome grasp(
     const Plan & plan, const OnStep & onStep, const OnHeld & onHeld,
     const ShouldStop & shouldStop);

@@ -569,13 +569,16 @@ edge of the table with the elbow closed (pose `over_edge`), and against the body
 is the same motion. If something is in the way, OMPL looks for another way to the same
 pose, which may tilt the object, and the log says so. The object takes its estimated size
 plus 2 cm around, and a flat box takes the place of the part of the table that the arm
-hides from the camera. What is taken with the hand tilted ends tilted, so do not use it
-with an open drink.
+hides from the camera. What stands up is always taken with the hand level, as in those
+poses: held with the hand tilted, it turned on the way and fell when Place left it. If the
+arm cannot bring the object back, Pick answers `NOT_FOLDED` and `PickLooking` looks at
+that side before looking for another way.
 
 The arm moves best with the shoulder about 25 cm above the object: for a table, with the
 torso at about 20 cm. The farther the object, the lower the shoulder has to be, so Pick
-goes down in steps of 5 cm until one arm reaches; the log says from where to where. The
-torso stays up at the end, and the `Navigate` subtree lowers it.
+tries heights in steps of 5 cm until one arm reaches. The hand always passes over the edge
+with the torso up, and only in front of the object the torso goes down to that height; the
+log says both. The torso stays up at the end, and the `Navigate` subtree lowers it.
 Canceling leaves the arm where it is: fold it (`navigate`) before driving.
 The `pick_object` mission of the [executive](#executive) uses it.
 

@@ -64,4 +64,39 @@
       </Sequence>
     </RetryUntilSuccessful>
   </BehaviorTree>
+
+  <!-- WaitToArrive with the arms folded and the torso down, in parallel with
+       NavigateTo. On a way of less than 2 m nothing moves: the torso is slow. -->
+  <BehaviorTree ID="FoldUntilNear">
+    <Sequence>
+      <!-- The route tells how far it is. -->
+      <RetryUntilSuccessful num_attempts="-1">
+        <Sequence>
+          <Sleep msec="200"/>
+          <ScriptCondition code="distance &lt; 1000.0"/>
+        </Sequence>
+      </RetryUntilSuccessful>
+      <Fallback>
+        <ScriptCondition code="distance &lt; 2.0"/>
+        <Parallel success_count="1" failure_count="2">
+          <SubTree ID="WaitToArrive" distance="{distance}"/>
+          <ForceFailure>
+            <MoveToNamedPose pose="navigate"/>
+          </ForceFailure>
+        </Parallel>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- After FoldUntilNear, when Manipulation may still be stopping. It never fails. -->
+  <BehaviorTree ID="GetReady">
+    <ForceSuccess>
+      <RetryUntilSuccessful num_attempts="5">
+        <Sequence>
+          <Sleep msec="1000"/>
+          <MoveToNamedPose pose="{pose}"/>
+        </Sequence>
+      </RetryUntilSuccessful>
+    </ForceSuccess>
+  </BehaviorTree>
 </root>

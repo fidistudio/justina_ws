@@ -62,7 +62,7 @@ ManipulationOutcome Pick::run(
   auto outcome = makeOutcome(
     ManipulationOutcome::NO_IK, "no free arm can hold the object from where the robot is");
   const double surface = object.pose.translation().z() - 0.5 * object.size.z();
-  double torso = posture.torso;
+  const double torsoToPass = torsoToCarry(posture, surface);
   int tries = 0;
   std::map<std::pair<Side, double>, bool> areFree;
   for (const Candidate & candidate : listCandidates(object, sides, posture)) {
@@ -70,15 +70,16 @@ ManipulationOutcome Pick::run(
       outcome = makeOutcome(ManipulationOutcome::PREEMPTED, "canceled");
       break;
     }
-    const auto [free, isNew] = areFree.try_emplace({candidate.side, candidate.torso}, false);
+    const double torsoAbove = std::max(candidate.torso, torsoToPass);
+    const auto [free, isNew] = areFree.try_emplace({candidate.side, torsoAbove}, false);
     if (isNew) {
-      free->second = m_motions.isFree(kFoldedPose, route, candidate.side, candidate.torso);
+      free->second = m_motions.isFree(kFoldedPose, route, candidate.side, torsoAbove);
     }
     const auto back =
       free->second ? findLine(route, object, candidate) : std::optional<RobotTrajectory>{};
     // Look for the whole way before moving anything.
     const bool isBlocked = !free->second ||
-      (back && !canGoInFront(route, candidate, lastPoint(*back)));
+      (back && !canGoInFront(route, candidate, torsoAbove, lastPoint(*back)));
     if (isBlocked && outcome.code == ManipulationOutcome::NO_IK) {
       outcome = makeOutcome(
         ManipulationOutcome::PLAN_FAILED, mayOpenArm ?
@@ -91,11 +92,10 @@ ManipulationOutcome Pick::run(
       continue;
     }
     const Plan plan{
-      object, candidate.side, candidate.torso, torsoToCarry(posture, surface),
-      std::abs(candidate.torso - torso) > kSameHeight, candidate.grasp, *back, route};
+      object, candidate.side, torsoAbove, candidate.torso, candidate.grasp, *back, route};
     RCLCPP_INFO(
-      kLogger, "%s arm, torso from %.2f to %.2f m",
-      toString(plan.side).c_str(), torso, plan.torso);
+      kLogger, "%s arm, torso at %.2f m and then at %.2f m",
+      toString(plan.side).c_str(), plan.torsoAbove, plan.torso);
     bool isHeld = false;
     outcome = grasp(
       plan, onStep, [&](Side side, const HeldObject & held) {
@@ -110,7 +110,6 @@ ManipulationOutcome Pick::run(
       break;
     }
     RCLCPP_WARN(kLogger, "%s: trying another grasp", outcome.message.c_str());
-    torso = candidate.torso;
   }
   m_scene.removeSurface();
   return outcome;
@@ -159,14 +158,22 @@ std::optional<RobotTrajectory> Pick::findLine(
 }
 
 bool Pick::canGoInFront(
-  const Route & route, const Candidate & candidate, const JointPositions & before)
+  const Route & route, const Candidate & candidate, double torsoAbove,
+  const JointPositions & before)
 {
   const auto & [side, torso, grasp] = candidate;
   // Until the last centimetres the gripper avoids the object as anything else.
   std::ignore = m_scene.allowContact(side, false);
-  auto joints = m_motions.jointsAt(route.poses.back(), side, torso);
+  auto joints = m_motions.jointsAt(route.poses.back(), side, torsoAbove);
   joints[fingerJoint(side)] = grasp.opening;
-  return m_arms.canMove(joints, targetOf(side, before), route.isDirect);
+  if (!m_arms.canMove(joints, targetOf(side, before), route.isDirect)) {
+    return false;
+  }
+  for (const auto & [joint, position] : before) {
+    joints[joint] = position;
+  }
+  return m_arms.canMove(
+    joints, {.group = "torso", .positions = {{kTorsoJoint, torso}}}, false);
 }
 
 ManipulationOutcome Pick::grasp(
@@ -215,10 +222,8 @@ ManipulationOutcome Pick::grasp(
 ManipulationOutcome Pick::goInFront(const Plan & plan, const ShouldStop & shouldStop)
 {
   // The torso first, with the arm folded: it is slow and both arms share it.
-  if (plan.hasToMoveTorso) {
-    if (const auto outcome = m_motions.moveTorso(plan.torso, shouldStop); !isDone(outcome)) {
-      return outcome;
-    }
+  if (const auto outcome = m_motions.moveTorso(plan.torsoAbove, shouldStop); !isDone(outcome)) {
+    return outcome;
   }
   if (const auto outcome = m_motions.goAlong(plan.route, plan.side, shouldStop);
     !isDone(outcome))
@@ -231,8 +236,12 @@ ManipulationOutcome Pick::goInFront(const Plan & plan, const ShouldStop & should
            makeOutcome(ManipulationOutcome::GRASP_FAILED, "the gripper does not open");
   }
   const auto target = targetOf(plan.side, lastPoint(plan.back));
-  const auto outcome = plan.route.isDirect ?
+  auto outcome = plan.route.isDirect ?
     m_arms.moveDirectly(target, shouldStop) : m_arms.moveTo(target, shouldStop);
+  if (isDone(outcome)) {
+    // Only now down to the object: lower, the hand would touch the edge.
+    outcome = m_motions.moveTorso(plan.torso, shouldStop);
+  }
   std::ignore = m_scene.allowContact(plan.side, true);
   return outcome;
 }
@@ -247,7 +256,7 @@ ManipulationOutcome Pick::carry(
   const auto lifted = movedBy(plan.grasp.frame, kLift * Eigen::Vector3d::UnitZ());
   auto outcome = m_motions.moveLine(plan.side, lifted, shouldStop);
   if (outcome.code != ManipulationOutcome::PREEMPTED) {
-    outcome = m_motions.moveTorso(std::max(plan.torso, plan.torsoToCarry), shouldStop);
+    outcome = m_motions.moveTorso(plan.torsoAbove, shouldStop);
   }
   std::ignore = m_scene.allowContact(plan.side, false);
   if (outcome.code == ManipulationOutcome::PREEMPTED) {
@@ -271,7 +280,9 @@ ManipulationOutcome Pick::carry(
     return makeOutcome(ManipulationOutcome::GRASP_FAILED, "the object slipped off the gripper");
   }
   if (!isDone(outcome)) {
-    outcome.message = "it holds the object, but the arm cannot fold: " + outcome.message;
+    outcome = makeOutcome(
+      ManipulationOutcome::NOT_FOLDED,
+      "it holds the object, but the arm cannot fold: " + outcome.message);
   }
   return outcome;
 }
@@ -289,6 +300,7 @@ void Pick::goBack(const Plan & plan, const ShouldStop & shouldStop)
   const Eigen::Vector3d away =
     kLift * Eigen::Vector3d::UnitZ() - kApproach * plan.grasp.approach;
   std::ignore = m_motions.moveLine(plan.side, movedBy(plan.grasp.frame, away), shouldStop);
+  std::ignore = m_motions.moveTorso(plan.torsoAbove, shouldStop);
   std::ignore = m_scene.allowContact(plan.side, false);
   m_scene.lookAgain(plan.object);
 }

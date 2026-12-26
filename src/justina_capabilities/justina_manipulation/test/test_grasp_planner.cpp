@@ -47,7 +47,9 @@ TEST(GraspPlanner, TakesWhatStandsUpFromTheFront)
   const auto grasps = planGrasps(onTheTable({0.065, 0.065, 0.12}), kShoulder);
 
   ASSERT_FALSE(grasps.empty());
-  EXPECT_NEAR(grasps.front().approach.z(), 0.0, 1e-9);
+  for (const auto & grasp : grasps) {
+    EXPECT_NEAR(grasp.approach.z(), 0.0, 1e-9);  // level, or it would end tilted
+  }
   // Straight away from the shoulder, which is behind and to the left.
   EXPECT_GT(grasps.front().approach.x(), 0.9);
   EXPECT_LT(grasps.front().approach.y(), 0.0);

@@ -10,7 +10,7 @@
   object comes from DetectObjects and beside from FaceObject: next to the object,
   on the side of the arm. The arm goes close to the body. If it cannot, the head
   looks at that side, for MoveIt to know what is there, and only then the arm
-  opens. If something is in the way, it fails.
+  opens. It does the same if it holds the object and cannot bring it back.
 -->
 <root BTCPP_format="4">
   <include path="approach_object.xml"/>
@@ -26,6 +26,12 @@
         <SubTree ID="LookBeside" arm_used="{arm_used}" arm="{arm}"/>
         <SubTree ID="PickBeside" object="{object}" beside="{beside}" arm="{arm}"
                  may_open_arm="true" arm_used="{arm_used}" code="{code}"/>
+      </Sequence>
+      <Sequence>
+        <!-- NOT_FOLDED: it holds the object, so it only has to bring it back. -->
+        <ScriptCondition code="code == 8"/>
+        <SubTree ID="LookBeside" arm_used="{arm_used}" arm="{arm}"/>
+        <MoveToNamedPose pose="carry" arm="{arm}"/>
       </Sequence>
     </Fallback>
   </BehaviorTree>

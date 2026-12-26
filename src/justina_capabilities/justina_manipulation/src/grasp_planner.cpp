@@ -98,13 +98,11 @@ void addFrontGrasps(const Box & object, const Vector3d & shoulder, std::vector<G
     // Up to where the fingers reach; the middle of the object if they can.
     const double inside = std::min(0.0, kReachIn - 0.5 * depth);
     const Vector3d point = Vector3d{center.x(), center.y(), height} + inside * level;
-    for (const double pitch : {0.0, 0.3, 0.6}) {
-      const AngleAxisd tilt{pitch, left};
-      const Vector3d approach = tilt * level;
-      // Not with the hand upside down (-left): the wrist almost never gets there.
-      if (const auto grasp = makeGrasp(object, point, approach, left)) {
-        grasps.push_back(*grasp);
-      }
+    // Always with the hand level: from a tilted one the object turns while it moves
+    // and later falls when it is left. Nor with the hand upside down (-left): the
+    // wrist almost never gets there.
+    if (const auto grasp = makeGrasp(object, point, level, left)) {
+      grasps.push_back(*grasp);
     }
   }
 }
@@ -142,7 +140,9 @@ std::vector<Grasp> planGrasps(const Box & object, const Vector3d & shoulder)
   std::vector<Grasp> grasps;
   if (object.size.z() > kTallHeight) {
     addFrontGrasps(object, shoulder, grasps);
-    addTopGrasps(object, grasps);
+    if (grasps.empty()) {
+      addTopGrasps(object, grasps);  // too wide from the front
+    }
   } else {
     addTopGrasps(object, grasps);
     addFrontGrasps(object, shoulder, grasps);

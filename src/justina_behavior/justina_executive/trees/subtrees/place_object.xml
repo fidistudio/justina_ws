@@ -39,32 +39,8 @@
         <Parallel success_count="-1" failure_count="1">
           <NavigateTo goal="{goal}" distance="{distance}"/>
           <Sequence>
-            <!-- The route tells how far it is. On a short one the torso does not go down. -->
-            <RetryUntilSuccessful num_attempts="-1">
-              <Sequence>
-                <Sleep msec="200"/>
-                <ScriptCondition code="distance &lt; 1000.0"/>
-              </Sequence>
-            </RetryUntilSuccessful>
-            <Fallback>
-              <ScriptCondition code="distance &lt; 2.0"/>
-              <!-- As in Navigate, until it is close. -->
-              <Parallel success_count="1" failure_count="2">
-                <SubTree ID="WaitToArrive" distance="{distance}"/>
-                <ForceFailure>
-                  <MoveToNamedPose pose="navigate"/>
-                </ForceFailure>
-              </Parallel>
-            </Fallback>
-            <ForceSuccess>
-              <!-- Manipulation may still be stopping the other motion. -->
-              <RetryUntilSuccessful num_attempts="5">
-                <Sequence>
-                  <Sleep msec="1000"/>
-                  <MoveToNamedPose pose="carry"/>
-                </Sequence>
-              </RetryUntilSuccessful>
-            </ForceSuccess>
+            <SubTree ID="FoldUntilNear" distance="{distance}"/>
+            <SubTree ID="GetReady" pose="carry"/>
           </Sequence>
         </Parallel>
         <SubTree ID="LookAhead"/>

@@ -25,10 +25,10 @@
       <Script code="distance := 1000.0; is_seen := false"/>
       <!-- Until it arrives or sees the object. -->
       <Parallel success_count="1" failure_count="1">
-        <SubTree ID="Drive" goal="{place}" distance="{distance}"/>
+        <NavigateTo goal="{place}" distance="{distance}"/>
         <Sequence>
           <Parallel success_count="1" failure_count="1">
-            <SubTree ID="WaitToArrive" distance="{distance}"/>
+            <SubTree ID="FoldUntilNear" distance="{distance}"/>
             <SubTree ID="LookAhead"/>
           </Parallel>
           <Parallel success_count="1" failure_count="2">
@@ -37,7 +37,7 @@
             </RetryUntilSuccessful>
             <!-- When the torso is up, the search goes on. -->
             <ForceFailure>
-              <MoveToNamedPose pose="ready"/>
+              <SubTree ID="GetReady" pose="ready"/>
             </ForceFailure>
           </Parallel>
         </Sequence>
