@@ -21,10 +21,10 @@
 
   If the arm does not reach any free place from there, or something is in its way,
   nothing moves: then the robot goes in front of the best one, as to pick an
-  object (FaceObject), looks again and tries once more. A tall object needs 40 cm
-  up to the edge to pass over it, and the pose of the furniture may leave less,
-  because the robot never knows exactly where it is. So it stands 52 cm from the
-  place, which is some 10 cm inside the edge.
+  object (FaceObject), looks again and tries up to twice more. A tall object needs
+  some 42 cm up to the edge to pass over it, and the pose of the furniture may leave
+  less, because the robot never knows exactly where it is. So it stands 60 cm from
+  the place, which is some 18 cm inside the edge to leave room for the hand.
 
   The arm goes and comes back close to the body. If it left the object and
   something is in the way of folding, the head looks at that side, and only then
@@ -54,15 +54,17 @@
   <BehaviorTree ID="PlaceObject">
     <Fallback>
       <SubTree ID="LookAndPlace" _autoremap="true"/>
-      <Sequence>
-        <!-- GRASP_FAILED or NOT_FOLDED: it does not hold the object any more. -->
-        <ScriptCondition code="is_seen &amp;&amp; code != 3 &amp;&amp; code != 8"/>
-        <Parallel success_count="1" failure_count="1">
-          <NavigateTo goal="{goal}"/>
-          <SubTree ID="KeepLookingAt" point="{position}"/>
-        </Parallel>
-        <SubTree ID="LookAndPlace" _autoremap="true"/>
-      </Sequence>
+      <RetryUntilSuccessful num_attempts="2">
+        <Sequence>
+          <!-- GRASP_FAILED or NOT_FOLDED: it does not hold the object any more. -->
+          <ScriptCondition code="is_seen &amp;&amp; code != 3 &amp;&amp; code != 8"/>
+          <Parallel success_count="1" failure_count="1">
+            <NavigateTo goal="{goal}"/>
+            <SubTree ID="KeepLookingAt" point="{position}"/>
+          </Parallel>
+          <SubTree ID="LookAndPlace" _autoremap="true"/>
+        </Sequence>
+      </RetryUntilSuccessful>
     </Fallback>
   </BehaviorTree>
 
@@ -78,7 +80,7 @@
           <PerceivePlacement mode="free_space" candidates="{places}" position="{position}"/>
         </Sequence>
       </RetryUntilSuccessful>
-      <FaceObject place="{place}" position="{position}" arm_used="{arm_used}" min_distance="0.52"
+      <FaceObject place="{place}" position="{position}" arm_used="{arm_used}" min_distance="0.6"
                   pose="{goal}" beside="{beside}" _onSuccess="is_seen := true"/>
       <Fallback>
         <!-- MoveIt only avoids what the camera sees: the place and the side of the arm. -->

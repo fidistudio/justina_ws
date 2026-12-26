@@ -631,8 +631,8 @@ to the pose `carry`, and if the whole way is shorter the torso does not go down.
 `PlaceObject` (`trees/subtrees/place_object.xml`), with the robot
 stopped, looks for room and leaves the object there, with the head turned a little to the
 side of the arm, as in `PickLooking`. If Place answers that the arm cannot get to any of
-the places, the robot moves in front of the best one with `FaceObject`, 52 cm from it so
-that a tall object passes over the edge, looks again and tries once more. The `carry_object` mission uses both,
+the places, the robot moves in front of the best one with `FaceObject`, 60 cm from it so
+that a tall object passes over the edge, looks again and tries up to twice more. The `carry_object` mission uses both,
 through `LeaveObject` (`trees/subtrees/leave_object.xml`).
 
 ### MoveIt
