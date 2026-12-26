@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<!--
+  Smoke test of Place in Gazebo (biorobotics_lab): Justina takes the coke from
+  the white table, as in pick_object, and leaves it on the computer desk.
+
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: carry_object}"
+
+  Place only reaches what is less than 35 cm from the edge of the desk. If it
+  finds no way, she keeps the coke.
+-->
+<root BTCPP_format="4" main_tree_to_execute="CarryObject">
+  <include path="pick_object.xml"/>
+  <include path="../subtrees/place_object.xml"/>
+
+  <BehaviorTree ID="CarryObject">
+    <Sequence>
+      <SubTree ID="PickObject"/>
+      <PrepareSkill skill="say" state="active"/>
+      <ResolveLocation spoken="desk" pose="{desk}"/>
+      <Fallback>
+        <Sequence>
+          <Parallel success_count="-1" failure_count="1">
+            <PrepareSkill skill="perceive_placement" state="active"/>
+            <Say template_key="plan.goto" slots="location=computer desk"/>
+            <SubTree ID="CarryTo" goal="{desk}"/>
+          </Parallel>
+          <SubTree ID="PlaceObject" surface="-1.77;-2.15;0.75"/>
+        </Sequence>
+        <ForceFailure>
+          <Say template_key="object.not_placed" slots="object=coke;location=computer desk"/>
+        </ForceFailure>
+      </Fallback>
+      <Say template_key="object.placed" slots="object=coke;location=computer desk"/>
+      <ReleaseSkill skill="perceive_placement"/>
+      <ReleaseSkill skill="say"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

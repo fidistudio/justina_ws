@@ -18,7 +18,6 @@
 #include <Eigen/Geometry>
 
 #include <functional>
-#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -26,19 +25,13 @@
 #include "justina_interfaces/msg/manipulation_outcome.hpp"
 #include "justina_manipulation/arm_allocator.hpp"
 #include "justina_manipulation/arm_controller.hpp"
+#include "justina_manipulation/arm_motions.hpp"
 #include "justina_manipulation/grasp_planner.hpp"
 #include "justina_manipulation/gripper_controller.hpp"
 #include "justina_manipulation/scene_editor.hpp"
 
 namespace justina_manipulation
 {
-
-/// What Pick needs to know about the robot when it starts.
-struct RobotPosture
-{
-  double torso;                             // m
-  std::map<Side, Eigen::Vector3d> shoulders;  // in kBaseFrame
-};
 
 /// Takes an object from a surface: opens the gripper, goes in front of the
 /// object, advances in a straight line, closes, lifts and folds the arm.
@@ -56,8 +49,8 @@ public:
   using OnStep = std::function<void(const std::string &)>;
 
   /// Called at the end if the gripper has the object, whether or not the arm
-  /// could fold, with the angle of the fingers.
-  using OnHeld = std::function<void(Side, double)>;
+  /// could fold. Pick does not know the id of the object.
+  using OnHeld = std::function<void(Side, const HeldObject &)>;
 
   /// Tries the arms in order and blocks until it ends. The object is in
   /// kBaseFrame. The arm goes close to the body; if it cannot, the outcome is
@@ -70,14 +63,7 @@ public:
     const ShouldStop & shouldStop);
 
 private:
-  /// The poses between the folded arm and the front of the object, and whether
-  /// the arm moves straight from one to the next.
-  struct Route
-  {
-    std::vector<std::string> poses;
-    bool isDirect;
-  };
-
+  /// Between the folded arm and the front of the object.
   static const Route kCloseRoute;
   static const Route kOpenRoute;
 
@@ -109,10 +95,8 @@ private:
   /// so the arm that does it in reverse ends exactly there.
   [[nodiscard]] std::optional<moveit_msgs::msg::RobotTrajectory> findLine(
     const Route & route, const Box & object, const Candidate & candidate);
-  /// Whether nothing is in the way of the poses of a route.
-  [[nodiscard]] bool isFree(const Route & route, Side side, double torso);
-  /// The same from the last of them to the front of the object, with the gripper
-  /// open.
+  /// Whether nothing is in the way from the end of the route to the front of the
+  /// object, with the gripper open.
   [[nodiscard]] bool canGoInFront(
     const Route & route, const Candidate & candidate, const JointPositions & before);
   [[nodiscard]] Outcome grasp(
@@ -125,26 +109,12 @@ private:
     const Plan & plan, const OnStep & onStep, const ShouldStop & shouldStop);
   /// Whether the object is still between the fingers, as far as the gripper tells.
   [[nodiscard]] bool checkGrasp(Side side, const ShouldStop & shouldStop);
-  /// Brings the object close to the body, always with the same two motions: over
-  /// the edge of the table and then back. If something is in the way of one of
-  /// them, MoveIt looks for another way to the same place.
-  [[nodiscard]] Outcome bringBack(Side side, const ShouldStop & shouldStop);
-  /// Folds the empty arm the way it came. If it cannot, MoveIt looks for another
-  /// way, also through the raised pose.
-  [[nodiscard]] Outcome fold(Side side, const ShouldStop & shouldStop);
-  [[nodiscard]] Outcome moveTorso(double height, const ShouldStop & shouldStop);
-  [[nodiscard]] Outcome moveToPose(
-    Side side, const std::string & pose, const ShouldStop & shouldStop);
   /// After a failure: opens the gripper and leaves, back and up.
   void goBack(const Plan & plan, const ShouldStop & shouldStop);
-  /// It does not look for collisions.
-  [[nodiscard]] Outcome moveLine(
-    Side side, const Eigen::Isometry3d & end, const ShouldStop & shouldStop);
-
   ArmController & m_arms;
   GripperController & m_grippers;
   SceneEditor & m_scene;
-  NamedPoses m_poses;
+  ArmMotions m_motions;
 };
 
 }  // namespace justina_manipulation

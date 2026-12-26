@@ -14,6 +14,7 @@
 
 #include "justina_manipulation/manipulation_server.hpp"
 
+#include <array>
 #include <chrono>
 #include <exception>
 #include <stdexcept>
@@ -33,7 +34,7 @@ using justina_interfaces::msg::Arm;
 using justina_interfaces::msg::ManipulationOutcome;
 using namespace std::chrono_literals;
 
-constexpr auto kSides = {Side::Left, Side::Right};
+constexpr std::array kSides{Side::Left, Side::Right};
 constexpr auto kStatusPeriod = 200ms;
 constexpr auto kTransformTimeout = 1s;
 
@@ -59,6 +60,18 @@ constexpr auto kTransformTimeout = 1s;
   }
 }
 
+/// Tells the client of a Goal which step begins.
+template<class ActionT>
+[[nodiscard]] auto stepPublisher(
+  const std::shared_ptr<rclcpp_action::ServerGoalHandle<ActionT>> & goal)
+{
+  return [goal](const std::string & step) {
+           auto feedback = std::make_shared<typename ActionT::Feedback>();
+           feedback->step = step;
+           goal->publish_feedback(feedback);
+         };
+}
+
 }  // namespace
 
 ManipulationServer::ManipulationServer(const rclcpp::NodeOptions & options)
@@ -79,7 +92,7 @@ ManipulationServer::CallbackReturn ManipulationServer::on_configure(
     for (const Side side : kSides) {
       for (const std::string pose : {"navigate", "raised", "over_edge", "carry"}) {
         if (!m_poses->find(pose, side)) {
-          throw std::runtime_error{"Pick needs the pose " + pose + " in poses.yaml"};
+          throw std::runtime_error{"Pick and Place need the pose " + pose + " in poses.yaml"};
         }
       }
     }
@@ -96,6 +109,7 @@ ManipulationServer::CallbackReturn ManipulationServer::on_configure(
   m_grippers = std::make_unique<GripperController>(*this);
   m_scene = std::make_unique<SceneEditor>(*this);
   m_pick = std::make_unique<Pick>(*m_arms, *m_grippers, *m_scene, *m_poses);
+  m_place = std::make_unique<Place>(*m_arms, *m_grippers, *m_scene, *m_poses);
   m_joints = std::make_unique<JointReader>(*this);
   m_tfBuffer = std::make_unique<tf2_ros::Buffer>(get_clock());
   m_tfListener = std::make_unique<tf2_ros::TransformListener>(*m_tfBuffer);
@@ -105,6 +119,7 @@ ManipulationServer::CallbackReturn ManipulationServer::on_configure(
   m_moveServer =
     serve<MoveToNamedPose>("~/move_to_named_pose", &ManipulationServer::moveToNamedPose);
   m_pickServer = serve<PickAction>("~/pick", &ManipulationServer::pick);
+  m_placeServer = serve<PlaceAction>("~/place", &ManipulationServer::place);
   return CallbackReturn::SUCCESS;
 }
 
@@ -160,11 +175,13 @@ void ManipulationServer::release()
 {
   m_moveServer.reset();
   m_pickServer.reset();
+  m_placeServer.reset();
   m_statusPublisher.reset();
   m_tfListener.reset();
   m_tfBuffer.reset();
   m_joints.reset();
   m_pick.reset();
+  m_place.reset();
   m_scene.reset();
   m_grippers.reset();
   m_arms.reset();
@@ -258,6 +275,19 @@ bool ManipulationServer::isValid(const PickAction::Goal & goal) const
   return true;
 }
 
+bool ManipulationServer::isValid(const PlaceAction::Goal & goal) const
+{
+  if (goal.arm.value == Arm::BOTH) {
+    RCLCPP_WARN(get_logger(), "Goal rejected: Place uses one arm");
+    return false;
+  }
+  if (goal.placements.empty()) {
+    RCLCPP_WARN(get_logger(), "Goal rejected: there is no place");
+    return false;
+  }
+  return true;
+}
+
 ManipulationOutcome ManipulationServer::moveToNamedPose(
   const GoalHandle<MoveToNamedPose> & goal, const ShouldStop & shouldStop)
 {
@@ -276,19 +306,50 @@ ManipulationOutcome ManipulationServer::pick(
       ManipulationOutcome::PLAN_FAILED, "no transform to the object or no joint states");
   }
 
-  const auto onStep = [&goal](const std::string & step) {
-      auto feedback = std::make_shared<PickAction::Feedback>();
-      feedback->step = step;
-      goal->publish_feedback(feedback);
-    };
-  const auto onHeld = [this, &request](Side side, double fingerAngle) {
-      m_allocator.hold(side, request.object_id, fingerAngle);
+  const auto onHeld = [this, &request](Side side, HeldObject object) {
+      object.id = request.object_id;
+      m_allocator.hold(side, object);
       publishStatus();
     };
   const auto sides =
     m_allocator.freeArms(toSide(request.arm), object->pose.translation().y());
   return m_pick->run(
-    *object, sides, *posture, request.may_open_arm, onStep, onHeld, shouldStop);
+    *object, sides, *posture, request.may_open_arm, stepPublisher<PickAction>(goal), onHeld,
+    shouldStop);
+}
+
+ManipulationOutcome ManipulationServer::place(
+  const GoalHandle<PlaceAction> & goal, const ShouldStop & shouldStop)
+{
+  const auto & request = *goal->get_goal();
+  Side side = toSide(request.arm);
+  if (side == Side::Both) {
+    side = m_allocator.held(Side::Left) ? Side::Left : Side::Right;
+  }
+  const auto held = m_allocator.held(side);
+  if (!held) {
+    return makeOutcome(ManipulationOutcome::GRASP_FAILED, "the gripper holds nothing");
+  }
+  std::vector<Eigen::Vector3d> spots;
+  for (const auto & placement : request.placements) {
+    if (const auto spot = toBase(placement, geometry_msgs::msg::Vector3{})) {
+      spots.push_back(spot->pose.translation());
+    }
+  }
+  const auto posture = readPosture();
+  if (spots.empty() || !posture) {
+    return makeOutcome(
+      ManipulationOutcome::PLAN_FAILED, "no transform to the place or no joint states");
+  }
+
+  const auto onReleased = [this, side] {
+      m_allocator.release(side);
+      publishStatus();
+    };
+  auto outcome = m_place->run(
+    *held, side, spots, *posture, stepPublisher<PlaceAction>(goal), onReleased, shouldStop);
+  outcome.arm_used = toString(side) + "_arm";
+  return outcome;
 }
 
 std::optional<Box> ManipulationServer::toBase(
@@ -331,12 +392,12 @@ std::optional<RobotPosture> ManipulationServer::readPosture() const
 void ManipulationServer::checkGrippers()
 {
   for (const Side side : kSides) {
-    const auto object = m_allocator.holding(side);
+    const auto held = m_allocator.held(side);
     const auto angle = m_joints->position(fingerJoint(side));
-    if (angle && m_allocator.checkFingers(side, *angle)) {
+    if (held && angle && m_allocator.checkFingers(side, *angle)) {
       RCLCPP_WARN(
         get_logger(), "the %s gripper does not hold '%s' any more (fingers at %.2f rad)",
-        toString(side).c_str(), object.c_str(), *angle);
+        toString(side).c_str(), held->id.c_str(), *angle);
       m_scene->remove(side);
       publishStatus();
     }
@@ -351,7 +412,9 @@ void ManipulationServer::publishStatus()
     auto & arm = status.arms.emplace_back();
     arm.name = toString(side) + "_arm";
     arm.busy = m_isBusy;
-    arm.holding = m_allocator.holding(side);
+    if (const auto held = m_allocator.held(side)) {
+      arm.holding = held->id;
+    }
   }
   m_statusPublisher->publish(status);
 }

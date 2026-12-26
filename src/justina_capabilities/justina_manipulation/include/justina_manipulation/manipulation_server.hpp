@@ -25,6 +25,7 @@
 #include "geometry_msgs/msg/vector3.hpp"
 #include "justina_interfaces/action/move_to_named_pose.hpp"
 #include "justina_interfaces/action/pick.hpp"
+#include "justina_interfaces/action/place.hpp"
 #include "justina_interfaces/msg/manipulation_status.hpp"
 #include "justina_manipulation/arm_allocator.hpp"
 #include "justina_manipulation/arm_controller.hpp"
@@ -32,6 +33,7 @@
 #include "justina_manipulation/joint_reader.hpp"
 #include "justina_manipulation/named_poses.hpp"
 #include "justina_manipulation/pick.hpp"
+#include "justina_manipulation/place.hpp"
 #include "justina_manipulation/scene_editor.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_action/rclcpp_action.hpp"
@@ -67,6 +69,7 @@ public:
 private:
   using MoveToNamedPose = justina_interfaces::action::MoveToNamedPose;
   using PickAction = justina_interfaces::action::Pick;
+  using PlaceAction = justina_interfaces::action::Place;
   using Outcome = justina_interfaces::msg::ManipulationOutcome;
   using Status = justina_interfaces::msg::ManipulationStatus;
   template<class ActionT>
@@ -83,9 +86,11 @@ private:
 
   [[nodiscard]] bool isValid(const MoveToNamedPose::Goal & goal) const;
   [[nodiscard]] bool isValid(const PickAction::Goal & goal) const;
+  [[nodiscard]] bool isValid(const PlaceAction::Goal & goal) const;
   [[nodiscard]] Outcome moveToNamedPose(
     const GoalHandle<MoveToNamedPose> & goal, const ShouldStop & shouldStop);
   [[nodiscard]] Outcome pick(const GoalHandle<PickAction> & goal, const ShouldStop & shouldStop);
+  [[nodiscard]] Outcome place(const GoalHandle<PlaceAction> & goal, const ShouldStop & shouldStop);
 
   /// std::nullopt if the robot does not know where it is.
   [[nodiscard]] std::optional<Box> toBase(
@@ -108,10 +113,12 @@ private:
   std::unique_ptr<GripperController> m_grippers;
   std::unique_ptr<SceneEditor> m_scene;
   std::unique_ptr<Pick> m_pick;
+  std::unique_ptr<Place> m_place;
   rclcpp::Publisher<Status>::SharedPtr m_statusPublisher;
   rclcpp::TimerBase::SharedPtr m_statusTimer;
   rclcpp_action::Server<MoveToNamedPose>::SharedPtr m_moveServer;
   rclcpp_action::Server<PickAction>::SharedPtr m_pickServer;
+  rclcpp_action::Server<PlaceAction>::SharedPtr m_placeServer;
   std::jthread m_worker;  // last: it uses all of the above
 };
 

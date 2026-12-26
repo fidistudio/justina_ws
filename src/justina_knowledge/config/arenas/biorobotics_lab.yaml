@@ -42,7 +42,7 @@ locations:
     room: lab
     class: table
     nav_poses:
-      - [-1.77, -1.5, -1.5708]
+      - [-1.77, -1.68, -1.5708]
   - id: shelf
     display_name: shelf
     aliases: [bookshelf, shelves]
