@@ -30,21 +30,30 @@
 <root BTCPP_format="4">
   <BehaviorTree ID="Navigate">
     <Parallel success_count="1" failure_count="1">
-      <Parallel success_count="-1" failure_count="1">
-        <NavigateTo goal="{goal}" distance="{distance}"/>
-        <ForceSuccess>
-          <MoveToNamedPose pose="navigate"/>
-        </ForceSuccess>
-      </Parallel>
-      <KeepRunningUntilFailure>
-        <Sequence>
-          <ForceSuccess>
-            <Gaze mode="look_along_path"/>
-          </ForceSuccess>
-          <Sleep msec="1000"/>
-        </Sequence>
-      </KeepRunningUntilFailure>
+      <SubTree ID="Drive" goal="{goal}" distance="{distance}"/>
+      <SubTree ID="LookAhead"/>
     </Parallel>
+  </BehaviorTree>
+
+  <!-- The two halves of Navigate, for who needs the head before arriving. -->
+  <BehaviorTree ID="Drive">
+    <Parallel success_count="-1" failure_count="1">
+      <NavigateTo goal="{goal}" distance="{distance}"/>
+      <ForceSuccess>
+        <MoveToNamedPose pose="navigate"/>
+      </ForceSuccess>
+    </Parallel>
+  </BehaviorTree>
+
+  <BehaviorTree ID="LookAhead">
+    <KeepRunningUntilFailure>
+      <Sequence>
+        <ForceSuccess>
+          <Gaze mode="look_along_path"/>
+        </ForceSuccess>
+        <Sleep msec="1000"/>
+      </Sequence>
+    </KeepRunningUntilFailure>
   </BehaviorTree>
 
   <BehaviorTree ID="WaitToArrive">

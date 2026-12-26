@@ -627,11 +627,16 @@ BT nodes live in `justina_bt_nodes`:
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
 | `MoveToNamedPose pose arm` | takes the arms and the torso to a pose with the Manipulation Skill; outputs `code` |
 | `Pick object arm` | takes what `DetectObjects` found with the Manipulation Skill; outputs `arm_used`, `code` |
+| `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm; outputs `pose` |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
 
 A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`
 (`trees/subtrees/navigate.xml`), which runs `NavigateTo` with the head looking
-along the path, the arms folded and the torso down.
+along the path, the arms folded and the torso down. To take an object it uses
+`ApproachObject` (`trees/subtrees/approach_object.xml`): with less than 2 m left it
+raises the torso and looks for the object, and when it sees it, it drives to the pose
+`FaceObject` gives. The pose of a place only takes the robot there; it keeps its distance
+to the table, so save it as close as the base can stand.
 
 Which lifecycle node is each Skill, and the VRAM its model takes, comes from
 `skills.<name>` in `justina_executive/config/executive.yaml`. The same file

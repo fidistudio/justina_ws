@@ -1,13 +1,10 @@
 <?xml version="1.0"?>
 <!--
   Smoke test of Pick in Gazebo (biorobotics_lab): Justina drives to the white
-  table, finds the coke and takes it.
+  table, finds the coke on the way, stops in front of it and takes it.
 
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: pick_object}"
-
-  Near the table the torso starts to go up (pose ready): higher, the arm has more
-  room, and the torso is slow. Pick moves it if it is not where it needs it.
 
   If she cannot take it, she looks for it again and tries once more, because the
   first try may have moved it. Pick only reaches what is less than 35 cm from
@@ -15,28 +12,24 @@
   from her, open the gripper (README, Manipulation).
 -->
 <root BTCPP_format="4" main_tree_to_execute="PickObject">
-  <include path="../subtrees/navigate.xml"/>
+  <include path="../subtrees/approach_object.xml"/>
 
   <BehaviorTree ID="PickObject">
     <Sequence>
       <PrepareSkill skill="say" state="active"/>
-      <ResolveLocation spoken="white_table" pose="{goal}"/>
-      <Script code="distance := 1000.0"/>
-      <Parallel success_count="-1" failure_count="1">
-        <PrepareSkill skill="detect_objects" state="active"/>
-        <Say template_key="plan.goto" slots="location=white table"/>
-        <SubTree ID="Navigate" goal="{goal}" distance="{distance}"/>
-        <Sequence>
-          <SubTree ID="WaitToArrive" distance="{distance}"/>
-          <ForceSuccess>
-            <MoveToNamedPose pose="ready"/>
-          </ForceSuccess>
-        </Sequence>
-      </Parallel>
+      <ResolveLocation spoken="white_table" pose="{place}"/>
       <Fallback>
-        <RetryUntilSuccessful num_attempts="2">
-          <SubTree ID="TakeCoke"/>
-        </RetryUntilSuccessful>
+        <Sequence>
+          <Parallel success_count="-1" failure_count="1">
+            <PrepareSkill skill="detect_objects" state="active"/>
+            <Say template_key="plan.goto" slots="location=white table"/>
+            <SubTree ID="ApproachObject" place="{place}" surface="-0.6;-2.05;0.8"
+                     query="coke" position="{position}"/>
+          </Parallel>
+          <RetryUntilSuccessful num_attempts="2">
+            <SubTree ID="TakeCoke" position="{position}"/>
+          </RetryUntilSuccessful>
+        </Sequence>
         <ForceFailure>
           <Say template_key="object.not_picked" slots="object=coke"/>
         </ForceFailure>
@@ -49,20 +42,15 @@
 
   <BehaviorTree ID="TakeCoke">
     <Sequence>
-      <Gaze mode="look_at_point" point="-0.6;-2.05;0.8"/>
+      <!-- From so close the head may not tilt enough, but the camera still sees it. -->
+      <ForceSuccess>
+        <Gaze mode="look_at_point" point="{position}"/>
+      </ForceSuccess>
       <DetectObjects queries="coke" object="{coke}" position="{position}"/>
-      <Gaze mode="look_at_point" point="{position}"/>
       <!-- The head stays on the table, because MoveIt avoids what the camera sees. -->
       <Parallel success_count="1" failure_count="1">
         <Pick object="{coke}"/>
-        <KeepRunningUntilFailure>
-          <Sequence>
-            <ForceSuccess>
-              <Gaze mode="look_at_point" point="{position}"/>
-            </ForceSuccess>
-            <Sleep msec="1000"/>
-          </Sequence>
-        </KeepRunningUntilFailure>
+        <SubTree ID="KeepLookingAt" point="{position}"/>
       </Parallel>
     </Sequence>
   </BehaviorTree>

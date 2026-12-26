@@ -19,6 +19,7 @@
 
 #include "behaviortree_ros2/ros_node_params.hpp"
 #include "justina_bt_nodes/detect_objects_action.hpp"
+#include "justina_bt_nodes/face_object.hpp"
 #include "justina_bt_nodes/gaze_action.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/move_to_named_pose_action.hpp"
@@ -42,6 +43,7 @@ void registerNodes(
   // The factory copies its extra arguments into every node it builds, so the
   // registry goes through std::ref. RosNodeParams names the default action;
   // a tree can change it with the action_name port.
+  factory.registerNodeType<FaceObject>("FaceObject");
   factory.registerNodeType<PrepareSkill>("PrepareSkill", std::ref(registry));
   factory.registerNodeType<ReleaseSkill>("ReleaseSkill", std::ref(registry));
   factory.registerNodeType<SayAction>(

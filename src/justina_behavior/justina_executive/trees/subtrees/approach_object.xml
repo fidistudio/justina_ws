@@ -1,0 +1,83 @@
+<?xml version="1.0"?>
+<!--
+  Drives to a piece of furniture and stops where the arm reaches the object. The
+  pose of the place only takes the robot there; where to stand depends on where
+  the object is:
+
+    <include path="../subtrees/approach_object.xml"/>
+    ...
+    <SubTree ID="ApproachObject" place="{place}" surface="-0.6;-2.05;0.8"
+             query="coke" position="{position}"/>
+
+  With less than 2 m left the head stops watching the path and looks at surface,
+  a point x;y;z of the map, while the torso goes up, because it is slow. As soon
+  as it sees the object it drives to the pose in front of it. If it arrives
+  without having seen it, it looks for it there. It fails if it does not see it.
+
+  position is where it was seen from afar: look again before taking it.
+-->
+<root BTCPP_format="4">
+  <include path="navigate.xml"/>
+
+  <BehaviorTree ID="ApproachObject">
+    <Sequence>
+      <Script code="distance := 1000.0; is_seen := false"/>
+      <!-- Until it arrives or sees the object. -->
+      <Parallel success_count="1" failure_count="1">
+        <SubTree ID="Drive" goal="{place}" distance="{distance}"/>
+        <Sequence>
+          <Parallel success_count="1" failure_count="1">
+            <SubTree ID="WaitToArrive" distance="{distance}"/>
+            <SubTree ID="LookAhead"/>
+          </Parallel>
+          <Parallel success_count="1" failure_count="2">
+            <RetryUntilSuccessful num_attempts="-1">
+              <SubTree ID="LookFor" _autoremap="true"/>
+            </RetryUntilSuccessful>
+            <!-- When the torso is up, the search goes on. -->
+            <ForceFailure>
+              <MoveToNamedPose pose="ready"/>
+            </ForceFailure>
+          </Parallel>
+        </Sequence>
+      </Parallel>
+      <Fallback>
+        <ScriptCondition code="is_seen"/>
+        <RetryUntilSuccessful num_attempts="2">
+          <SubTree ID="LookFor" _autoremap="true"/>
+        </RetryUntilSuccessful>
+      </Fallback>
+      <FaceObject place="{place}" position="{position}" pose="{goal}"/>
+      <Parallel success_count="1" failure_count="1">
+        <Parallel success_count="-1" failure_count="1">
+          <NavigateTo goal="{goal}"/>
+          <ForceSuccess>
+            <MoveToNamedPose pose="ready"/>
+          </ForceSuccess>
+        </Parallel>
+        <SubTree ID="KeepLookingAt" point="{position}"/>
+      </Parallel>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="LookFor">
+    <Sequence>
+      <ForceSuccess>
+        <Gaze mode="look_at_point" point="{surface}"/>
+      </ForceSuccess>
+      <DetectObjects queries="{query}" position="{position}" _onSuccess="is_seen := true"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Until it is halted; the head never makes it fail. -->
+  <BehaviorTree ID="KeepLookingAt">
+    <KeepRunningUntilFailure>
+      <Sequence>
+        <ForceSuccess>
+          <Gaze mode="look_at_point" point="{point}"/>
+        </ForceSuccess>
+        <Sleep msec="1000"/>
+      </Sequence>
+    </KeepRunningUntilFailure>
+  </BehaviorTree>
+</root>
