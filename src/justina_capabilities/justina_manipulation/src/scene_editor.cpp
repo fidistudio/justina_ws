@@ -147,7 +147,9 @@ bool SceneEditor::allowContact(Side side, bool isAllowed)
 bool SceneEditor::attach(Side side, const Box & object)
 {
   Box held = object;
-  held.size += Eigen::Vector3d::Constant(2.0 * kHeldMargin);
+  // Less in height: the arm goes down a bit between carry and over_edge, and what is
+  // tall passes close over the edge of the table.
+  held.size += Eigen::Vector3d{2.0 * kHeldMargin, 2.0 * kHeldMargin, kHeldMargin};
   auto scene = makeDifference();
   auto & attached = scene.robot_state.attached_collision_objects.emplace_back();
   attached.link_name = graspingFrame(side);
