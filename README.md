@@ -529,8 +529,8 @@ starts a robot that obeys at once, and then `use_sim_time` is not needed.
 | --- | --- |
 | `ready` | arms folded in front, torso at 25 cm: the pose at start-up |
 | `navigate` | the same arms with the torso down, to drive |
-| `raised` | the hands above a table, without passing over it: `pick` goes through here |
-| `over_edge` | the hands level over the near edge of a table, on the way back with an object |
+| `raised` | the hands above a table, with the arms open to the sides: for `pick` when there is no way close to the body |
+| `over_edge` | the hands level over the near edge of a table, on the way to an object and back |
 | `carry` | an object against the body, level; needs the torso at 20 cm or more |
 | `greet` | only the torso, to 30 cm: to talk with a person who stands |
 
@@ -551,11 +551,19 @@ lowers it while the robot is already leaving, slower as long as the torso is up
 
 `/manipulation/pick` takes an object that DetectObjects found, given its pose and size. It
 uses the free arm on that side, or the other one if that cannot. What is taller than 8 cm
-is taken from the front and the rest from above, up to 12 cm wide. The hand goes up close
-to the body, stops 7 cm before the object, advances in a straight line and closes. If
-MoveIt does not find the way to one grasp, it tries up to two more.
+is taken from the front and the rest from above, up to 12 cm wide. The hand goes up against
+the body (pose `carry`), over the edge of the table (`over_edge`) and to 7 cm before the
+object, advances in a straight line and closes. Pick plans all of that before it moves
+anything, for one grasp after another and for both arms, and takes the first with the
+whole way free.
 
-The way back is always the same: up 5 cm with the arm and then with the torso, over the
+If there is none it answers `PLAN_FAILED` with the arm that it would use, without having
+moved. With `may_open_arm` it goes through `raised` instead, which takes the elbow up to
+25 cm out of the body. The head has to look to that side first: what the camera has not
+seen counts as free. The `PickLooking` subtree does both things, and while Pick works it
+keeps the head turned a little to the side of the arm, with the object in sight.
+
+The way back is the same in reverse: up 5 cm with the arm and then with the torso, over the
 edge of the table with the elbow closed (pose `over_edge`), and against the body (pose
 `carry`). Pilz (PTP) moves all the joints straight to each pose, so from the same place it
 is the same motion. If something is in the way, OMPL looks for another way to the same
@@ -626,8 +634,8 @@ BT nodes live in `justina_bt_nodes`:
 | `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` |
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
 | `MoveToNamedPose pose arm` | takes the arms and the torso to a pose with the Manipulation Skill; outputs `code` |
-| `Pick object arm` | takes what `DetectObjects` found with the Manipulation Skill; outputs `arm_used`, `code` |
-| `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm; outputs `pose` |
+| `Pick object arm may_open_arm` | takes what `DetectObjects` found with the Manipulation Skill; outputs `arm_used`, `code` |
+| `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm; outputs `pose`, and `beside`, a point next to the object on the side of that arm, for `Gaze` |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
 
 A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`
@@ -635,7 +643,7 @@ A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`
 along the path, the arms folded and the torso down. To take an object it uses
 `ApproachObject` (`trees/subtrees/approach_object.xml`): with less than 2 m left it
 raises the torso and looks for the object, and when it sees it, it drives to the pose
-`FaceObject` gives. The pose of a place only takes the robot there; it keeps its distance
+`FaceObject` gives. Then `PickLooking` (`trees/subtrees/pick_looking.xml`) takes it. The pose of a place only takes the robot there; it keeps its distance
 to the table, so save it as close as the base can stand.
 
 Which lifecycle node is each Skill, and the VRAM its model takes, comes from

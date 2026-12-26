@@ -7,14 +7,15 @@
     <include path="../subtrees/approach_object.xml"/>
     ...
     <SubTree ID="ApproachObject" place="{place}" surface="-0.6;-2.05;0.8"
-             query="coke" position="{position}"/>
+             query="coke" position="{position}" beside="{beside}"/>
 
   With less than 2 m left the head stops watching the path and looks at surface,
   a point x;y;z of the map, while the torso goes up, because it is slow. As soon
   as it sees the object it drives to the pose in front of it. If it arrives
   without having seen it, it looks for it there. It fails if it does not see it.
 
-  position is where it was seen from afar: look again before taking it.
+  position is where it was seen from afar: look again before taking it. beside is
+  where to look while the arm moves (FaceObject).
 -->
 <root BTCPP_format="4">
   <include path="navigate.xml"/>
@@ -47,7 +48,7 @@
           <SubTree ID="LookFor" _autoremap="true"/>
         </RetryUntilSuccessful>
       </Fallback>
-      <FaceObject place="{place}" position="{position}" pose="{goal}"/>
+      <FaceObject place="{place}" position="{position}" pose="{goal}" beside="{beside}"/>
       <Parallel success_count="1" failure_count="1">
         <Parallel success_count="-1" failure_count="1">
           <NavigateTo goal="{goal}"/>

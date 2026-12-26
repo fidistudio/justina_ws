@@ -60,12 +60,27 @@ public:
   using OnHeld = std::function<void(Side, double)>;
 
   /// Tries the arms in order and blocks until it ends. The object is in
-  /// kBaseFrame.
+  /// kBaseFrame. The arm goes close to the body; if it cannot, the outcome is
+  /// PLAN_FAILED with the first arm that it tried, and nothing moved. With
+  /// mayOpenArm it opens to the side instead, where MoveIt only knows what the
+  /// camera saw.
   [[nodiscard]] Outcome run(
     const Box & object, const std::vector<Side> & sides, const RobotPosture & posture,
-    const OnStep & onStep, const OnHeld & onHeld, const ShouldStop & shouldStop);
+    bool mayOpenArm, const OnStep & onStep, const OnHeld & onHeld,
+    const ShouldStop & shouldStop);
 
 private:
+  /// The poses between the folded arm and the front of the object, and whether
+  /// the arm moves straight from one to the next.
+  struct Route
+  {
+    std::vector<std::string> poses;
+    bool isDirect;
+  };
+
+  static const Route kCloseRoute;
+  static const Route kOpenRoute;
+
   struct Candidate
   {
     Side side;
@@ -82,18 +97,24 @@ private:
     double torsoToCarry;
     bool hasToMoveTorso;
     Grasp grasp;
-    JointPositions before;  // joints of the arm in front of the object
+    moveit_msgs::msg::RobotTrajectory back;  // from the grasp to the front of the object
+    Route route;
   };
 
   /// The grasps that have a chance, best first.
   [[nodiscard]] static std::vector<Candidate> listCandidates(
     const Box & object, const std::vector<Side> & sides, const RobotPosture & posture);
-  /// Puts the object in the scene and looks for the joints in front of it, from
-  /// where the arm can do the grasp. Without them the object does not stay.
-  [[nodiscard]] std::optional<JointPositions> findStart(
-    const Box & object, const Candidate & candidate);
-  [[nodiscard]] std::optional<JointPositions> findLine(
-    Side side, const Grasp & grasp, double torso);
+  /// Puts the object in the scene and looks for the straight line that ends in the
+  /// grasp. The answer goes backwards, from the grasp to the front of the object,
+  /// so the arm that does it in reverse ends exactly there.
+  [[nodiscard]] std::optional<moveit_msgs::msg::RobotTrajectory> findLine(
+    const Route & route, const Box & object, const Candidate & candidate);
+  /// Whether nothing is in the way of the poses of a route.
+  [[nodiscard]] bool isFree(const Route & route, Side side, double torso);
+  /// The same from the last of them to the front of the object, with the gripper
+  /// open.
+  [[nodiscard]] bool canGoInFront(
+    const Route & route, const Candidate & candidate, const JointPositions & before);
   [[nodiscard]] Outcome grasp(
     const Plan & plan, const OnStep & onStep, const OnHeld & onHeld,
     const ShouldStop & shouldStop);
@@ -108,15 +129,15 @@ private:
   /// the edge of the table and then back. If something is in the way of one of
   /// them, MoveIt looks for another way to the same place.
   [[nodiscard]] Outcome bringBack(Side side, const ShouldStop & shouldStop);
-  /// Folds the empty arm: the shortest way, or through the raised pose if there
-  /// is none.
+  /// Folds the empty arm the way it came. If it cannot, MoveIt looks for another
+  /// way, also through the raised pose.
   [[nodiscard]] Outcome fold(Side side, const ShouldStop & shouldStop);
   [[nodiscard]] Outcome moveTorso(double height, const ShouldStop & shouldStop);
   [[nodiscard]] Outcome moveToPose(
     Side side, const std::string & pose, const ShouldStop & shouldStop);
   /// After a failure: opens the gripper and leaves, back and up.
   void goBack(const Plan & plan, const ShouldStop & shouldStop);
-  /// It does not look for collisions: findLine already did.
+  /// It does not look for collisions.
   [[nodiscard]] Outcome moveLine(
     Side side, const Eigen::Isometry3d & end, const ShouldStop & shouldStop);
 

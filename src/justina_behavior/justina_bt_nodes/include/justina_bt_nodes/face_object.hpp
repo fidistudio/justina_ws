@@ -30,11 +30,18 @@ namespace justina_bt_nodes
 [[nodiscard]] geometry_msgs::msg::PoseStamped poseFacing(
   const geometry_msgs::msg::Point & object, const geometry_msgs::msg::PoseStamped & place);
 
+/// A point next to the object, away from the middle of the robot at that pose.
+[[nodiscard]] geometry_msgs::msg::PointStamped pointBeside(
+  const geometry_msgs::msg::PointStamped & object, const geometry_msgs::msg::PoseStamped & robot);
+
 /// Moves the pose of a place in front of an object.
 ///
 ///   <ResolveLocation spoken="white_table" pose="{place}"/>
 ///   <DetectObjects queries="coke" position="{position}"/>
-///   <FaceObject place="{place}" position="{position}" pose="{goal}"/>
+///   <FaceObject place="{place}" position="{position}" pose="{goal}" beside="{beside}"/>
+///
+/// beside is a point next to the object, on the side of the arm that will take
+/// it: looking there, the camera sees both.
 ///
 /// FAILURE if the place and the object are not in the same frame.
 class FaceObject : public BT::SyncActionNode
