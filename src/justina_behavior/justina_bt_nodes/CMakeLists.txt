@@ -17,6 +17,7 @@ set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
 # executive links it and calls registerNodes(); no plugin loading at run time.
 add_library(${PROJECT_NAME} SHARED
   src/detect_objects_action.cpp
+  src/face_object.cpp
   src/gaze_action.cpp
   src/listen_action.cpp
   src/move_to_named_pose_action.cpp

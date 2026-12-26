@@ -18,6 +18,7 @@
 #include <cmath>
 
 #include "justina_bt_nodes/detect_objects_action.hpp"
+#include "justina_bt_nodes/face_object.hpp"
 #include "justina_bt_nodes/gaze_action.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/move_to_named_pose_action.hpp"
@@ -30,6 +31,7 @@
 using justina_bt_nodes::gazeModeFromString;
 using justina_bt_nodes::listenModeFromString;
 using justina_bt_nodes::parseSlots;
+using justina_bt_nodes::poseFacing;
 
 TEST(ParseSlots, ReadsEveryPair)
 {
@@ -70,6 +72,43 @@ TEST(ConvertPose, RejectsAnythingButThreeNumbers)
 {
   EXPECT_THROW(BT::convertFromString<geometry_msgs::msg::PoseStamped>("1.0;2.0"), BT::RuntimeError);
   EXPECT_ANY_THROW(BT::convertFromString<geometry_msgs::msg::PoseStamped>("a;b;c"));
+}
+
+/// Looks towards -y, so its left is +x.
+class PoseFacing : public testing::Test
+{
+protected:
+  [[nodiscard]] geometry_msgs::msg::PoseStamped faceObjectAt(double x) const
+  {
+    geometry_msgs::msg::Point object;
+    object.x = x;
+    object.y = -2.0;
+    return poseFacing(object, m_place);
+  }
+
+  geometry_msgs::msg::PoseStamped m_place{
+    BT::convertFromString<geometry_msgs::msg::PoseStamped>("1.0;-1.5;-1.5707963267948966")};
+};
+
+TEST_F(PoseFacing, StaysIfTheObjectIsInFrontOfAnArm)
+{
+  EXPECT_NEAR(faceObjectAt(1.15).pose.position.x, 1.0, 1e-9);
+  EXPECT_NEAR(faceObjectAt(0.85).pose.position.x, 1.0, 1e-9);
+}
+
+TEST_F(PoseFacing, MovesSidewaysToAnObjectFartherThanTheShoulder)
+{
+  const auto pose = faceObjectAt(1.62);
+  EXPECT_NEAR(pose.pose.position.x, 1.4, 1e-9);
+  EXPECT_NEAR(pose.pose.position.y, -1.5, 1e-9);
+  EXPECT_EQ(pose.pose.orientation, m_place.pose.orientation);
+  EXPECT_EQ(pose.header.frame_id, "map");
+  EXPECT_NEAR(faceObjectAt(0.38).pose.position.x, 0.6, 1e-9);
+}
+
+TEST_F(PoseFacing, MovesAwayFromAnObjectInTheMiddle)
+{
+  EXPECT_NEAR(faceObjectAt(1.02).pose.position.x, 0.92, 1e-9);
 }
 
 TEST(ListenMode, ReadsTheThreeModes)

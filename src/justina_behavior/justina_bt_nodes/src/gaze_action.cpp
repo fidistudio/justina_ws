@@ -109,6 +109,9 @@ bool GazeAction::setGoal(Goal & goal)
       return false;
     }
     goal.point = *point;
+    // Points are in the map and do not move: with the time they were seen, TF
+    // would not find one of more than 10 s ago.
+    goal.point.header.stamp = {};
   }
   goal.pan = getInput<float>("pan").value_or(0.0F);
   goal.tilt = getInput<float>("tilt").value_or(0.0F);
