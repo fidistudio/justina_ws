@@ -21,6 +21,8 @@
 #include <tuple>
 #include <utility>
 
+#include "rclcpp/logging.hpp"
+
 namespace justina_manipulation
 {
 
@@ -29,8 +31,11 @@ namespace
 
 using justina_interfaces::msg::ManipulationOutcome;
 
+const rclcpp::Logger kLogger{rclcpp::get_logger("pick")};
+
 constexpr auto kFoldedPose = "navigate";
 constexpr auto kRaisedPose = "raised";
+constexpr auto kEdgePose = "over_edge";
 constexpr auto kCarryPose = "carry";
 constexpr auto kTorsoJoint = "torso_joint";
 constexpr double kApproach{0.07};         // m of the straight line to the object
@@ -41,11 +46,13 @@ constexpr double kShoulderToWrist{0.42};  // m with the arm stretched
 constexpr int kMaxTries{3};
 constexpr double kCarrySpeed{0.4};        // of the full speed, so the object does not slip
 constexpr double kMinClosing{0.05};       // rad that the fingers close, at least, if they work
-constexpr std::array kTorsoHeights{0.0, 0.1, 0.2, 0.3};
+constexpr std::array kTorsoHeights{0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3};
 constexpr double kShoulderAbove{0.25};    // m over the object: there the arm folds best
 constexpr double kWorthMoving{0.05};      // m; the torso is slow
-constexpr double kTorsoLift{0.10};        // m that the torso adds to kLift
-constexpr double kLowestCarry{0.15};      // m of the torso, for the pose carry
+// m of the shoulder over the surface so what the hand holds passes over it, in
+// the pose over_edge, and of the torso so the arm does not touch the base in carry.
+constexpr double kShoulderOverSurface{0.41};
+constexpr double kLowestCarry{0.20};
 
 [[nodiscard]] Eigen::Isometry3d movedBy(Eigen::Isometry3d pose, const Eigen::Vector3d & motion)
 {
@@ -60,7 +67,8 @@ constexpr double kLowestCarry{0.15};      // m of the torso, for the pose carry
   return (wrist - shoulder).norm() < kShoulderToWrist;
 }
 
-/// First the closest to the best one. Where the torso is now has some advantage.
+/// First the closest to the best one, so the torso goes down no more than it has
+/// to. Where it is now has some advantage.
 [[nodiscard]] std::vector<double> torsoHeights(double now, double best)
 {
   std::vector<double> heights{now};
@@ -97,6 +105,10 @@ ManipulationOutcome Pick::run(
   onStep("approach");
   auto outcome = makeOutcome(
     ManipulationOutcome::NO_IK, "no free arm can hold the object from where the robot is");
+  const double surface = object.pose.translation().z() - 0.5 * object.size.z();
+  const double torsoToCarry = std::clamp(
+    posture.torso + surface + kShoulderOverSurface - posture.shoulders.at(sides.front()).z(),
+    kLowestCarry, kTorsoHeights.back());
   double torso = posture.torso;
   int tries = 0;
   for (const Candidate & candidate : listCandidates(object, sides, posture)) {
@@ -109,8 +121,11 @@ ManipulationOutcome Pick::run(
       continue;
     }
     const Plan plan{
-      object, candidate.side, candidate.torso,
+      object, candidate.side, candidate.torso, torsoToCarry,
       std::abs(candidate.torso - torso) > kSameHeight, candidate.grasp, *before};
+    RCLCPP_INFO(
+      kLogger, "%s arm, torso from %.2f to %.2f m",
+      toString(plan.side).c_str(), torso, plan.torso);
     bool isHeld = false;
     outcome = grasp(
       plan, onStep, [&](Side side, double angle) {
@@ -134,10 +149,10 @@ std::vector<Pick::Candidate> Pick::listCandidates(
   const Box & object, const std::vector<Side> & sides, const RobotPosture & posture)
 {
   std::vector<Candidate> candidates;
-  for (const Side side : sides) {
-    const double best = posture.torso + object.pose.translation().z() + kShoulderAbove -
-      posture.shoulders.at(side).z();
-    for (const double torso : torsoHeights(posture.torso, best)) {
+  const double best = posture.torso + object.pose.translation().z() + kShoulderAbove -
+    posture.shoulders.at(sides.front()).z();
+  for (const double torso : torsoHeights(posture.torso, best)) {
+    for (const Side side : sides) {
       Eigen::Vector3d shoulder = posture.shoulders.at(side);
       shoulder.z() += torso - posture.torso;
       for (const Grasp & grasp : planGrasps(object, shoulder)) {
@@ -174,9 +189,10 @@ std::optional<JointPositions> Pick::findLine(Side side, const Grasp & grasp, dou
   }
   // From the grasp backwards, so the arm that advances ends exactly there.
   (*joints)[kTorsoJoint] = torso;
-  const auto lift = m_arms.planLine(
-    side, *joints, movedBy(grasp.frame, kLift * Eigen::Vector3d::UnitZ()), false);
-  if (!lift) {
+  const bool canTorsoLift = torso + kLift <= kTorsoHeights.back();
+  if (!canTorsoLift && !m_arms.planLine(
+      side, *joints, movedBy(grasp.frame, kLift * Eigen::Vector3d::UnitZ()), false))
+  {
     return std::nullopt;
   }
   const auto back = m_arms.planLine(
@@ -218,7 +234,7 @@ ManipulationOutcome Pick::grasp(
     if (isInFront) {
       goBack(plan, shouldStop);
     }
-    std::ignore = fold(plan.side, kFoldedPose, shouldStop);
+    std::ignore = fold(plan.side, shouldStop);
   }
   m_scene.remove(plan.side);
   return outcome;
@@ -259,8 +275,7 @@ ManipulationOutcome Pick::carry(
   const auto lifted = movedBy(plan.grasp.frame, kLift * Eigen::Vector3d::UnitZ());
   auto outcome = moveLine(plan.side, lifted, shouldStop);
   if (outcome.code != ManipulationOutcome::PREEMPTED) {
-    outcome = moveTorso(
-      std::clamp(plan.torso + kTorsoLift, kLowestCarry, kTorsoHeights.back()), shouldStop);
+    outcome = moveTorso(std::max(plan.torso, plan.torsoToCarry), shouldStop);
   }
   std::ignore = m_scene.allowContact(plan.side, false);
   if (outcome.code == ManipulationOutcome::PREEMPTED) {
@@ -274,9 +289,7 @@ ManipulationOutcome Pick::carry(
   if (!isLifted) {
     m_scene.remove(plan.side);
   }
-  outcome = isLifted ?
-    fold(plan.side, kCarryPose, shouldStop, kCarrySpeed) :
-    fold(plan.side, kFoldedPose, shouldStop);
+  outcome = isLifted ? bringBack(plan.side, shouldStop) : fold(plan.side, shouldStop);
   if (outcome.code == ManipulationOutcome::PREEMPTED) {
     return outcome;
   }
@@ -306,15 +319,32 @@ void Pick::goBack(const Plan & plan, const ShouldStop & shouldStop)
   m_scene.lookAgain(plan.object);
 }
 
-ManipulationOutcome Pick::fold(
-  Side side, const std::string & pose, const ShouldStop & shouldStop, double speed)
+ManipulationOutcome Pick::bringBack(Side side, const ShouldStop & shouldStop)
 {
-  auto outcome = moveToPose(side, pose, shouldStop, speed);
+  for (const std::string pose : {kEdgePose, kCarryPose}) {
+    const auto target = m_poses.find(pose, side).value();
+    auto outcome = m_arms.moveDirectly(target, shouldStop, kCarrySpeed);
+    if (!isDone(outcome) && outcome.code != ManipulationOutcome::PREEMPTED) {
+      RCLCPP_WARN(
+        kLogger, "no direct way to %s (%s): looking for another", pose.c_str(),
+        outcome.message.c_str());
+      outcome = m_arms.moveTo(target, shouldStop, kCarrySpeed);
+    }
+    if (!isDone(outcome)) {
+      return outcome;
+    }
+  }
+  return makeOutcome(ManipulationOutcome::SUCCEEDED);
+}
+
+ManipulationOutcome Pick::fold(Side side, const ShouldStop & shouldStop)
+{
+  auto outcome = moveToPose(side, kFoldedPose, shouldStop);
   if (isDone(outcome) || outcome.code == ManipulationOutcome::PREEMPTED) {
     return outcome;
   }
-  outcome = moveToPose(side, kRaisedPose, shouldStop, speed);
-  return isDone(outcome) ? moveToPose(side, pose, shouldStop, speed) : outcome;
+  outcome = moveToPose(side, kRaisedPose, shouldStop);
+  return isDone(outcome) ? moveToPose(side, kFoldedPose, shouldStop) : outcome;
 }
 
 ManipulationOutcome Pick::moveTorso(double height, const ShouldStop & shouldStop)
@@ -323,9 +353,9 @@ ManipulationOutcome Pick::moveTorso(double height, const ShouldStop & shouldStop
 }
 
 ManipulationOutcome Pick::moveToPose(
-  Side side, const std::string & pose, const ShouldStop & shouldStop, double speed)
+  Side side, const std::string & pose, const ShouldStop & shouldStop)
 {
-  return m_arms.moveTo(m_poses.find(pose, side).value(), shouldStop, speed);
+  return m_arms.moveTo(m_poses.find(pose, side).value(), shouldStop);
 }
 
 ManipulationOutcome Pick::moveLine(

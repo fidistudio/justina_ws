@@ -70,6 +70,12 @@ public:
   [[nodiscard]] justina_interfaces::msg::ManipulationOutcome moveTo(
     const JointTarget & target, const ShouldStop & shouldStop, double speed = 1.0);
 
+  /// Moves every joint straight to its target, all at once: from the same place
+  /// it is always the same motion. It does not go around what is in the way, it
+  /// fails without moving.
+  [[nodiscard]] justina_interfaces::msg::ManipulationOutcome moveDirectly(
+    const JointTarget & target, const ShouldStop & shouldStop, double speed = 1.0);
+
   /// The joints that take an arm to a pose without collisions, or std::nullopt.
   /// The search begins at `seed`; the joints that it does not have are where
   /// they are now.
@@ -94,6 +100,8 @@ private:
   using GetCartesianPath = moveit_msgs::srv::GetCartesianPath;
 
   [[nodiscard]] MoveGroup::Goal makeGoal(const JointTarget & target, double speed) const;
+  [[nodiscard]] justina_interfaces::msg::ManipulationOutcome move(
+    const MoveGroup::Goal & goal, const ShouldStop & shouldStop);
 
   ArmConfig m_config;
   rclcpp::Clock::SharedPtr m_clock;  // that of the simulation in Gazebo

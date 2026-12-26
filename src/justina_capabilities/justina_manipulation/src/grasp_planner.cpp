@@ -36,6 +36,7 @@ constexpr double kReachIn{0.045};     // how far the fingers go past the near si
 constexpr double kGraspDepth{0.02};   // from the grasping frame to where they hold
 constexpr double kTipLength{0.025};   // of the fingers past where they hold
 constexpr double kHandHalfHeight{0.05};
+constexpr double kHighestHold{0.08};  // over the surface, from the front
 constexpr double kMargin{0.005};      // to the surface under the object
 
 // What stands higher than this is taken from the front.
@@ -79,7 +80,9 @@ void addFrontGrasps(const Box & object, const Vector3d & shoulder, std::vector<G
   const Vector3d center = object.pose.translation();
   const double bottom = center.z() - 0.5 * object.size.z();
   const double top = center.z() + 0.5 * object.size.z();
-  const double height = std::max(center.z(), bottom + kHandHalfHeight + kMargin);
+  // Low, so what is tall passes over the table on the way back.
+  const double height = std::max(
+    std::min(center.z(), bottom + kHighestHold), bottom + kHandHalfHeight + kMargin);
   if (height > top - kMargin) {
     return;  // the hand would hit the surface
   }

@@ -137,9 +137,24 @@ bool ArmController::waitForMoveIt(std::chrono::duration<double> timeout) const
 ManipulationOutcome ArmController::moveTo(
   const JointTarget & target, const ShouldStop & shouldStop, double speed)
 {
-  return outcomeOf(
-    callAction(
-      *m_moveGroup, makeGoal(target, speed), *m_clock, m_config.motionTimeout, shouldStop));
+  return move(makeGoal(target, speed), shouldStop);
+}
+
+ManipulationOutcome ArmController::moveDirectly(
+  const JointTarget & target, const ShouldStop & shouldStop, double speed)
+{
+  auto goal = makeGoal(target, speed);
+  goal.request.pipeline_id = "pilz_industrial_motion_planner";
+  goal.request.planner_id = "PTP";
+  goal.request.num_planning_attempts = 1;
+  goal.planning_options.replan = false;
+  return move(goal, shouldStop);
+}
+
+ManipulationOutcome ArmController::move(
+  const MoveGroup::Goal & goal, const ShouldStop & shouldStop)
+{
+  return outcomeOf(callAction(*m_moveGroup, goal, *m_clock, m_config.motionTimeout, shouldStop));
 }
 
 ManipulationOutcome ArmController::execute(

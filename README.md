@@ -530,7 +530,8 @@ starts a robot that obeys at once, and then `use_sim_time` is not needed.
 | `ready` | arms folded in front, torso at 25 cm: the pose at start-up |
 | `navigate` | the same arms with the torso down, to drive |
 | `raised` | the hands above a table, without passing over it: `pick` goes through here |
-| `carry` | an object in front of the body, level; needs the torso at 15 cm or more |
+| `over_edge` | the hands level over the near edge of a table, on the way back with an object |
+| `carry` | an object against the body, level; needs the torso at 20 cm or more |
 | `greet` | only the torso, to 30 cm: to talk with a person who stands |
 
 With `arm` 1 (left) or 2 (right) only that arm moves. The head of a pose is ignored,
@@ -551,16 +552,22 @@ lowers it while the robot is already leaving, slower as long as the torso is up
 `/manipulation/pick` takes an object that DetectObjects found, given its pose and size. It
 uses the free arm on that side, or the other one if that cannot. What is taller than 8 cm
 is taken from the front and the rest from above, up to 12 cm wide. The hand goes up close
-to the body, stops 7 cm before the object, advances in a straight line, closes, lifts
-5 cm, goes up 10 cm more with the torso and folds the arm slowly. If MoveIt does not find
-the way to one grasp, it tries up to two more.
+to the body, stops 7 cm before the object, advances in a straight line and closes. If
+MoveIt does not find the way to one grasp, it tries up to two more.
 
-The arm moves best with the shoulder about 25 cm above the object, so for a table the
-torso goes to about 20 cm, unless it is already within 5 cm more or less of that. It stays
-up at the end; the `Navigate` subtree lowers it. On the way back the object takes its
-estimated size plus 2 cm around, and a flat box takes the place of the part of the table
-that the arm hides from the camera. Nothing limits how much the object tilts, so do not
-use it with an open drink.
+The way back is always the same: up 5 cm with the arm and then with the torso, over the
+edge of the table with the elbow closed (pose `over_edge`), and against the body (pose
+`carry`). Pilz (PTP) moves all the joints straight to each pose, so from the same place it
+is the same motion. If something is in the way, OMPL looks for another way to the same
+pose, which may tilt the object, and the log says so. The object takes its estimated size
+plus 2 cm around, and a flat box takes the place of the part of the table that the arm
+hides from the camera. What is taken with the hand tilted ends tilted, so do not use it
+with an open drink.
+
+The arm moves best with the shoulder about 25 cm above the object: for a table, with the
+torso at about 20 cm. The farther the object, the lower the shoulder has to be, so Pick
+goes down in steps of 5 cm until one arm reaches; the log says from where to where. The
+torso stays up at the end, and the `Navigate` subtree lowers it.
 Canceling leaves the arm where it is: fold it (`navigate`) before driving.
 The `pick_object` mission of the [executive](#executive) uses it.
 

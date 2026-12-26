@@ -65,26 +65,45 @@ raised:
     arm_left_5_joint: 0.0
     arm_left_6_joint: 0.5
 
-# With an object in the hand: level as in ready, but closer to the body, so a tall
-# object does not touch the table. The arm touches the base if the torso is
-# lower than 15 cm.
+# On the way back with an object: the hand level over the near edge of the table,
+# with the elbow as closed as it goes. The torso puts the object above the table.
+over_edge:
+  torso_controller:
+    torso_joint: 0.30
+  arm_right_controller:
+    arm_right_1_joint: 0.04
+    arm_right_2_joint: 0.0
+    arm_right_3_joint: 0.0
+    arm_right_4_joint: 1.55
+    arm_right_5_joint: 0.0
+    arm_right_6_joint: 0.0
+  arm_left_controller:
+    arm_left_1_joint: 0.04
+    arm_left_2_joint: 0.0
+    arm_left_3_joint: 0.0
+    arm_left_4_joint: 1.55
+    arm_left_5_joint: 0.0
+    arm_left_6_joint: 0.0
+
+# With an object in the hand, level and against the body. The arm touches the base
+# if the torso is too low.
 carry:
   torso_controller:
     torso_joint: 0.30
   arm_right_controller:
-    arm_right_1_joint: -0.6
+    arm_right_1_joint: -1.1
     arm_right_2_joint: 0.0
     arm_right_3_joint: 0.0
-    arm_right_4_joint: 1.09
+    arm_right_4_joint: 1.55
     arm_right_5_joint: 0.0
-    arm_right_6_joint: 1.1
+    arm_right_6_joint: 1.14
   arm_left_controller:
-    arm_left_1_joint: -0.6
+    arm_left_1_joint: -1.1
     arm_left_2_joint: 0.0
     arm_left_3_joint: 0.0
-    arm_left_4_joint: 1.09
+    arm_left_4_joint: 1.55
     arm_left_5_joint: 0.0
-    arm_left_6_joint: 1.1
+    arm_left_6_joint: 1.14
 
 # To talk with a person who stands: the camera at the height of the face.
 greet:

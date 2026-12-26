@@ -79,6 +79,7 @@ private:
     Box object;
     Side side;
     double torso;
+    double torsoToCarry;
     bool hasToMoveTorso;
     Grasp grasp;
     JointPositions before;  // joints of the arm in front of the object
@@ -98,17 +99,21 @@ private:
     const ShouldStop & shouldStop);
   /// From the folded arm to where the straight line begins, with the gripper open.
   [[nodiscard]] Outcome goInFront(const Plan & plan, const ShouldStop & shouldStop);
-  /// Lifts what the gripper holds, also with the torso, and folds the arm.
+  /// Lifts what the gripper holds, also with the torso, and brings it back.
   [[nodiscard]] Outcome carry(
     const Plan & plan, const OnStep & onStep, const ShouldStop & shouldStop);
   /// Whether the object is still between the fingers, as far as the gripper tells.
   [[nodiscard]] bool checkGrasp(Side side, const ShouldStop & shouldStop);
-  /// The shortest way, or through the raised pose if there is none.
-  [[nodiscard]] Outcome fold(
-    Side side, const std::string & pose, const ShouldStop & shouldStop, double speed = 1.0);
+  /// Brings the object close to the body, always with the same two motions: over
+  /// the edge of the table and then back. If something is in the way of one of
+  /// them, MoveIt looks for another way to the same place.
+  [[nodiscard]] Outcome bringBack(Side side, const ShouldStop & shouldStop);
+  /// Folds the empty arm: the shortest way, or through the raised pose if there
+  /// is none.
+  [[nodiscard]] Outcome fold(Side side, const ShouldStop & shouldStop);
   [[nodiscard]] Outcome moveTorso(double height, const ShouldStop & shouldStop);
   [[nodiscard]] Outcome moveToPose(
-    Side side, const std::string & pose, const ShouldStop & shouldStop, double speed = 1.0);
+    Side side, const std::string & pose, const ShouldStop & shouldStop);
   /// After a failure: opens the gripper and leaves, back and up.
   void goBack(const Plan & plan, const ShouldStop & shouldStop);
   /// It does not look for collisions: findLine already did.
