@@ -36,7 +36,7 @@ constexpr double kReachIn{0.045};     // how far the fingers go past the near si
 constexpr double kGraspDepth{0.02};   // from the grasping frame to where they hold
 constexpr double kTipLength{0.025};   // of the fingers past where they hold
 constexpr double kHandHalfHeight{0.05};
-constexpr double kHighestHold{0.08};  // over the surface, from the front
+constexpr double kHighestHold{0.07};  // over the surface, from the front
 constexpr double kMargin{0.005};      // to the surface under the object
 
 // What stands higher than this is taken from the front.
