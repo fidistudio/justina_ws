@@ -10,6 +10,7 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(Eigen3 REQUIRED)
 find_package(geometric_shapes REQUIRED)
+find_package(justina_interfaces REQUIRED)
 find_package(message_filters REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
@@ -55,6 +56,7 @@ target_link_libraries(points_filter_component
     rclcpp::rclcpp
     rclcpp_lifecycle::rclcpp_lifecycle
     tf2_ros::tf2_ros
+    ${justina_interfaces_TARGETS}
     ${std_msgs_TARGETS}
   PRIVATE
     rclcpp_components::component

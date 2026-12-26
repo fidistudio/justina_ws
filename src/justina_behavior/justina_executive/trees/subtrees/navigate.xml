@@ -81,7 +81,13 @@
         <Parallel success_count="1" failure_count="2">
           <SubTree ID="WaitToArrive" distance="{distance}"/>
           <ForceFailure>
-            <MoveToNamedPose pose="navigate"/>
+            <!-- Beside a table there may be no room for the arms yet. -->
+            <RetryUntilSuccessful num_attempts="-1">
+              <Sequence>
+                <Sleep msec="1000"/>
+                <MoveToNamedPose pose="navigate"/>
+              </Sequence>
+            </RetryUntilSuccessful>
           </ForceFailure>
         </Parallel>
       </Fallback>

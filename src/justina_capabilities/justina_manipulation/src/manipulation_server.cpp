@@ -14,6 +14,7 @@
 
 #include "justina_manipulation/manipulation_server.hpp"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <exception>
@@ -292,7 +293,43 @@ ManipulationOutcome ManipulationServer::moveToNamedPose(
   const GoalHandle<MoveToNamedPose> & goal, const ShouldStop & shouldStop)
 {
   const auto & request = *goal->get_goal();
-  return m_arms->moveTo(m_poses->find(request.name, toSide(request.arm)).value(), shouldStop);
+  const Side side = toSide(request.arm);
+  const auto target = m_poses->find(request.name, side).value();
+  const bool isCarrying = std::ranges::any_of(
+    kSides, [this](Side arm) {return m_allocator.held(arm).has_value();});
+  auto outcome = isCarrying && target.group == kUpperBody ?
+    carryTo(request.name, target.positions.at(kTorsoJoint), shouldStop) :
+    m_arms->moveTo(target, shouldStop);
+  if (isDone(outcome)) {
+    // Pick or Place may have left a hand open where it could not fold.
+    for (const Side arm : kSides) {
+      if (!m_allocator.held(arm)) {
+        m_grippers->rest(arm);
+      }
+    }
+  }
+  return outcome;
+}
+
+ManipulationOutcome ManipulationServer::carryTo(
+  const std::string & pose, double torso, const ShouldStop & shouldStop)
+{
+  ArmMotions motions{*m_arms, *m_poses};
+  // The arms move with the torso up: with it down they touch the base in carry.
+  const bool isTorsoFirst = torso > m_joints->position(kTorsoJoint).value_or(0.0);
+  auto outcome = makeOutcome(ManipulationOutcome::SUCCEEDED);
+  if (isTorsoFirst) {
+    outcome = motions.moveTorso(torso, shouldStop);
+  }
+  for (const Side side : kSides) {
+    if (!isDone(outcome)) {
+      return outcome;
+    }
+    outcome = m_allocator.held(side) ?
+      motions.goAlong({.poses = {pose}, .isDirect = true}, side, shouldStop, kCarrySpeed) :
+      m_arms->moveTo(m_poses->find(pose, side).value(), shouldStop);
+  }
+  return isTorsoFirst || !isDone(outcome) ? outcome : motions.moveTorso(torso, shouldStop);
 }
 
 ManipulationOutcome ManipulationServer::pick(
@@ -306,16 +343,23 @@ ManipulationOutcome ManipulationServer::pick(
       ManipulationOutcome::PLAN_FAILED, "no transform to the object or no joint states");
   }
 
-  const auto onHeld = [this, &request](Side side, HeldObject object) {
+  std::optional<Side> taken;
+  const auto onHeld = [this, &request, &taken](Side side, HeldObject object) {
+      taken = side;
       object.id = request.object_id;
       m_allocator.hold(side, object);
       publishStatus();
     };
   const auto sides =
     m_allocator.freeArms(toSide(request.arm), object->pose.translation().y());
-  return m_pick->run(
+  const auto outcome = m_pick->run(
     *object, sides, *posture, request.may_open_arm, stepPublisher<PickAction>(goal), onHeld,
     shouldStop);
+  if (taken && outcome.code == ManipulationOutcome::GRASP_FAILED) {
+    m_allocator.release(*taken);  // it slipped on the way
+    publishStatus();
+  }
+  return outcome;
 }
 
 ManipulationOutcome ManipulationServer::place(
@@ -414,6 +458,10 @@ void ManipulationServer::publishStatus()
     arm.busy = m_isBusy;
     if (const auto held = m_allocator.held(side)) {
       arm.holding = held->id;
+      // Without a stamp: it does not move with respect to the gripper.
+      arm.holding_pose.header.frame_id = graspingFrame(side);
+      arm.holding_pose.pose = tf2::toMsg(held->box.pose);
+      tf2::toMsg(held->box.size, arm.holding_size);
     }
   }
   m_statusPublisher->publish(status);

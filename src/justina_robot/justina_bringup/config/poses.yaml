@@ -86,7 +86,8 @@ over_edge:
     arm_left_6_joint: 0.0
 
 # With an object in the hand, level and against the body. The arm touches the base
-# if the torso is too low.
+# if the torso is too low. In ready, navigate, over_edge and carry the joints 1, 4 and
+# 6 add up to 1.59, so the hand is also level all the way from one to another.
 carry:
   torso_controller:
     torso_joint: 0.30

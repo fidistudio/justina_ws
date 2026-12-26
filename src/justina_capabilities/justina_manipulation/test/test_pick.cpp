@@ -36,6 +36,7 @@ using justina_interfaces::msg::ManipulationOutcome;
 using moveit_msgs::action::ExecuteTrajectory;
 using moveit_msgs::action::MoveGroup;
 using moveit_msgs::msg::MoveItErrorCodes;
+using MoveToNamedPose = justina_interfaces::action::MoveToNamedPose;
 using Pick = justina_interfaces::action::Pick;
 using Place = justina_interfaces::action::Place;
 
@@ -111,6 +112,8 @@ protected:
         isBlocked ? MoveItErrorCodes::PLANNING_FAILED : MoveItErrorCodes::SUCCESS;
         const bool isMotion = !isBlocked && !goal.planning_options.plan_only;
         m_hasMoved = m_hasMoved || isMotion;
+        m_hasMovedAllAtOnce = m_hasMovedAllAtOnce ||
+        (isMotion && goal.request.group_name == "upper_body");
         m_hasOpenedArm = m_hasOpenedArm ||
         (isMotion && !isDirect && goal.request.group_name.starts_with("arm_"));
       });
@@ -122,6 +125,7 @@ protected:
       serve<ParallelGripperCommand>(
         "gripper_" + side + "_controller/gripper_cmd", [this](const auto & goal, auto & result) {
           const double angle = goal.command.position.front();
+          m_fingerCommand = angle;
           m_isDirectBlocked = m_isDirectBlocked || (m_isBlockedOnceOpen && angle > 0.0);
           result.reached_goal = angle > 0.0;
           result.state.position = {angle > 0.0 ? angle : nextStop()};
@@ -187,6 +191,19 @@ protected:
     m_stops = std::move(angles);
   }
 
+  /// Whether the last command to the grippers, which nobody waits for, closes them
+  /// without pressing.
+  bool restsTheGripper()
+  {
+    for (int check = 0; check < 100; ++check) {
+      if (m_fingerCommand > 0.0 && m_fingerCommand < 0.2) {
+        return true;
+      }
+      std::this_thread::sleep_for(20ms);
+    }
+    return false;
+  }
+
   template<class Future>
   static auto get(Future future)
   {
@@ -217,6 +234,17 @@ protected:
     return get(m_client->async_get_result(handle)).result->outcome;
   }
 
+  ManipulationOutcome goTo(const std::string & pose)
+  {
+    MoveToNamedPose::Goal goal;
+    goal.name = pose;
+    const auto handle = get(m_moveClient->async_send_goal(goal));
+    if (!handle) {
+      throw std::runtime_error{"rejected"};
+    }
+    return get(m_moveClient->async_get_result(handle)).result->outcome;
+  }
+
   /// Leaves it a bit farther to the right.
   ManipulationOutcome place()
   {
@@ -239,6 +267,8 @@ protected:
   rclcpp::Node::SharedPtr m_robot{std::make_shared<rclcpp::Node>("fake_robot")};
   rclcpp_action::Client<Pick>::SharedPtr m_client{
     rclcpp_action::create_client<Pick>(m_robot, "manipulation/pick")};
+  rclcpp_action::Client<MoveToNamedPose>::SharedPtr m_moveClient{
+    rclcpp_action::create_client<MoveToNamedPose>(m_robot, "manipulation/move_to_named_pose")};
   rclcpp_action::Client<Place>::SharedPtr m_placeClient{
     rclcpp_action::create_client<Place>(m_robot, "manipulation/place")};
   rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr m_joints{
@@ -255,6 +285,8 @@ protected:
   std::atomic<bool> m_isDirectBlocked{false};
   std::atomic<bool> m_hasMoved{false};
   std::atomic<bool> m_hasOpenedArm{false};
+  std::atomic<bool> m_hasMovedAllAtOnce{false};
+  std::atomic<double> m_fingerCommand{0.0};  // rad
   std::atomic<bool> m_isBlockedOnceOpen{false};
   std::string m_blockedArm;
   rclcpp::executors::MultiThreadedExecutor m_executor{rclcpp::ExecutorOptions{}, 3};
@@ -277,6 +309,7 @@ TEST_F(PickTest, SaysThatTheGripperClosedOnNothing)
   setStops({0.0});
 
   EXPECT_EQ(pick().code, ManipulationOutcome::GRASP_FAILED);
+  EXPECT_TRUE(restsTheGripper());
   setStops({kAroundACan});
   EXPECT_EQ(pick(Arm::LEFT).code, ManipulationOutcome::SUCCEEDED);  // the arm is free
 }
@@ -351,8 +384,20 @@ TEST_F(PickTest, LeavesWhatItTook)
 
   EXPECT_EQ(outcome.code, ManipulationOutcome::SUCCEEDED) << outcome.message;
   EXPECT_EQ(outcome.arm_used, "left_arm");
+  EXPECT_TRUE(restsTheGripper());
   EXPECT_EQ(place().code, ManipulationOutcome::GRASP_FAILED);  // it holds nothing now
   EXPECT_EQ(pick(Arm::LEFT).code, ManipulationOutcome::SUCCEEDED);  // the arm is free
+}
+
+TEST_F(PickTest, CarriesTheObjectWithoutTiltingIt)
+{
+  ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
+
+  EXPECT_EQ(goTo("navigate").code, ManipulationOutcome::SUCCEEDED);
+  EXPECT_FALSE(m_hasMovedAllAtOnce);
+
+  m_isDirectBlocked = true;  // better not to move than to look for another way
+  EXPECT_EQ(goTo("carry").code, ManipulationOutcome::PLAN_FAILED);
 }
 
 TEST_F(PickTest, KeepsTheObjectWhenThereIsNoWayToThePlace)

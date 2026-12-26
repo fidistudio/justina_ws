@@ -48,8 +48,8 @@ public:
   /// Called when a step begins: approach, grasp, lift or retreat.
   using OnStep = std::function<void(const std::string &)>;
 
-  /// Called at the end if the gripper has the object, whether or not the arm
-  /// could fold. Pick does not know the id of the object.
+  /// Called when the gripper closes on the object, before lifting it. If it slips
+  /// later, the outcome is GRASP_FAILED. Pick does not know the id of the object.
   using OnHeld = std::function<void(Side, const HeldObject &)>;
 
   /// Tries the arms in order and blocks until it ends. The object is in

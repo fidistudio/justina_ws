@@ -196,14 +196,14 @@ ManipulationOutcome Pick::grasp(
     } else if (*angle < kClosedAngle) {
       outcome = makeOutcome(ManipulationOutcome::GRASP_FAILED, "the gripper closed on nothing");
     } else {
+      // Before it moves, or Nav2 would see an obstacle on its way to the body.
+      onHeld(
+        plan.side, {
+          .fingerAngle = *angle, .opening = plan.grasp.opening,
+          .box = {plan.grasp.frame.inverse() * plan.object.pose, plan.object.size}});
       outcome = carry(plan, onStep, shouldStop);
       if (outcome.code == ManipulationOutcome::GRASP_FAILED) {
         m_scene.remove(plan.side);
-      } else {
-        onHeld(
-          plan.side, {
-            .fingerAngle = *angle, .opening = plan.grasp.opening,
-            .box = {plan.grasp.frame.inverse() * plan.object.pose, plan.object.size}});
       }
       return outcome;
     }
@@ -213,7 +213,9 @@ ManipulationOutcome Pick::grasp(
     if (isInFront) {
       goBack(plan, shouldStop);
     }
-    std::ignore = m_motions.fold(plan.side, shouldStop);
+    if (isDone(m_motions.fold(plan.side, shouldStop))) {
+      m_grippers.rest(plan.side);
+    }
   }
   m_scene.remove(plan.side);
   return outcome;

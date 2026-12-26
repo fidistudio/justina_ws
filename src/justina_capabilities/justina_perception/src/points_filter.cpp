@@ -68,6 +68,9 @@ PointsFilter::CallbackReturn PointsFilter::on_configure(const rclcpp_lifecycle::
   m_cameraInfoSubscription = create_subscription<CameraInfo>(
     "camera/color/camera_info", rclcpp::SensorDataQoS{}.keep_last(1),
     [this](CameraInfo::ConstSharedPtr cameraInfo) {m_cameraInfo = std::move(cameraInfo);});
+  m_manipulationSubscription = create_subscription<ManipulationStatus>(
+    "manipulation/status", rclcpp::QoS{1}.transient_local(),
+    [this](const ManipulationStatus & status) {storeHeld(status);});
   return CallbackReturn::SUCCESS;
 }
 
@@ -93,6 +96,7 @@ PointsFilter::CallbackReturn PointsFilter::on_deactivate(const rclcpp_lifecycle:
 
 PointsFilter::CallbackReturn PointsFilter::on_cleanup(const rclcpp_lifecycle::State & /*state*/)
 {
+  m_manipulationSubscription.reset();
   m_cameraInfoSubscription.reset();
   m_descriptionSubscription.reset();
   m_publisher.reset();
@@ -100,6 +104,7 @@ PointsFilter::CallbackReturn PointsFilter::on_cleanup(const rclcpp_lifecycle::St
   m_tf.reset();
   m_cameraInfo.reset();
   m_body.clear();
+  m_held.clear();
   return CallbackReturn::SUCCESS;
 }
 
@@ -113,6 +118,25 @@ void PointsFilter::storeBody(const std::string & urdf)
   }
   RCLCPP_INFO(get_logger(), "filtering %zu links of the robot", m_body.size());
   waitForBodyTransforms();
+}
+
+void PointsFilter::storeHeld(const ManipulationStatus & status)
+{
+  m_held.clear();
+  for (const auto & arm : status.arms) {
+    if (arm.holding.empty()) {
+      continue;
+    }
+    Eigen::Isometry3d gripperFromBox;
+    Eigen::Vector3d size;
+    tf2::fromMsg(arm.holding_pose.pose, gripperFromBox);
+    tf2::fromMsg(arm.holding_size, size);
+    // The padding also covers what it tilts in the hand on the way.
+    const Eigen::Vector3d corner = 0.5 * size + Eigen::Vector3d::Constant(m_bodyPadding);
+    m_held.push_back(
+      {arm.holding_pose.header.frame_id, gripperFromBox.inverse().cast<float>(),
+        Eigen::AlignedBox3d{-corner, corner}.cast<float>()});
+  }
 }
 
 void PointsFilter::waitForBodyTransforms()
@@ -138,11 +162,17 @@ void PointsFilter::filter(const Image & image)
   }
   try {
     std::vector<PlacedBox> boxes;
-    boxes.reserve(m_body.size());
+    boxes.reserve(m_body.size() + m_held.size());
+    const auto fromCamera = [&](const std::string & frame) -> Eigen::Isometry3f {
+        const auto transform = m_tf->lookupTransform(
+          frame, image.header.frame_id, tf2_ros::fromMsg(image.header.stamp));
+        return tf2::transformToEigen(transform).cast<float>();
+      };
     for (const auto & [link, box] : m_body) {
-      const auto transform = m_tf->lookupTransform(
-        link, image.header.frame_id, tf2_ros::fromMsg(image.header.stamp));
-      boxes.push_back({tf2::transformToEigen(transform).cast<float>(), box});
+      boxes.push_back({fromCamera(link), box});
+    }
+    for (const auto & [gripper, boxFromGripper, box] : m_held) {
+      boxes.push_back({boxFromGripper * fromCamera(gripper), box});
     }
     m_publisher->publish(projectDepth(image, *m_cameraInfo, m_pixelStep, boxes));
   } catch (const std::exception & error) {  // TF, or an image it cannot read

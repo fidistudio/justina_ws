@@ -204,6 +204,7 @@ ManipulationOutcome Place::retreat(
     outcome = m_motions.goAlong(kToBody, side, shouldStop);
   }
   if (isDone(outcome)) {
+    m_grippers.rest(side);
     // Not as close to the body as carry: if the table does not let it, it stays.
     std::ignore = m_motions.goAlong(kToFold, side, shouldStop);
   }

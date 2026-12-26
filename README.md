@@ -116,7 +116,9 @@ The laser sees only a plane 20 cm above the floor. `points_filter`
 (`justina_perception`, started by `navigation.launch.py`) turns the depth image
 of the head camera into `/perception/points_filtered`: one of every 4 pixels
 per row and column, without the points of the robot itself. The body comes from
-the collision meshes of the URDF, one box per link plus 5 cm.
+the collision meshes of the URDF, one box per link plus 5 cm. What the robot holds is
+not an obstacle either: `/manipulation/status` tells its box, which also leaves the cloud
+with 5 cm more, and only while the gripper holds it.
 
 The `voxel_layer` of both costmaps marks what that cloud has between 8 cm and
 1.6 m of height, such as table tops and low boxes. The floor is not marked, but
@@ -614,7 +616,9 @@ The way is the way back of Pick in reverse: the torso up, the object against the
 torso goes down, so the object descends in a vertical line, and the gripper opens 5 mm over
 the surface. The object keeps the tilt that it had when it was taken, whatever the hand
 does. The empty hand leaves backwards, the torso goes up again and the arm goes
-against the body (`carry`), and folds if the table lets it.
+against the body (`carry`), and folds if the table lets it. The empty hand closes
+meanwhile, to 9 degrees so it does not press, as after a Pick that takes nothing and
+after any named pose.
 
 The arm never opens to the side, neither with the object nor on the way back. If something
 gets in the way of folding after leaving the object, the arm stops there and Place answers

@@ -23,6 +23,15 @@ namespace
 {
 
 constexpr std::chrono::seconds kTimeout{8};
+constexpr double kRestAngle{0.15};  // rad, 9 degrees: the fingers do not touch
+
+[[nodiscard]] control_msgs::action::ParallelGripperCommand::Goal goalFor(Side side, double angle)
+{
+  control_msgs::action::ParallelGripperCommand::Goal goal;
+  goal.command.name = {fingerJoint(side)};
+  goal.command.position = {angle};
+  return goal;
+}
 
 }  // namespace
 
@@ -54,13 +63,16 @@ std::optional<double> GripperController::close(Side side, const ShouldStop & sho
          std::optional{result->state.position[0]} : std::nullopt;
 }
 
+void GripperController::rest(Side side)
+{
+  m_clients.at(side)->async_send_goal(goalFor(side, kRestAngle));
+}
+
 GripperController::Command::Result::SharedPtr GripperController::move(
   Side side, double angle, const ShouldStop & shouldStop)
 {
-  Command::Goal goal;
-  goal.command.name = {fingerJoint(side)};
-  goal.command.position = {angle};
-  return callAction(*m_clients.at(side), goal, *m_clock, kTimeout, shouldStop).result;
+  return callAction(
+    *m_clients.at(side), goalFor(side, angle), *m_clock, kTimeout, shouldStop).result;
 }
 
 }  // namespace justina_manipulation

@@ -89,6 +89,11 @@ private:
   [[nodiscard]] bool isValid(const PlaceAction::Goal & goal) const;
   [[nodiscard]] Outcome moveToNamedPose(
     const GoalHandle<MoveToNamedPose> & goal, const ShouldStop & shouldStop);
+  /// Takes both arms and the torso to a pose with an object in a hand. MoveIt could
+  /// tilt the hand on the way, and the object turns in it. Straight from one pose to
+  /// another the hand stays level, but the way has to be free.
+  [[nodiscard]] Outcome carryTo(
+    const std::string & pose, double torso, const ShouldStop & shouldStop);
   [[nodiscard]] Outcome pick(const GoalHandle<PickAction> & goal, const ShouldStop & shouldStop);
   [[nodiscard]] Outcome place(const GoalHandle<PlaceAction> & goal, const ShouldStop & shouldStop);
 
