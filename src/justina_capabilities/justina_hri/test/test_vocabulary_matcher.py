@@ -60,8 +60,10 @@ def test_forget_drops_a_vocabulary(matcher):
     assert 'locations' not in matcher
 
 
-def test_prompt_lists_the_names(matcher):
-    assert matcher.prompt('locations') == 'white table, fridge, entrance'
+def test_prompt_lists_every_name_with_the_display_names_last(matcher):
+    matcher.update('drinks', [VocabEntry('coke', ('coke', 'cola'))])
+    assert matcher.prompt(['locations', 'drinks', 'planets']) == (
+        'table, refrigerator, door, cola, white table, fridge, entrance, coke')
 
 
 @pytest.mark.parametrize('heard, expected', [

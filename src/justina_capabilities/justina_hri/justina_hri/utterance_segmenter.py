@@ -23,6 +23,7 @@ import numpy as np
 
 _HYSTERESIS = 0.15  # speech ends below threshold - 0.15, as Silero recommends
 _PRE_ROLL_S = 0.3  # audio kept from before the start, so no syllable is lost
+_MIN_SPEECH_S = 0.12  # less voice than this is a knock or a beep; a short "no" has 0.25
 _NOISE_S = 1.0  # last second of non-speech, the noise profile for noisereduce
 
 
@@ -45,7 +46,8 @@ class UtteranceSegmenter:
 
     An utterance starts when the speech probability reaches ``threshold``
     and ends after ``min_silence_ms`` below ``threshold - 0.15``, or when it
-    reaches ``max_utterance_s``. No ROS: it is tested with recorded WAVs.
+    reaches ``max_utterance_s``. A sound too short to be a word is dropped, and
+    the wait goes on. No ROS: it is tested with recorded WAVs.
     One segmenter serves one Listen goal.
     """
 
@@ -60,6 +62,7 @@ class UtteranceSegmenter:
         self._noise: deque[np.ndarray] = deque()
         self._frames: list[np.ndarray] = []
         self._silence = 0
+        self._speech = 0  # samples with voice in the utterance
         detector.reset()
 
     @property
@@ -74,6 +77,7 @@ class UtteranceSegmenter:
             if probability >= self._threshold:
                 self._frames = [*self._pre_roll, frame]
                 self._silence = 0
+                self._speech = len(frame)
                 return None
             _keep_last(self._pre_roll, frame, int(self._sample_rate * _PRE_ROLL_S))
             if probability < self._threshold - _HYSTERESIS:
@@ -81,6 +85,8 @@ class UtteranceSegmenter:
             return None
 
         self._frames.append(frame)
+        if probability >= self._threshold:
+            self._speech += len(frame)
         if probability < self._threshold - _HYSTERESIS:
             self._silence += len(frame)
         else:
@@ -88,11 +94,13 @@ class UtteranceSegmenter:
         length = sum(map(len, self._frames))
         if self._silence < self._min_silence and length < self._max_samples:
             return None
-        utterance = Utterance(samples=np.concatenate(self._frames),
-                              noise=_join(self._noise), sample_rate=self._sample_rate)
-        self._frames = []
+        frames, self._frames = self._frames, []
         self._pre_roll.clear()
-        return utterance
+        if self._speech < _MIN_SPEECH_S * self._sample_rate:
+            for frame in frames:  # the next word may start right now
+                _keep_last(self._pre_roll, frame, int(self._sample_rate * _PRE_ROLL_S))
+            return None
+        return Utterance(np.concatenate(frames), _join(self._noise), self._sample_rate)
 
 
 def _keep_last(frames: deque[np.ndarray], frame: np.ndarray, max_samples: int) -> None:

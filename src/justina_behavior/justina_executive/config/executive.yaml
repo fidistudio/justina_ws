@@ -19,8 +19,8 @@
         vram_mb: 0              # Piper runs on the CPU
       listen:
         node: /hri/listen
-        vram_mb: 500            # Whisper small int8 on CUDA: 288 MiB measured after a
-                                # transcription (RTX 5080); margin for the peak of a long one
+        vram_mb: 1000           # Whisper medium int8 on CUDA: some 830 MiB in use (1070 MiB
+                                # measured with its CUDA context, RTX 5080), plus margin
       interpret:
         node: /reasoning/llm_server
         vram_mb: 3300           # Qwen3.5-4B Q4_K_M: 3100 MiB measured in use (RTX 5080), plus

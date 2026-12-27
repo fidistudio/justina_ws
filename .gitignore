@@ -28,6 +28,9 @@ ros_logs/
 *.pt
 *.gguf
 
+# Voices of people (tools/record_orders.py)
+/recordings/
+
 # ==========================================
 # Kernels that CUDA compiles for this GPU (compose.nvidia.yaml)
 # ==========================================

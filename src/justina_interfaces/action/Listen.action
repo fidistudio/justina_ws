@@ -4,7 +4,9 @@ uint8 CLOSED_SET=1
 uint8 YES_NO=2
 
 uint8 mode
-string vocabulary_kind               # locations, persons, objects, drinks (CLOSED_SET)
+string vocabulary_kind               # locations, persons, objects, drinks: the answers of
+                                     # CLOSED_SET; in FREE_TEXT, one or more kinds (objects
+                                     # locations) whose names help the recognizer
 float32 timeout_s
 uint16 min_silence_ms                # 0 = node parameter
 float32 max_utterance_s              # 0 = node parameter

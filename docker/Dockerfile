@@ -41,7 +41,7 @@ RUN python3 -m pip install --no-cache-dir "piper-tts==${PIPER_VERSION}" \
 # A newer typing_extensions is needed and Debian's copy cannot be uninstalled,
 # hence the first --ignore-installed.
 ARG FASTER_WHISPER_VERSION=1.2.1
-ARG WHISPER_MODELS="small base.en"
+ARG WHISPER_MODELS="medium base.en"
 ENV JUSTINA_WHISPER_DIR=/opt/justina/models/whisper
 RUN python3 -m pip install --no-cache-dir --ignore-installed typing_extensions \
     && python3 -m pip install --no-cache-dir "faster-whisper==${FASTER_WHISPER_VERSION}" \

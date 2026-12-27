@@ -71,10 +71,18 @@ class VocabularyMatcher:
         for kind in kinds:
             self._vocabularies.pop(kind, None)
 
-    def prompt(self, kind: str) -> str:
-        """Return the names of a kind, as a hint for the recognizer."""
-        names = (entry.names[0] for entry in self._vocabularies.get(kind, []) if entry.names)
-        return ', '.join(names)
+    def prompt(self, kinds: Iterable[str]) -> str:
+        """
+        Return every name of the kinds, as a hint for the recognizer.
+
+        Whisper keeps only the end of a long hint (some 220 tokens), so the
+        display names go last, after the other ways to say them.
+        """
+        entries = [entry for kind in kinds for entry in self._vocabularies.get(kind, ())]
+        display_names = dict.fromkeys(entry.names[0] for entry in entries)
+        others = dict.fromkeys(name for entry in entries for name in entry.names[1:]
+                               if name not in display_names)
+        return ', '.join((*others, *display_names))
 
     def match(self, text: str, kind: str) -> Match | None:
         """Return the best entity above the threshold, or None."""

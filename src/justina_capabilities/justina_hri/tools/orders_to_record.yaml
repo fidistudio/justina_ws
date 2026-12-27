@@ -1,0 +1,37 @@
+# Orders to record with tools/record_orders.py and to measure Listen with
+# tools/measure_listen.py. An order is well heard when every word or name of
+# names is in the transcription; articles and the rest do not matter.
+#
+# The last ones have names that Justina does not know: hints about the ones
+# she knows must not change them.
+
+- {say: go to the fridge, names: [fridge]}
+- {say: go to the computer desk, names: [computer desk]}
+- {say: go to the hallway, names: [hallway]}
+- {say: go to the shelf and look for the coke, names: [shelf, coke]}
+- {say: find the chips on the white table, names: [chips, white table]}
+- {say: is there any water in the fridge, names: [water, fridge]}
+- {say: take the coke to the desk, names: [coke, desk]}
+- {say: take the coke to the desk and then go to the entrance, names: [coke, desk, entrance]}
+- {say: bring the water from the fridge to the white table, names: [water, fridge, white table]}
+- {say: take the chips from the work desk to the shelf, names: [chips, work desk, shelf]}
+- {say: pick up the coke from the white table, names: [coke, white table]}
+- {say: pick up a snack from the shelf, names: [snack, shelf]}
+- {say: leave the chips on the work desk, names: [chips, work desk]}
+- {say: put the pringles on the computer desk, names: [pringles, computer desk]}
+- {say: grab the coca cola from the fridge, names: [coca cola, fridge]}
+- {say: get a drink from the refrigerator and leave it on the desk, names: [drink, refrigerator, desk]}
+- {say: move the water bottle from the desk to the bookshelf, names: [water bottle, desk, bookshelf]}
+- {say: go to the entrance and find a person, names: [entrance, person]}
+- {say: find a person in the hallway, names: [person, hallway]}
+- {say: look for a person in the lab, names: [person, lab]}
+- {say: first go to the entrance and after that go to the fridge, names: [entrance, fridge]}
+- {say: bring the coke to the white table and the chips to the shelf, names: [coke, white table, chips, shelf]}
+- {say: take the banana to the desk, names: [banana, desk]}
+- {say: go to the kitchen, names: [kitchen]}
+- {say: bring the milk from the fridge to the kitchen table, names: [milk, fridge, kitchen table]}
+- {say: take the cookies to the bathroom, names: [cookies, bathroom]}
+- {say: find the spoon on the shelf, names: [spoon, shelf]}
+- {say: go to the bedroom and look for the book, names: [bedroom, book]}
+- {say: clean the windows, names: [clean, windows]}
+- {say: open the door and turn on the lights, names: [door, lights]}

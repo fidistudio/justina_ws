@@ -62,7 +62,7 @@ def test_an_utterance_ends_after_the_silence():
 
 
 def test_the_noise_profile_is_the_silence_before_speech():
-    utterance = run(segmenter(), blocks('.' * 40 + 'ss....'))[0]
+    utterance = run(segmenter(), blocks('.' * 40 + 'ssss....'))[0]
     assert len(utterance.noise) >= SAMPLE_RATE * 1.0 - WINDOW_SAMPLES
     assert not utterance.noise.any()
 
@@ -76,6 +76,14 @@ def test_short_pauses_do_not_end_an_utterance():
     cut = segmenter(min_silence_ms=200)
     assert run(cut, blocks('ss..ss..ss')) == []
     assert cut.hearing
+
+
+def test_a_knock_is_not_an_utterance():
+    cut = segmenter()
+    assert run(cut, blocks('....sss.....')) == []
+    assert not cut.hearing
+    # It still hears what comes next, with its 300 ms (10 blocks) of pre-roll.
+    assert len(run(cut, blocks('ssss....'))[0].samples) == WINDOW_SAMPLES * 18
 
 
 def test_silero_finds_the_phrase_in_a_recording():

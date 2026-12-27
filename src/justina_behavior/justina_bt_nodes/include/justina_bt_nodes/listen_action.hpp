@@ -36,6 +36,7 @@ namespace justina_bt_nodes
 ///   <Listen mode="closed_set" vocabulary="locations" entity_id="{place}"/>
 ///   <Listen mode="yes_no" entity_id="{answer}"/>
 ///   <Listen text="{command}"/>
+///   <Listen text="{command}" vocabulary="objects locations"/>  names it may hear
 ///
 /// SUCCESS only when Listen answers OK. TIMEOUT (nobody spoke) and NO_MATCH
 /// are FAILURE, with the code on the code port, so the tree can ask again.
