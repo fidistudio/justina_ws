@@ -36,6 +36,8 @@ constexpr double kMaxSide{0.22};
 // m from the object to where the head looks while the arm moves: some 15 degrees,
 // so the object stays in the image.
 constexpr double kBeside{0.15};
+// m closer to the furniture than its pose, whatever the distance to the object.
+constexpr double kMaxCloser{0.08};
 
 /// Unit vector to the front of the robot.
 [[nodiscard]] geometry_msgs::msg::Point frontOf(const geometry_msgs::msg::PoseStamped & robot)
@@ -71,7 +73,7 @@ constexpr double kBeside{0.15};
 
 geometry_msgs::msg::PoseStamped poseFacing(
   const geometry_msgs::msg::Point & object, const geometry_msgs::msg::PoseStamped & place,
-  std::string_view arm, double minDistance)
+  std::string_view arm, double distance)
 {
   const auto left = leftOf(place);
   const double side = distanceAlong(left, object, place);
@@ -81,7 +83,8 @@ geometry_msgs::msg::PoseStamped poseFacing(
     std::copysign(std::clamp(std::abs(side), kMinSide, kMaxSide), side);
 
   const auto front = frontOf(place);
-  const double back = std::max(0.0, minDistance - distanceAlong(front, object, place));
+  const double back = distance > 0.0 ?
+    std::max(distance - distanceAlong(front, object, place), -kMaxCloser) : 0.0;
 
   auto pose = place;
   pose.pose.position.x += (side - wanted) * left.x - back * front.x;
@@ -111,7 +114,7 @@ BT::PortsList FaceObject::providedPorts()
     BT::InputPort<geometry_msgs::msg::PoseStamped>("place", "Where to stand at the furniture"),
     BT::InputPort<geometry_msgs::msg::PointStamped>("position", "Center of the object"),
     BT::InputPort<std::string>("arm_used", "", "left_arm or right_arm; empty = the nearest one"),
-    BT::InputPort<double>("min_distance", 0.0, "m to leave in front, up to the object"),
+    BT::InputPort<double>("distance", 0.0, "m to the object; 0 = the ones from the place"),
     BT::OutputPort<geometry_msgs::msg::PoseStamped>("pose", "Where to stand to take it"),
     BT::OutputPort<geometry_msgs::msg::PointStamped>("beside", "Where to look meanwhile"),
   };
@@ -129,7 +132,7 @@ BT::NodeStatus FaceObject::tick()
   }
   const auto pose = poseFacing(
     position->point, *place, getInput<std::string>("arm_used").value_or(""),
-    getInput<double>("min_distance").value_or(0.0));
+    getInput<double>("distance").value_or(0.0));
   setOutput("pose", pose);
   setOutput("beside", pointBeside(*position, pose));
   return BT::NodeStatus::SUCCESS;

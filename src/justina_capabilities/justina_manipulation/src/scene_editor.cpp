@@ -172,6 +172,12 @@ void SceneEditor::remove(Side side)
   removeBox(objectName(side));
 }
 
+void SceneEditor::forgetView()
+{
+  std::ignore =
+    callService(*m_clearOctomap, std::make_shared<std_srvs::srv::Empty::Request>(), *m_clock);
+}
+
 void SceneEditor::lookAgain(const Box & object)
 {
   // Not turned as the object, so no corner comes closer to the robot.
@@ -185,8 +191,7 @@ void SceneEditor::lookAgain(const Box & object)
     center.z() - 0.5 * (object.size.z() + kSurfaceThickness)};
   std::ignore = addBox(kSurface, surface);
 
-  std::ignore =
-    callService(*m_clearOctomap, std::make_shared<std_srvs::srv::Empty::Request>(), *m_clock);
+  forgetView();
   m_clock->sleep_for(kTimeToSee);
 }
 

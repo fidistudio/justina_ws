@@ -23,6 +23,7 @@
 
 #include "geometry_msgs/msg/point_stamped.hpp"
 #include "geometry_msgs/msg/pose_stamped.hpp"
+#include "justina_interfaces/msg/arm.hpp"
 
 namespace justina_bt_nodes
 {
@@ -31,6 +32,7 @@ namespace
 {
 
 using PerceivePlacement = justina_interfaces::action::PerceivePlacement;
+using Arm = justina_interfaces::msg::Arm;
 using Pose = geometry_msgs::msg::PoseStamped;
 
 constexpr std::array<std::pair<std::string_view, std::uint8_t>, 3> kModes{{
@@ -65,6 +67,8 @@ BT::PortsList PerceivePlacementAction::providedPorts()
       BT::InputPort<std::string>("location", "", "floor_here = the floor; empty = any surface"),
       BT::InputPort<std::vector<double>>(
         "size", std::vector<double>{}, "Of the object, x;y;z in metres; empty = a can or a bottle"),
+      BT::InputPort<std::string>(
+        "arm_used", "", "left_arm or right_arm: look in front of it; empty = of the robot"),
       BT::OutputPort<Pose>("pose", "Where the base of the object goes, the best place"),
       BT::OutputPort<geometry_msgs::msg::PointStamped>("position", "The same place, for Gaze"),
       BT::OutputPort<std::vector<Pose>>("candidates", "Every place found, best first"),
@@ -89,6 +93,9 @@ bool PerceivePlacementAction::setGoal(Goal & goal)
   goal.mode = *mode;
   goal.category = getInput<std::string>("category").value_or("");
   goal.location_id = getInput<std::string>("location").value_or("");
+  const auto arm = getInput<std::string>("arm_used").value_or("");
+  goal.arm.value = arm == "left_arm" ? Arm::LEFT :
+    arm == "right_arm" ? Arm::RIGHT : Arm::ANY;
   if (!size.empty()) {
     goal.footprint.x = size[0];
     goal.footprint.y = size[1];

@@ -28,11 +28,11 @@ namespace justina_bt_nodes
 /// Where to stand to take an object: at the place, as close to the furniture
 /// and turned the same, but sideways until the object is in front of the
 /// nearest arm, or of the one given (left_arm or right_arm). It stays at the
-/// place if the object already is. With minDistance (m), it also goes back until
-/// the object is that far ahead.
+/// place if the object already is. With a distance (m), the object is that
+/// far ahead, but never much closer to the furniture than the place.
 [[nodiscard]] geometry_msgs::msg::PoseStamped poseFacing(
   const geometry_msgs::msg::Point & object, const geometry_msgs::msg::PoseStamped & place,
-  std::string_view arm = {}, double minDistance = 0.0);
+  std::string_view arm = {}, double distance = 0.0);
 
 /// A point next to the object, away from the middle of the robot at that pose.
 [[nodiscard]] geometry_msgs::msg::PointStamped pointBeside(
@@ -46,7 +46,7 @@ namespace justina_bt_nodes
 ///
 /// beside is a point next to the object, on the side of the arm that will take
 /// it: looking there, the camera sees both. To leave an object, position is the
-/// free place, arm_used the arm that holds it and min_distance the room it needs
+/// free place, arm_used the arm that holds it and distance the room it needs
 /// to pass over the edge.
 ///
 /// FAILURE if the place and the object are not in the same frame.

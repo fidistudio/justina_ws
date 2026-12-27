@@ -49,7 +49,7 @@ locations:
     room: lab
     class: table
     nav_poses:
-      - [3.91, 0.27, 0.0]
+      - [3.88, 0.27, 0.0] # 41 cm to the edge, for the chips to pass over it
   - id: shelf
     display_name: shelf
     aliases: [bookshelf, shelves]

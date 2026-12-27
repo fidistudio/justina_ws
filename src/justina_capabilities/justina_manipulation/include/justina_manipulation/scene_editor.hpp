@@ -54,6 +54,9 @@ public:
   /// anything any more.
   void remove(Side side);
 
+  /// Forgets what the camera saw.
+  void forgetView();
+
   /// Forgets what the camera saw and waits until it sees again. The arm hides
   /// part of the surface where the object was, so a slab takes its place.
   void lookAgain(const Box & object);

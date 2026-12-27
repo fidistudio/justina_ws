@@ -437,7 +437,7 @@ best first, each at the height of its surface.
 
 | Mode | Looks for |
 | --- | --- |
-| 0 `FREE_SPACE` | room on the surface with most of it: in front of the robot, and with 10 cm to spare for the hand if there are |
+| 0 `FREE_SPACE` | room on the surface with most of it: in front of the robot, or of the shoulder of `arm`, and with 10 cm to the objects for the hand, if there are, and 5 to the edge |
 | 1 `NEXT_TO_CATEGORY` | room beside the objects of `category`; if there are none, or no room there, as `FREE_SPACE`, and the log says so |
 | 2 `FREE_SEAT` | a seat with a back or an arm and nothing on it |
 | 3 to 6 | answer `UNAVAILABLE`: they come with the Tasks that need them |
@@ -576,6 +576,11 @@ poses: held with the hand tilted, it turned on the way and fell when Place left 
 arm cannot bring the object back, Pick answers `NOT_FOLDED` and `PickLooking` looks at
 that side before looking for another way.
 
+To go somewhere else, the base can do it faster. With `leave_arm_out` Pick ends with the
+object lifted and the torso up. Then the `StepBack` subtree takes the base 40 cm straight
+back with the arm still, and there is room to fold it while the robot drives. If there is
+something behind, it folds the arm in front of the table. The missions do it this way.
+
 The arm moves best with the shoulder about 25 cm above the object: for a table, with the
 torso at about 20 cm. The farther the object, the lower the shoulder has to be, so Pick
 tries heights in steps of 5 cm until one arm reaches. The hand always passes over the edge
@@ -631,7 +636,7 @@ to the pose `carry`, and if the whole way is shorter the torso does not go down.
 `PlaceObject` (`trees/subtrees/place_object.xml`), with the robot
 stopped, looks for room and leaves the object there, with the head turned a little to the
 side of the arm, as in `PickLooking`. If Place answers that the arm cannot get to any of
-the places, the robot moves in front of the best one with `FaceObject`, 60 cm from it so
+the places, the robot moves in front of the best one with `FaceObject`, 59 cm from it so
 that a tall object passes over the edge, looks again and tries up to twice more. The `carry_object` mission uses both,
 through `LeaveObject` (`trees/subtrees/leave_object.xml`).
 
@@ -666,14 +671,15 @@ BT nodes live in `justina_bt_nodes`:
 | `Listen mode vocabulary timeout_s` | calls the Listen Skill; outputs `text`, `entity_id`, `code` |
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `object`, for `Pick`, `position` and `object_id` |
 | `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register` or `match`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, and `face_embedding` |
-| `PerceivePlacement mode category size location` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category` or `free_seat`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
+| `PerceivePlacement mode category size location arm_used` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category` or `free_seat`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
 | `RememberPerson person_name face_embedding role favorite_drink description` | tells the knowledge base whose face it is |
 | `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` |
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
 | `MoveToNamedPose pose arm` | takes the arms and the torso to a pose with the Manipulation Skill; outputs `code` |
-| `Pick object arm may_open_arm` | takes what `DetectObjects` found with the Manipulation Skill; outputs `arm_used`, `code` |
+| `Pick object arm may_open_arm leave_arm_out` | takes what `DetectObjects` found with the Manipulation Skill; outputs `arm_used`, `code` |
 | `Place placements arm` | leaves what a gripper holds in one of the `candidates` of `PerceivePlacement`, with the Manipulation Skill; outputs `arm_used`, `code` |
-| `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm, or of `arm_used`, and back until it is `min_distance` ahead; outputs `pose`, and `beside`, a point next to the object on the side of that arm, for `Gaze` |
+| `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm, or of `arm_used`, and with `distance` (m) until the object is that far ahead; outputs `pose`, and `beside`, a point next to the object on the side of that arm, for `Gaze` |
+| `BackUp distance` | takes the base straight back with Nav2; fails if there is something behind |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
 
 A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`

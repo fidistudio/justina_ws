@@ -20,6 +20,7 @@ import math
 
 from geometry_msgs.msg import PoseStamped
 from justina_interfaces.action import PerceivePlacement
+from justina_interfaces.msg import Arm
 from justina_skill_utils import GoalPolicy, LifecycleGatedActionServer
 from justina_vision.detector import Segment
 from justina_vision.free_space import Cloud, find_surfaces, FreeArea, Plane, Spot, to_cloud
@@ -36,6 +37,7 @@ _FLOOR_HEIGHTS = (-0.1, 0.1)
 _SURFACE_HEIGHTS = (0.15, 1.8)
 _REACH_HEIGHT = 1.5  # metres free over a place on the floor, not to choose one under a table
 _ARM_ROOM = 0.10  # metres worth having around the object, for the hand to come and go
+_SHOULDER = 0.2  # metres from the middle of the robot to each arm
 _ON_SURFACE = 0.05  # metres that the bottom of an object may seem to sink in its surface
 _MAX_HIDDEN = 0.3  # and to float over it, if something hides its lower part
 
@@ -192,7 +194,8 @@ class PerceivePlacementServer(LifecycleNode):
                 if not spots:
                     self.get_logger().warning(
                         f'no room beside {goal.category or "any category"}: anywhere will do')
-            spots = spots or self._anywhere(cloud, planes, item, camera)
+            spots = spots or self._anywhere(
+                cloud, planes, item, _in_front_of(goal.arm, map_from_camera))
 
         result.code = (PerceivePlacement.Result.OK if spots
                        else PerceivePlacement.Result.NO_SPACE if planes
@@ -207,13 +210,13 @@ class PerceivePlacementServer(LifecycleNode):
         self._view.show(frame, marks)
 
     def _anywhere(self, cloud: Cloud, planes: Sequence[Plane], item: Item,
-                  camera: np.ndarray) -> list[Spot]:
-        """Return the places of the surface with most room, close to the robot first."""
+                  target: np.ndarray) -> list[Spot]:
+        """Return the places of the surface with most room, close to ``target`` first."""
         areas = [FreeArea(cloud, plane, item.height) for plane in planes]
         if not areas:
             return []
         largest = max(areas, key=lambda area: area.room(item.radius))
-        return largest.spots(item.radius, camera, 2 * item.radius, self._param('max_candidates'),
+        return largest.spots(item.radius, target, 2 * item.radius, self._param('max_candidates'),
                              comfort=_ARM_ROOM)
 
     def _beside(self, cloud: Cloud, planes: Sequence[Plane], item: Item,
@@ -275,6 +278,12 @@ class PerceivePlacementServer(LifecycleNode):
 
     def _param(self, name: str):
         return self.get_parameter(name).value
+
+
+def _in_front_of(arm: Arm, map_from_camera: np.ndarray) -> np.ndarray:
+    """Return where the shoulder of an arm is, seen from above; for any, the camera."""
+    side = {Arm.LEFT: -_SHOULDER, Arm.RIGHT: _SHOULDER}.get(arm.value, 0.0)
+    return map_from_camera[:2, 3] + side * map_from_camera[:2, 0]
 
 
 def _outline(spot: Spot, item: Item, intrinsics: Intrinsics,

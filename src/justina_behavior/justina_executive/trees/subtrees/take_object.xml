@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!--
-  Drives to a table, finds an object on the way, stops in front of it and takes
-  it, and says so:
+  Drives to a table, finds an object on the way, stops in front of it, takes it and
+  steps back, and says so. The arm is still out: CarryTo folds it on the way.
 
     <include path="../subtrees/take_object.xml"/>
     ...
@@ -38,7 +38,10 @@
           <Say template_key="object.not_picked" slots="{object_slots}"/>
         </ForceFailure>
       </Fallback>
-      <Say template_key="object.picked" slots="{object_slots}"/>
+      <Parallel success_count="-1" failure_count="1">
+        <SubTree ID="StepBack" arm_used="{arm_used}"/>
+        <Say template_key="object.picked" slots="{object_slots}"/>
+      </Parallel>
       <ReleaseSkill skill="detect_objects"/>
       <ReleaseSkill skill="say"/>
     </Sequence>

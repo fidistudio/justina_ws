@@ -124,15 +124,16 @@ TEST_F(PoseFacing, PutsThePlaceInFrontOfTheArmThatHoldsTheObject)
   EXPECT_NEAR(poseFacing(spot, m_place, "left_arm").pose.position.x, 1.0, 1e-9);
 }
 
-TEST_F(PoseFacing, GoesBackUntilTheObjectIsFarEnough)
+TEST_F(PoseFacing, KeepsItsDistanceToTheObject)
 {
   geometry_msgs::msg::Point spot;
   spot.x = 1.15;
   spot.y = -1.9;
   EXPECT_NEAR(poseFacing(spot, m_place, "left_arm", 0.52).pose.position.y, -1.38, 1e-9);
   EXPECT_NEAR(poseFacing(spot, m_place, "left_arm", 0.52).pose.position.x, 1.0, 1e-9);
-  // It never comes closer than the place.
-  EXPECT_NEAR(poseFacing(spot, m_place, "left_arm", 0.3).pose.position.y, -1.5, 1e-9);
+  EXPECT_NEAR(poseFacing(spot, m_place, "left_arm", 0.35).pose.position.y, -1.55, 1e-9);
+  // It never comes much closer than the place.
+  EXPECT_NEAR(poseFacing(spot, m_place, "left_arm", 0.1).pose.position.y, -1.58, 1e-9);
 }
 
 TEST_F(PoseFacing, LooksBesideTheObjectOnTheSideOfTheArm)

@@ -127,6 +127,11 @@ def _fit(points: np.ndarray) -> Plane:
     return Plane(*slope.tolist(), float(middle[2] + level - middle[:2] @ slope))
 
 
+def _distance(cells: np.ndarray) -> np.ndarray:
+    """Return the metres from each cell to the nearest one that is 0."""
+    return _CELL * cv2.distanceTransform(cells, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+
+
 class FreeArea:
     """The free part of one surface, as a grid seen from above."""
 
@@ -138,6 +143,7 @@ class FreeArea:
         self._plane = plane
         self._origin = np.zeros(2)
         self._clearance = np.zeros((1, 1), np.float32)
+        self._to_objects = self._clearance
         self._rise = above  # kept for has_back
         self._points = cloud.points
         if not is_surface.any():
@@ -151,7 +157,8 @@ class FreeArea:
         is_taken = (above >= _FLAT) | (cloud.is_object & is_surface)
         taken = self._mark(shape, is_taken & (above < clear_height))
         free = seen & ~taken & 1
-        self._clearance = _CELL * cv2.distanceTransform(free, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+        self._clearance = _distance(free)
+        self._to_objects = _distance(1 - taken)
 
     def _mark(self, shape: np.ndarray, chosen: np.ndarray) -> np.ndarray:
         """Return the cells that have any of the chosen points."""
@@ -170,14 +177,15 @@ class FreeArea:
         """
         Return where a circle of ``radius`` fits, close to ``target`` first.
 
-        A little farther with ``comfort`` metres to spare is better than squeezed in. Two
-        spots are at least ``spacing`` apart.
+        A little farther with ``comfort`` metres to spare from the objects is better than
+        squeezed in; from the edge, less is enough. Two spots are at least ``spacing`` apart.
         """
         rows, columns = np.nonzero(self._clearance >= radius)
-        clearance = self._clearance[rows, columns]
+        spare = np.minimum(self._clearance[rows, columns] - _COMFORT,
+                           self._to_objects[rows, columns] - comfort) - radius
         xy = self._origin + (np.column_stack((columns, rows)) + 0.5) * _CELL
         cost = (np.linalg.norm(xy - np.asarray(target)[:2], axis=1)
-                + _CROWDED_COST * np.clip(radius + comfort - clearance, 0.0, None))
+                + _CROWDED_COST * np.clip(-spare, 0.0, None))
         spots = []
         while len(cost) and len(spots) < count:
             best = int(cost.argmin())

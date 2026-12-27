@@ -214,7 +214,8 @@ protected:
   }
 
   /// Picks a can on the left of the robot.
-  ManipulationOutcome pick(std::uint8_t arm = Arm::ANY, bool mayOpenArm = false)
+  ManipulationOutcome pick(
+    std::uint8_t arm = Arm::ANY, bool mayOpenArm = false, bool leaveArmOut = false)
   {
     std::this_thread::sleep_for(100ms);  // the posture arrives
     Pick::Goal goal;
@@ -227,6 +228,7 @@ protected:
     goal.object_size.z = 0.12;
     goal.arm.value = arm;
     goal.may_open_arm = mayOpenArm;
+    goal.leave_arm_out = leaveArmOut;
     const auto handle = get(m_client->async_send_goal(goal));
     if (!handle) {
       throw std::runtime_error{"rejected"};
@@ -398,6 +400,15 @@ TEST_F(PickTest, CarriesTheObjectWithoutTiltingIt)
 
   m_isDirectBlocked = true;  // better not to move than to look for another way
   EXPECT_EQ(goTo("carry").code, ManipulationOutcome::PLAN_FAILED);
+}
+
+TEST_F(PickTest, LeavesTheArmOutUntilTheBaseGoesBack)
+{
+  setStops({kAroundACan, kAroundACan, 0.0});  // it would notice that it slipped folding
+  EXPECT_EQ(pick(Arm::ANY, false, true).code, ManipulationOutcome::SUCCEEDED);
+
+  EXPECT_EQ(goTo("carry").code, ManipulationOutcome::SUCCEEDED);
+  EXPECT_FALSE(m_hasMovedAllAtOnce);
 }
 
 TEST_F(PickTest, KeepsTheObjectWhenThereIsNoWayToThePlace)
