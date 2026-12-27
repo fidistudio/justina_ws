@@ -147,10 +147,21 @@ def test_closed_set_returns_the_entity(harness):
     assert response.result.code == Listen.Result.OK
     assert response.result.text == HEARD
     assert response.result.entity_id == 'fridge'
-    assert FakeAsr.prompt == 'fridge, white table'
+    assert FakeAsr.prompt == 'refrigerator, fridge, white table'
     wait_for(lambda: harness.states[-1] == ListenState.IDLE)
     assert ListenState.HEARING in harness.states
     assert ListenState.TRANSCRIBING in harness.states
+
+
+def test_free_text_gets_the_names_as_hints(harness):
+    goal_handle = harness.send(mode=Listen.Goal.FREE_TEXT, timeout_s=5.0,
+                               vocabulary_kind='planets locations')
+    harness.speak('.' * 20 + 's' * 20 + '.' * 10)
+    response = done(goal_handle.get_result_async())
+    assert response.result.code == Listen.Result.OK  # even without the planets
+    assert response.result.text == HEARD
+    assert response.result.entity_id == ''
+    assert FakeAsr.prompt == 'refrigerator, fridge, white table'
 
 
 def test_nobody_speaks_is_a_timeout(harness):

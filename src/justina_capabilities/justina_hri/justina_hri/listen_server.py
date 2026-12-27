@@ -21,6 +21,7 @@ import time
 from audio_common_msgs.msg import AudioData
 from justina_hri.asr import AsrBackend, Transcript
 from justina_hri.audio_sink import AudioSink
+from justina_hri.denoise import to_audio
 from justina_hri.utterance_segmenter import Utterance, UtteranceSegmenter
 from justina_hri.vad import SAMPLE_RATE, SileroVad, VoiceDetector
 from justina_hri.vocabulary_matcher import match_yes_no, VocabEntry, VocabularyMatcher
@@ -40,7 +41,6 @@ VOCABULARY_SERVICE = '/knowledge/get_vocabulary'
 _LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 _POLL_S = 0.1  # how often the goal checks for a cancel while waiting for audio
 _SERVICE_TIMEOUT_S = 2.0
-_MIN_NOISE_S = 0.25  # shorter noise profiles are not worth it: denoise without one
 
 _ASR_PARAMETERS = ('device', 'model_gpu', 'model_cpu', 'compute_type', 'download_root',
                    'language', 'beam_size')
@@ -193,8 +193,8 @@ class ListenServer(LifecycleNode):
             result.code = Listen.Result.TIMEOUT
         else:
             self._feedback(goal_handle, Listen.Feedback.TRANSCRIBING, ListenState.TRANSCRIBING)
-            prompt = self._matcher.prompt(goal.vocabulary_kind) if goal.vocabulary_kind else None
-            transcript = self._asr.transcribe(self._clean(utterance), prompt or None)
+            audio = to_audio(utterance, self._param('denoise'))
+            transcript = self._asr.transcribe(audio, self._hints(goal.vocabulary_kind) or None)
             self._resolve(goal, transcript, result)
             self.get_logger().info(f'heard {result.text!r} -> code {result.code} '
                                    f'{result.entity_id!r} ({result.confidence:.2f})')
@@ -241,21 +241,6 @@ class ListenServer(LifecycleNode):
         self._sink.play(tone, lambda: not self._server.should_stop(goal_handle))
         self._muted_until = time.monotonic() + self._param('post_speech_margin_ms') / 1000
 
-    def _clean(self, utterance: Utterance) -> np.ndarray:
-        """Float audio for the recognizer, without background noise if asked."""
-        audio = utterance.samples.astype(np.float32) / 32768.0
-        if not self._param('denoise'):
-            return audio
-        import noisereduce  # imported here: only when denoise is on
-
-        noise = utterance.noise.astype(np.float32) / 32768.0
-        if len(noise) >= _MIN_NOISE_S * utterance.sample_rate:
-            audio = noisereduce.reduce_noise(y=audio, sr=utterance.sample_rate,
-                                             y_noise=noise, stationary=True)
-        else:
-            audio = noisereduce.reduce_noise(y=audio, sr=utterance.sample_rate)
-        return audio.astype(np.float32)
-
     def _resolve(self, goal: Listen.Goal, transcript: Transcript,
                  result: Listen.Result) -> None:
         result.text = transcript.text
@@ -288,6 +273,18 @@ class ListenServer(LifecycleNode):
         return result
 
     # Knowledge ---------------------------------------------------------------
+
+    def _hints(self, kinds: str) -> str:
+        """
+        Return the names of one or more kinds ('objects locations').
+
+        They help the recognizer with the words it is about to hear. Without
+        them it still works, so a kind that is not there is only a warning.
+        """
+        missing = [kind for kind in kinds.split() if not self._load_vocabulary(kind)]
+        if missing:
+            self.get_logger().warning(f'no vocabulary of {missing} to help the recognizer')
+        return self._matcher.prompt(kinds.split())
 
     def _load_vocabulary(self, kind: str) -> bool:
         """Ask the knowledge base for a vocabulary once; /knowledge/changed resets it."""

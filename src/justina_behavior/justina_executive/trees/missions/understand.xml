@@ -12,7 +12,8 @@
   asks up to three times.
 
   Orders are longer than a place or a name, so Listen waits longer for a
-  pause and for the end.
+  pause and for the end. The names of the knowledge base help the recognizer:
+  without them, "coke" easily becomes "code".
 -->
 <root BTCPP_format="4" main_tree_to_execute="Understand">
   <BehaviorTree ID="Understand">
@@ -39,7 +40,8 @@
         <Sequence>
           <Script code="code := 3; explanation := ''"/>
           <Say template_key="ask.order"/>
-          <Listen mode="free_text" min_silence_ms="1200" max_utterance_s="30" text="{order}"/>
+          <Listen mode="free_text" vocabulary="objects locations" min_silence_ms="1200"
+                  max_utterance_s="30" text="{order}"/>
           <Interpret text="{order}" plan="{plan}" summary="{summary}"
                      code="{code}" explanation="{explanation}"/>
         </Sequence>

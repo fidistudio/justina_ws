@@ -26,13 +26,13 @@ To compare another model, add --model <file.gguf>.
 import argparse
 from pathlib import Path
 import statistics
-import subprocess
 import tempfile
 
 from justina_interfaces.action import Interpret
 from justina_reasoning.llm_backend import LlamaCppBackend
 from justina_reasoning.planner import Planner
 from justina_reasoning.vocabulary import Entity
+from justina_skill_utils import used_vram
 import yaml
 
 _PACKAGE = Path(__file__).resolve().parents[1]
@@ -124,20 +124,6 @@ def read_vocabulary(arena_file: Path) -> dict[str, tuple[Entity, ...]]:
     categories = sorted({item['category'] for item in arena['objects']})
     return {'location': entities('locations') + entities('rooms'),
             'object': entities('objects') + tuple(Entity(name, (name,)) for name in categories)}
-
-
-def used_vram(pid: int) -> str:
-    """Ask nvidia-smi for the memory of that process, or of the whole GPU inside a container."""
-    def query(what: str) -> list[str]:
-        return subprocess.run(['nvidia-smi', f'--query-{what}', '--format=csv,noheader'],
-                              capture_output=True, text=True, check=True).stdout.splitlines()
-    try:
-        for line in query('compute-apps=pid,used_memory'):
-            if line.split(',')[0] == str(pid):
-                return line.split(',')[1].strip()
-        return f"{query('gpu=memory.used')[0]} in the whole GPU (other programs included)"
-    except (OSError, subprocess.CalledProcessError, IndexError):
-        return 'unknown, there is no nvidia-smi'
 
 
 if __name__ == '__main__':

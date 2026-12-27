@@ -53,7 +53,8 @@ BT::PortsList ListenAction::providedPorts()
   return providedBasicPorts({
       BT::InputPort<std::string>("mode", "free_text", "free_text, closed_set or yes_no"),
       BT::InputPort<std::string>(
-        "vocabulary", "", "Knowledge kind for closed_set: locations, persons, drinks..."),
+        "vocabulary", "",
+        "Knowledge kind: the answers of closed_set, or the kinds that hint at free_text"),
       BT::InputPort<float>("timeout_s", 8.0F, "Give up if nobody starts speaking by then"),
       BT::InputPort<std::uint16_t>("min_silence_ms", 0, "End of phrase; 0 = Listen's parameter"),
       BT::InputPort<float>("max_utterance_s", 0.0F, "Longest phrase; 0 = Listen's parameter"),

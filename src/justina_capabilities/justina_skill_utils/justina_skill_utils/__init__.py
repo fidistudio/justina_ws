@@ -15,6 +15,7 @@
 """Reusable pieces for Skill servers."""
 
 from justina_skill_utils.gated_action_server import GoalPolicy, LifecycleGatedActionServer
+from justina_skill_utils.gpu import used_vram
 from justina_skill_utils.plugins import load_plugin, PluginError
 from justina_skill_utils.spin import spin_skills
 
@@ -24,4 +25,5 @@ __all__ = [
     'load_plugin',
     'PluginError',
     'spin_skills',
+    'used_vram',
 ]

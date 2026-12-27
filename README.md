@@ -186,8 +186,15 @@ it with noisereduce and transcribes it with faster-whisper:
 ros2 action send_goal --feedback /hri/listen justina_interfaces/action/Listen \
     "{mode: 1, vocabulary_kind: locations, timeout_s: 8.0}"   # 1 = CLOSED_SET
 ros2 action send_goal /hri/listen justina_interfaces/action/Listen "{mode: 0}"   # free text
+ros2 action send_goal /hri/listen justina_interfaces/action/Listen \
+    "{mode: 0, vocabulary_kind: objects locations}"   # free text, with hints
 ros2 topic echo /hri/listen/state
 ```
+
+Whisper hears better the words that it expects, above all with an accent ("coke" easily
+becomes "code"). So Listen gives it the names of `vocabulary_kind` and their aliases: in a
+closed set, those of the possible answers, and in free text, those of the kinds that the goal
+names. They are only hints: other words can still be heard.
 
 With `device: auto` Listen runs Whisper `small` on the GPU when CTranslate2
 sees one, and `base.en` on the CPU otherwise; the log says which. For the GPU,
@@ -209,6 +216,19 @@ pip install --break-system-packages nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*" 
 
 and set `download_root` to a folder of yours: the models download there the
 first time.
+
+To choose the Whisper model with the voices of the team, record the 30 orders of
+`justina_hri/tools/orders_to_record.yaml` (some 5 minutes for each person) and compare:
+
+```bash
+python3 src/justina_capabilities/justina_hri/tools/record_orders.py --speaker <name>
+python3 src/justina_capabilities/justina_hri/tools/measure_listen.py --verbose
+```
+
+It says how many orders each model hears well, with and without hints and noise reduction, how
+long it takes and its VRAM. It downloads the models that are missing (about 4 GB the first time) to
+`models/whisper`. The recordings stay in `recordings/`, out of git. The model that Listen uses is
+`model_gpu` in `hri.yaml`; the image has the ones of `WHISPER_MODELS` in `docker/Dockerfile`.
 
 ## Interpret
 
