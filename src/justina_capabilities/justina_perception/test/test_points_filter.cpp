@@ -23,6 +23,7 @@
 #include "tf2_ros/static_transform_broadcaster.hpp"
 
 using namespace std::chrono_literals;
+using justina_interfaces::msg::ManipulationStatus;
 using lifecycle_msgs::msg::State;
 using sensor_msgs::msg::CameraInfo;
 using sensor_msgs::msg::Image;
@@ -45,6 +46,8 @@ protected:
         "robot_description", rclcpp::QoS{1}.transient_local())},
     m_cameraInfo{m_robot->create_publisher<CameraInfo>("camera/color/camera_info", 1)},
     m_images{m_robot->create_publisher<Image>("camera/depth/image_raw", 1)},
+    m_manipulation{m_robot->create_publisher<ManipulationStatus>(
+        "manipulation/status", rclcpp::QoS{1}.transient_local())},
     m_clouds{m_robot->create_subscription<PointCloud2>(
         "perception/points_filtered", 1,
         [this](PointCloud2::ConstSharedPtr cloud) {m_cloud = std::move(cloud);})}
@@ -103,12 +106,24 @@ protected:
     return m_cloud != nullptr;
   }
 
+  /// Whether one of the next clouds has these points.
+  bool receivesCloudOf(unsigned int points)
+  {
+    for (int cloud = 0; cloud < 50; ++cloud) {
+      if (receivesCloud(1s) && m_cloud->width == points) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   std::shared_ptr<justina_perception::PointsFilter> m_filter;
   rclcpp::Node::SharedPtr m_robot;
   tf2_ros::StaticTransformBroadcaster m_broadcaster;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr m_description;
   rclcpp::Publisher<CameraInfo>::SharedPtr m_cameraInfo;
   rclcpp::Publisher<Image>::SharedPtr m_images;
+  rclcpp::Publisher<ManipulationStatus>::SharedPtr m_manipulation;
   rclcpp::Subscription<PointCloud2>::SharedPtr m_clouds;
   rclcpp::TimerBase::SharedPtr m_timer;
   PointCloud2::ConstSharedPtr m_cloud;
@@ -124,6 +139,28 @@ TEST_F(PointsFilterTest, RemovesTheRobotFromTheCloud)
   ASSERT_TRUE(receivesCloud(5s));
   EXPECT_EQ(m_cloud->header.frame_id, "camera");
   EXPECT_EQ(m_cloud->width, 4U);  // the right half of the 8 pixels
+}
+
+TEST_F(PointsFilterTest, RemovesWhatTheRobotHoldsWhileItHoldsIt)
+{
+  publishDescription();
+  // 1.5 m to the right of the arm: it covers 2 of the 4 pixels that the arm does not.
+  ManipulationStatus status;
+  auto & arm = status.arms.emplace_back();
+  arm.holding = "chips";
+  arm.holding_pose.header.frame_id = "arm";
+  arm.holding_pose.pose.position.x = 1.5;
+  arm.holding_size.x = 0.2;
+  arm.holding_size.y = 2.0;
+  arm.holding_size.z = 0.2;
+  m_manipulation->publish(status);
+  ASSERT_EQ(m_filter->configure().id(), State::PRIMARY_STATE_INACTIVE);
+  ASSERT_EQ(m_filter->activate().id(), State::PRIMARY_STATE_ACTIVE);
+  ASSERT_TRUE(receivesCloudOf(2));
+
+  arm.holding.clear();
+  m_manipulation->publish(status);
+  EXPECT_TRUE(receivesCloudOf(4));
 }
 
 TEST_F(PointsFilterTest, PublishesNothingUntilItKnowsTheRobot)

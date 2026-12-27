@@ -42,10 +42,16 @@ std::vector<Side> ArmAllocator::freeArms(Side asked, double y) const
   return arms;
 }
 
-void ArmAllocator::hold(Side side, const std::string & objectId, double fingerAngle)
+void ArmAllocator::hold(Side side, const HeldObject & object)
 {
   const std::scoped_lock lock{m_mutex};
-  m_held[side] = Held{.objectId = objectId, .fingerAngle = fingerAngle};
+  m_held.insert_or_assign(side, Held{.object = object});
+}
+
+void ArmAllocator::release(Side side)
+{
+  const std::scoped_lock lock{m_mutex};
+  m_held.erase(side);
 }
 
 bool ArmAllocator::checkFingers(Side side, double fingerAngle)
@@ -56,8 +62,8 @@ bool ArmAllocator::checkFingers(Side side, double fingerAngle)
     return false;
   }
   // They keep pressing, so they may close a bit more while it settles.
-  auto & [objectId, heldAngle, doubts] = held->second;
-  if (fingerAngle > kClosedAngle && fingerAngle < heldAngle + kMaxOpening) {
+  auto & [object, doubts] = held->second;
+  if (fingerAngle > kClosedAngle && fingerAngle < object.fingerAngle + kMaxOpening) {
     doubts = 0;
     return false;
   }
@@ -68,11 +74,11 @@ bool ArmAllocator::checkFingers(Side side, double fingerAngle)
   return true;
 }
 
-std::string ArmAllocator::holding(Side side) const
+std::optional<HeldObject> ArmAllocator::held(Side side) const
 {
   const std::scoped_lock lock{m_mutex};
   const auto held = m_held.find(side);
-  return held == m_held.end() ? "" : held->second.objectId;
+  return held == m_held.end() ? std::nullopt : std::optional{held->second.object};
 }
 
 }  // namespace justina_manipulation

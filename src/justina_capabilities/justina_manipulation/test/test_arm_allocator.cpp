@@ -19,10 +19,15 @@
 #include "justina_manipulation/arm_allocator.hpp"
 
 using justina_manipulation::ArmAllocator;
+using justina_manipulation::HeldObject;
 using justina_manipulation::Side;
 
 namespace
 {
+
+const HeldObject kCoke{
+  .id = "coke", .fingerAngle = 0.25, .opening = 0.4,
+  .box = {Eigen::Isometry3d::Identity(), Eigen::Vector3d{0.065, 0.065, 0.12}}};
 
 /// Whether the allocator says so while the fingers stay at that angle.
 [[nodiscard]] bool isGone(ArmAllocator & allocator, double fingerAngle)
@@ -49,11 +54,22 @@ TEST(ArmAllocator, PrefersTheArmOnTheSideOfTheObject)
 TEST(ArmAllocator, DoesNotOfferAnArmThatHoldsSomething)
 {
   ArmAllocator allocator;
-  allocator.hold(Side::Left, "coke", 0.25);
+  allocator.hold(Side::Left, kCoke);
 
-  EXPECT_EQ(allocator.holding(Side::Left), "coke");
+  ASSERT_TRUE(allocator.held(Side::Left));
+  EXPECT_EQ(allocator.held(Side::Left)->id, "coke");
   EXPECT_EQ(allocator.freeArms(Side::Both, 0.2), std::vector{Side::Right});
   EXPECT_TRUE(allocator.freeArms(Side::Left, 0.2).empty());
+}
+
+TEST(ArmAllocator, OffersAnArmThatLetTheObjectGo)
+{
+  ArmAllocator allocator;
+  allocator.hold(Side::Left, kCoke);
+  allocator.release(Side::Left);
+
+  EXPECT_FALSE(allocator.held(Side::Left));
+  EXPECT_EQ(allocator.freeArms(Side::Left, 0.2), std::vector{Side::Left});
 }
 
 TEST(ArmAllocator, NoticesThatTheObjectIsGone)
@@ -61,19 +77,19 @@ TEST(ArmAllocator, NoticesThatTheObjectIsGone)
   ArmAllocator allocator;
   EXPECT_FALSE(allocator.checkFingers(Side::Left, 0.0));  // it held nothing
 
-  allocator.hold(Side::Left, "coke", 0.25);
+  allocator.hold(Side::Left, kCoke);
   EXPECT_FALSE(isGone(allocator, 0.2));  // they press a soft object
   EXPECT_TRUE(isGone(allocator, 0.01));  // closed: it fell
-  EXPECT_EQ(allocator.holding(Side::Left), "");
+  EXPECT_FALSE(allocator.held(Side::Left));
 
-  allocator.hold(Side::Left, "coke", 0.25);
+  allocator.hold(Side::Left, kCoke);
   EXPECT_TRUE(isGone(allocator, 0.6));  // opened: somebody took it
 }
 
 TEST(ArmAllocator, DoesNotTrustASingleReading)
 {
   ArmAllocator allocator;
-  allocator.hold(Side::Left, "coke", 0.25);
+  allocator.hold(Side::Left, kCoke);
 
   for (int i = 0; i < 10; ++i) {
     EXPECT_FALSE(allocator.checkFingers(Side::Left, 0.01));

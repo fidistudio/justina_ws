@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!--
+  Looks at the side of an arm before it opens, because MoveIt only avoids what the
+  camera has seen:
+
+    <include path="../subtrees/look_beside.xml"/>
+    ...
+    <SubTree ID="LookBeside" arm_used="{arm_used}" arm="{arm}"/>
+
+  arm_used is the output of Pick or Place (left_arm or right_arm), and arm is the
+  same one as an input (left or right).
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="LookBeside">
+    <Sequence>
+      <Script code="is_left := arm_used == 'left_arm';
+                    arm := is_left ? 'left' : 'right'; pan := is_left ? 1.1 : -1.1"/>
+      <Gaze mode="fixed" pan="{pan}" tilt="-0.4"/>
+      <!-- MoveIt takes two clouds per second. -->
+      <Sleep msec="1500"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

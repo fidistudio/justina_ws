@@ -41,6 +41,14 @@ object.not_picked:
   - "Sorry, I could not take the {object}."
   - "I tried to take the {object}, but I could not."
 
+object.placed:
+  - "I left the {object} on the {location}."
+  - "Done. The {object} is on the {location}."
+
+object.not_placed:
+  - "Sorry, I could not leave the {object} on the {location}."
+  - "I cannot find a way to leave the {object} here. I still have it."
+
 place.found:
   - "There is room for it here."
   - "I found a good place for it."

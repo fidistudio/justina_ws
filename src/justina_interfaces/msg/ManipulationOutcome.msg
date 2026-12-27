@@ -7,6 +7,7 @@ uint8 ARM_BUSY=4
 uint8 COLLISION=5
 uint8 TIMEOUT=6
 uint8 PREEMPTED=7
+uint8 NOT_FOLDED=8     # it did the job, but something is in the way of folding the arm
 
 uint8 code
 string arm_used

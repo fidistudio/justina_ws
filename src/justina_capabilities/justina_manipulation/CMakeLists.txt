@@ -24,11 +24,13 @@ set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
 add_library(manipulation_component SHARED
   src/arm_allocator.cpp
   src/arm_controller.cpp
+  src/arm_motions.cpp
   src/grasp_planner.cpp
   src/gripper_controller.cpp
   src/manipulation_server.cpp
   src/named_poses.cpp
   src/pick.cpp
+  src/place.cpp
   src/scene_editor.cpp
 )
 target_compile_features(manipulation_component PUBLIC cxx_std_20)

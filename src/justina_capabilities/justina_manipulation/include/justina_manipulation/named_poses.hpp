@@ -41,6 +41,9 @@ enum class Side { Both, Left, Right };
 /// Every pose of this package is in this frame: z up, x to the front.
 constexpr auto kBaseFrame = "base_footprint";
 
+/// The group of the poses that move the torso and both arms.
+constexpr auto kUpperBody = "upper_body";
+
 /// Joint name -> position, in metres for the torso and radians for the rest.
 using JointPositions = std::map<std::string, double>;
 

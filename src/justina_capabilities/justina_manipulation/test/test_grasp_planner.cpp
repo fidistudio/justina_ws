@@ -22,6 +22,7 @@ using Eigen::Vector3d;
 using justina_manipulation::Box;
 using justina_manipulation::Grasp;
 using justina_manipulation::planGrasps;
+using justina_manipulation::planPlacements;
 
 namespace
 {
@@ -46,7 +47,9 @@ TEST(GraspPlanner, TakesWhatStandsUpFromTheFront)
   const auto grasps = planGrasps(onTheTable({0.065, 0.065, 0.12}), kShoulder);
 
   ASSERT_FALSE(grasps.empty());
-  EXPECT_NEAR(grasps.front().approach.z(), 0.0, 1e-9);
+  for (const auto & grasp : grasps) {
+    EXPECT_NEAR(grasp.approach.z(), 0.0, 1e-9);  // level, or it would end tilted
+  }
   // Straight away from the shoulder, which is behind and to the left.
   EXPECT_GT(grasps.front().approach.x(), 0.9);
   EXPECT_LT(grasps.front().approach.y(), 0.0);
@@ -84,5 +87,31 @@ TEST(GraspPlanner, MakesRightHandedFramesOverTheTable)
     EXPECT_NEAR(grasp.frame.linear().determinant(), 1.0, 1e-9);
     EXPECT_TRUE(grasp.frame.linear().col(2).isApprox(-grasp.approach));
     EXPECT_GT(grasp.frame.translation().z(), kTable);
+  }
+}
+
+TEST(GraspPlanner, LeavesUprightWhatItTook)
+{
+  for (const Vector3d & size : {Vector3d{0.065, 0.065, 0.12}, Vector3d{0.15, 0.05, 0.04}}) {
+    const Box box = onTheTable(size);
+    const Vector3d spot{0.45, 0.3, 0.70};
+    for (const Grasp & grasp : planGrasps(box, kShoulder)) {
+      const Box held{grasp.frame.inverse() * box.pose, box.size};
+      const auto placements = planPlacements(held, grasp.opening, spot, kShoulder);
+
+      ASSERT_FALSE(placements.empty());
+      for (const Grasp & placement : placements) {
+        const Eigen::Isometry3d object = placement.frame * held.pose;
+        EXPECT_NEAR(object.linear()(2, 2), 1.0, 1e-9);
+        EXPECT_NEAR(object.translation().x(), spot.x(), 1e-9);
+        EXPECT_NEAR(object.translation().y(), spot.y(), 1e-9);
+        EXPECT_NEAR(object.translation().z() - 0.5 * size.z(), spot.z(), 0.01);
+        EXPECT_NEAR(placement.approach.z(), grasp.approach.z(), 1e-9);
+        EXPECT_TRUE(placement.approach.isApprox(-placement.frame.linear().col(2)));
+      }
+      if (!isFromAbove(grasp)) {
+        EXPECT_GT(placements.front().approach.x(), 0.0);  // away from the robot
+      }
+    }
   }
 }

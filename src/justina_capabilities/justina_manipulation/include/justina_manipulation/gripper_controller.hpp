@@ -41,6 +41,10 @@ public:
   /// where they stopped, or std::nullopt if the gripper does not answer.
   [[nodiscard]] std::optional<double> close(Side side, const ShouldStop & shouldStop);
 
+  /// Almost closes the empty gripper: the motor does not press the fingers. It
+  /// does not wait: the arm may move meanwhile, and the next command replaces it.
+  void rest(Side side);
+
 private:
   using Command = control_msgs::action::ParallelGripperCommand;
 

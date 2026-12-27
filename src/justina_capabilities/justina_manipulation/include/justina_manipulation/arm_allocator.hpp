@@ -17,15 +17,26 @@
 
 #include <map>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "justina_manipulation/grasp_planner.hpp"
 #include "justina_manipulation/named_poses.hpp"
 
 namespace justina_manipulation
 {
 
 constexpr double kClosedAngle{0.05};  // rad; with less there is nothing between the fingers
+
+/// What a gripper has, to know if it is still there and to put it down.
+struct HeldObject
+{
+  std::string id{};
+  double fingerAngle;  // rad, around the object
+  double opening;      // rad, to let it go
+  Box box;             // in the grasping frame; it was upright when it was taken
+};
 
 /// Knows what each gripper holds, and so which arms are free. It can be used
 /// from several threads.
@@ -36,22 +47,21 @@ public:
   /// side of the object (y, to the left of the robot).
   [[nodiscard]] std::vector<Side> freeArms(Side asked, double y) const;
 
-  /// Remembers the angle of the fingers around the object.
-  void hold(Side side, const std::string & objectId, double fingerAngle);
+  void hold(Side side, const HeldObject & object);
+  void release(Side side);
 
   /// Forgets the object if the fingers closed, because it fell or somebody took
   /// it, or if they opened. Returns whether that happened. It takes five calls in a
   /// row to believe it, because the fingers shake while the arm moves.
   bool checkFingers(Side side, double fingerAngle);
 
-  /// Empty if the gripper is free.
-  [[nodiscard]] std::string holding(Side side) const;
+  /// std::nullopt if the gripper is free.
+  [[nodiscard]] std::optional<HeldObject> held(Side side) const;
 
 private:
   struct Held
   {
-    std::string objectId;
-    double fingerAngle;
+    HeldObject object;
     int doubts{0};  // calls in a row in which it seemed gone
   };
 

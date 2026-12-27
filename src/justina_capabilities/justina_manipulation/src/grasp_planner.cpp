@@ -41,6 +41,9 @@ constexpr double kMargin{0.005};      // to the surface under the object
 
 // What stands higher than this is taken from the front.
 constexpr double kTallHeight{0.08};
+constexpr double kDrop{0.005};  // m over the surface where the hand lets go
+// rad from the line between the shoulder and the object
+constexpr std::array kTurns{0.0, 0.3, -0.3, 0.6, -0.6};
 
 /// The angle of the fingers when they touch an object of that width. They
 /// are curved; between 4 and 9 cm this line is off by 1 mm.
@@ -88,20 +91,18 @@ void addFrontGrasps(const Box & object, const Vector3d & shoulder, std::vector<G
   }
 
   const double straight = std::atan2(center.y() - shoulder.y(), center.x() - shoulder.x());
-  for (const double turn : {0.0, 0.3, -0.3, 0.6, -0.6}) {
+  for (const double turn : kTurns) {
     const Vector3d level{std::cos(straight + turn), std::sin(straight + turn), 0.0};
     const Vector3d left = Vector3d::UnitZ().cross(level);
     const double depth = extentAlong(object, level);
     // Up to where the fingers reach; the middle of the object if they can.
     const double inside = std::min(0.0, kReachIn - 0.5 * depth);
     const Vector3d point = Vector3d{center.x(), center.y(), height} + inside * level;
-    for (const double pitch : {0.0, 0.3, 0.6}) {
-      const AngleAxisd tilt{pitch, left};
-      const Vector3d approach = tilt * level;
-      // Not with the hand upside down (-left): the wrist almost never gets there.
-      if (const auto grasp = makeGrasp(object, point, approach, left)) {
-        grasps.push_back(*grasp);
-      }
+    // Always with the hand level: from a tilted one the object turns while it moves
+    // and later falls when it is left. Nor with the hand upside down (-left): the
+    // wrist almost never gets there.
+    if (const auto grasp = makeGrasp(object, point, level, left)) {
+      grasps.push_back(*grasp);
     }
   }
 }
@@ -139,12 +140,38 @@ std::vector<Grasp> planGrasps(const Box & object, const Vector3d & shoulder)
   std::vector<Grasp> grasps;
   if (object.size.z() > kTallHeight) {
     addFrontGrasps(object, shoulder, grasps);
-    addTopGrasps(object, grasps);
+    if (grasps.empty()) {
+      addTopGrasps(object, grasps);  // too wide from the front
+    }
   } else {
     addTopGrasps(object, grasps);
     addFrontGrasps(object, shoulder, grasps);
   }
   return grasps;
+}
+
+std::vector<Grasp> planPlacements(
+  const Box & held, double opening, const Vector3d & spot, const Vector3d & shoulder)
+{
+  // The hand seen from the object, which stands upright.
+  const Eigen::Isometry3d hand = held.pose.inverse();
+  const Vector3d approach = -hand.linear().col(2);
+  // Where the hand points, seen from above; if it points down, where its x does.
+  const bool isFromTop = approach.head<2>().norm() < 0.5;
+  const Vector3d heading = isFromTop ? Vector3d{hand.linear().col(0)} : approach;
+  const double straight = std::atan2(spot.y() - shoulder.y(), spot.x() - shoulder.x());
+  const Eigen::Translation3d center{spot + (0.5 * held.size.z() + kDrop) * Vector3d::UnitZ()};
+
+  std::vector<Grasp> placements;
+  for (const double turn : kTurns) {
+    const AngleAxisd rotation{
+      straight + turn - std::atan2(heading.y(), heading.x()), Vector3d::UnitZ()};
+    Grasp & placement = placements.emplace_back();
+    placement.frame = center * rotation * hand;
+    placement.approach = rotation * approach;
+    placement.opening = opening;
+  }
+  return placements;
 }
 
 }  // namespace justina_manipulation

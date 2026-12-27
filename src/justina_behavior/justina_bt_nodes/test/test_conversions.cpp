@@ -112,6 +112,29 @@ TEST_F(PoseFacing, MovesAwayFromAnObjectInTheMiddle)
   EXPECT_NEAR(faceObjectAt(1.02).pose.position.x, 0.92, 1e-9);
 }
 
+TEST_F(PoseFacing, PutsThePlaceInFrontOfTheArmThatHoldsTheObject)
+{
+  geometry_msgs::msg::Point spot;
+  spot.x = 1.0;
+  spot.y = -2.0;
+  // Looking to -y, the left arm is on the side of +x.
+  EXPECT_NEAR(poseFacing(spot, m_place, "left_arm").pose.position.x, 0.9, 1e-9);
+  EXPECT_NEAR(poseFacing(spot, m_place, "right_arm").pose.position.x, 1.1, 1e-9);
+  spot.x = 1.15;
+  EXPECT_NEAR(poseFacing(spot, m_place, "left_arm").pose.position.x, 1.0, 1e-9);
+}
+
+TEST_F(PoseFacing, GoesBackUntilTheObjectIsFarEnough)
+{
+  geometry_msgs::msg::Point spot;
+  spot.x = 1.15;
+  spot.y = -1.9;
+  EXPECT_NEAR(poseFacing(spot, m_place, "left_arm", 0.52).pose.position.y, -1.38, 1e-9);
+  EXPECT_NEAR(poseFacing(spot, m_place, "left_arm", 0.52).pose.position.x, 1.0, 1e-9);
+  // It never comes closer than the place.
+  EXPECT_NEAR(poseFacing(spot, m_place, "left_arm", 0.3).pose.position.y, -1.5, 1e-9);
+}
+
 TEST_F(PoseFacing, LooksBesideTheObjectOnTheSideOfTheArm)
 {
   geometry_msgs::msg::PointStamped object;

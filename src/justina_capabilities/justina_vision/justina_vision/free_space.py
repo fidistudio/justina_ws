@@ -166,18 +166,18 @@ class FreeArea:
         return float((self._clearance >= radius).sum()) * _CELL ** 2
 
     def spots(self, radius: float, target: Sequence[float], spacing: float,
-              count: int) -> list[Spot]:
+              count: int, comfort: float = _COMFORT) -> list[Spot]:
         """
         Return where a circle of ``radius`` fits, close to ``target`` first.
 
-        A little farther with room to spare is better than squeezed in. Two
+        A little farther with ``comfort`` metres to spare is better than squeezed in. Two
         spots are at least ``spacing`` apart.
         """
         rows, columns = np.nonzero(self._clearance >= radius)
         clearance = self._clearance[rows, columns]
         xy = self._origin + (np.column_stack((columns, rows)) + 0.5) * _CELL
         cost = (np.linalg.norm(xy - np.asarray(target)[:2], axis=1)
-                + _CROWDED_COST * np.clip(radius + _COMFORT - clearance, 0.0, None))
+                + _CROWDED_COST * np.clip(radius + comfort - clearance, 0.0, None))
         spots = []
         while len(cost) and len(spots) < count:
             best = int(cost.argmin())

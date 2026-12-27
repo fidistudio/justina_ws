@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 
+#include "justina_interfaces/msg/manipulation_status.hpp"
 #include "justina_perception/robot_body.hpp"
 #include "message_filters/subscriber.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -41,8 +42,9 @@ namespace justina_perception
 /// image is 4 times smaller, and best-effort clouds of 5 MB get lost on the way.
 ///
 /// The body comes from /robot_description, one box per link, placed with the
-/// TF of the moment of the image, because the head and the arms move. The
-/// floor stays in the cloud: the costmap needs it to clear what is gone.
+/// TF of the moment of the image, because the head and the arms move. What the
+/// grippers hold is one more box each: Nav2 would stop because of it. The floor
+/// stays in the cloud: the costmap needs it to clear what is gone.
 class PointsFilter : public rclcpp_lifecycle::LifecycleNode
 {
 public:
@@ -56,21 +58,32 @@ public:
 private:
   using CameraInfo = sensor_msgs::msg::CameraInfo;
   using Image = sensor_msgs::msg::Image;
+  using ManipulationStatus = justina_interfaces::msg::ManipulationStatus;
   using PointCloud2 = sensor_msgs::msg::PointCloud2;
 
+  struct HeldBox
+  {
+    std::string gripper;
+    Eigen::Isometry3f boxFromGripper;
+    Eigen::AlignedBox3f box;
+  };
+
   void storeBody(const std::string & urdf);
+  void storeHeld(const ManipulationStatus & status);
   void waitForBodyTransforms();
   void filter(const Image & image);
 
   unsigned int m_pixelStep{1};
   double m_bodyPadding{0.0};
   std::vector<LinkBox> m_body;  // empty until the URDF arrives
+  std::vector<HeldBox> m_held;
   CameraInfo::ConstSharedPtr m_cameraInfo;
 
   std::unique_ptr<tf2_ros::Buffer> m_tf;
   std::unique_ptr<tf2_ros::TransformListener> m_tfListener;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr m_descriptionSubscription;
   rclcpp::Subscription<CameraInfo>::SharedPtr m_cameraInfoSubscription;
+  rclcpp::Subscription<ManipulationStatus>::SharedPtr m_manipulationSubscription;
   rclcpp_lifecycle::LifecyclePublisher<PointCloud2>::SharedPtr m_publisher;
 
   // Only while active. The filter holds each image until its TF arrive.

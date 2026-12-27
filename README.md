@@ -23,7 +23,7 @@ src/
     justina_vision/            DetectObjects, PerceivePeople, PerceivePlacement,
                                PerceiveCloth (Python)
     justina_navigation/        Nav2, mapping, stability_guard, FollowPerson (C++)
-    justina_manipulation/      MoveToNamedPose; later pick, place, handover (C++)
+    justina_manipulation/      MoveToNamedPose, Pick and Place; later handover (C++)
     justina_gaze/              Gaze (C++)
     justina_perception/        point cloud pipeline and body filter (C++)
   justina_knowledge/           knowledge base: places, objects, people (C++)
@@ -116,7 +116,9 @@ The laser sees only a plane 20 cm above the floor. `points_filter`
 (`justina_perception`, started by `navigation.launch.py`) turns the depth image
 of the head camera into `/perception/points_filtered`: one of every 4 pixels
 per row and column, without the points of the robot itself. The body comes from
-the collision meshes of the URDF, one box per link plus 5 cm.
+the collision meshes of the URDF, one box per link plus 5 cm. What the robot holds is
+not an obstacle either: `/manipulation/status` tells its box, which also leaves the cloud
+with 5 cm more, and only while the gripper holds it.
 
 The `voxel_layer` of both costmaps marks what that cloud has between 8 cm and
 1.6 m of height, such as table tops and low boxes. The floor is not marked, but
@@ -435,7 +437,7 @@ best first, each at the height of its surface.
 
 | Mode | Looks for |
 | --- | --- |
-| 0 `FREE_SPACE` | room on the surface with most of it, close to the robot first |
+| 0 `FREE_SPACE` | room on the surface with most of it: in front of the robot, and with 10 cm to spare for the hand if there are |
 | 1 `NEXT_TO_CATEGORY` | room beside the objects of `category`; if there are none, or no room there, as `FREE_SPACE`, and the log says so |
 | 2 `FREE_SEAT` | a seat with a back or an arm and nothing on it |
 | 3 to 6 | answer `UNAVAILABLE`: they come with the Tasks that need them |
@@ -569,13 +571,16 @@ edge of the table with the elbow closed (pose `over_edge`), and against the body
 is the same motion. If something is in the way, OMPL looks for another way to the same
 pose, which may tilt the object, and the log says so. The object takes its estimated size
 plus 2 cm around, and a flat box takes the place of the part of the table that the arm
-hides from the camera. What is taken with the hand tilted ends tilted, so do not use it
-with an open drink.
+hides from the camera. What stands up is always taken with the hand level, as in those
+poses: held with the hand tilted, it turned on the way and fell when Place left it. If the
+arm cannot bring the object back, Pick answers `NOT_FOLDED` and `PickLooking` looks at
+that side before looking for another way.
 
 The arm moves best with the shoulder about 25 cm above the object: for a table, with the
 torso at about 20 cm. The farther the object, the lower the shoulder has to be, so Pick
-goes down in steps of 5 cm until one arm reaches; the log says from where to where. The
-torso stays up at the end, and the `Navigate` subtree lowers it.
+tries heights in steps of 5 cm until one arm reaches. The hand always passes over the edge
+with the torso up, and only in front of the object the torso goes down to that height; the
+log says both. The torso stays up at the end, and the `Navigate` subtree lowers it.
 Canceling leaves the arm where it is: fold it (`navigate`) before driving.
 The `pick_object` mission of the [executive](#executive) uses it.
 
@@ -597,6 +602,38 @@ ros2 action send_goal /gripper_left_controller/gripper_cmd \
     control_msgs/action/ParallelGripperCommand \
     "{command: {name: [gripper_left_left_finger_joint], position: [0.6]}}"
 ```
+
+### Place
+
+`/manipulation/place` leaves upright on a surface what a gripper holds. It takes the places
+that PerceivePlacement found, where the base of the object goes, best first, and uses the
+first one that the arm reaches with the whole way free. Like Pick, it plans everything
+before it moves anything: if there is no such place, it answers `NO_IK` or `PLAN_FAILED` and
+still holds the object.
+
+The way is the way back of Pick in reverse: the torso up, the object against the body
+(`carry`), over the edge of the table (`over_edge`) and above the place. Then only the
+torso goes down, so the object descends in a vertical line, and the gripper opens 5 mm over
+the surface. The object keeps the tilt that it had when it was taken, whatever the hand
+does. The empty hand leaves backwards, the torso goes up again and the arm goes
+against the body (`carry`), and folds if the table lets it. The empty hand closes
+meanwhile, to 9 degrees so it does not press, as after a Pick that takes nothing and
+after any named pose.
+
+The arm never opens to the side, neither with the object nor on the way back. If something
+gets in the way of folding after leaving the object, the arm stops there and Place answers
+`NOT_FOLDED`: `PlaceObject` then looks at that side, for MoveIt to know what is there, and
+folds it by any free way.
+
+In front of a table there is no room to bring the object against the body, so do it before
+arriving. The `CarryTo` subtree does: it is `Navigate`, but with less than 2 m left it goes
+to the pose `carry`, and if the whole way is shorter the torso does not go down. Then
+`PlaceObject` (`trees/subtrees/place_object.xml`), with the robot
+stopped, looks for room and leaves the object there, with the head turned a little to the
+side of the arm, as in `PickLooking`. If Place answers that the arm cannot get to any of
+the places, the robot moves in front of the best one with `FaceObject`, 60 cm from it so
+that a tall object passes over the edge, looks again and tries up to twice more. The `carry_object` mission uses both,
+through `LeaveObject` (`trees/subtrees/leave_object.xml`).
 
 ### MoveIt
 
@@ -635,7 +672,8 @@ BT nodes live in `justina_bt_nodes`:
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
 | `MoveToNamedPose pose arm` | takes the arms and the torso to a pose with the Manipulation Skill; outputs `code` |
 | `Pick object arm may_open_arm` | takes what `DetectObjects` found with the Manipulation Skill; outputs `arm_used`, `code` |
-| `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm; outputs `pose`, and `beside`, a point next to the object on the side of that arm, for `Gaze` |
+| `Place placements arm` | leaves what a gripper holds in one of the `candidates` of `PerceivePlacement`, with the Manipulation Skill; outputs `arm_used`, `code` |
+| `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm, or of `arm_used`, and back until it is `min_distance` ahead; outputs `pose`, and `beside`, a point next to the object on the side of that arm, for `Gaze` |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
 
 A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`
@@ -643,8 +681,9 @@ A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`
 along the path, the arms folded and the torso down. To take an object it uses
 `ApproachObject` (`trees/subtrees/approach_object.xml`): with less than 2 m left it
 raises the torso and looks for the object, and when it sees it, it drives to the pose
-`FaceObject` gives. Then `PickLooking` (`trees/subtrees/pick_looking.xml`) takes it. The pose of a place only takes the robot there; it keeps its distance
-to the table, so save it as close as the base can stand.
+`FaceObject` gives. Then `PickLooking` (`trees/subtrees/pick_looking.xml`) takes it. The
+pose of a place only takes the robot there; it keeps its distance to the table, so save it
+as close as the base can stand.
 
 Which lifecycle node is each Skill, and the VRAM its model takes, comes from
 `skills.<name>` in `justina_executive/config/executive.yaml`. The same file
@@ -667,8 +706,10 @@ to the hallway of the lab while saying so, and says it arrived. The
 `voice_goto` mission asks where to go, listens for a place of the knowledge
 base ("the fridge", "the white table", "the entrance"...) and drives there. The
 `find_object` mission drives to the white table, finds the coke and turns the
-head to it, `pick_object` takes it, and `find_space` looks there for room for a can next
-to the drinks; the three need `detector.onnx` (see DetectObjects):
+head to it, `pick_object` takes it, `carry_object` also leaves it on the computer desk,
+`carry_object_far` takes the chips to a desk 5 m away, and
+`find_space` looks on the white table for room for a can next to the drinks; the five need
+`detector.onnx` (see DetectObjects):
 
 ```bash
 ros2 launch justina_executive demo.launch.py   # Gazebo, Nav2, knowledge, hri, executive
@@ -681,6 +722,10 @@ ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: find_object}"
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: pick_object}"
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: carry_object}"
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: carry_object_far}"
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: find_space}"
 ros2 topic echo /executive/status

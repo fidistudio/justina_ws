@@ -1,0 +1,68 @@
+<?xml version="1.0"?>
+<!--
+  Drives to a table, finds an object on the way, stops in front of it and takes
+  it, and says so:
+
+    <include path="../subtrees/take_object.xml"/>
+    ...
+    <SubTree ID="TakeObject" object="coke" from="white_table" from_name="white table"
+             surface="-0.6;-2.05;0.8" arm_used="{arm_used}"/>
+
+  object is what DetectObjects looks for and what Justina says. surface is a point
+  x;y;z of the map on the table. If she cannot take it, she looks for it again
+  and tries once more, because the first try may have moved it. Pick only reaches
+  what is less than 35 cm from the edge of the table.
+-->
+<root BTCPP_format="4">
+  <include path="approach_object.xml"/>
+  <include path="pick_looking.xml"/>
+
+  <BehaviorTree ID="TakeObject">
+    <Sequence>
+      <Script code="goto_slots := 'location=' .. from_name; object_slots := 'object=' .. object"/>
+      <PrepareSkill skill="say" state="active"/>
+      <ResolveLocation spoken="{from}" pose="{place}"/>
+      <Fallback>
+        <Sequence>
+          <Parallel success_count="-1" failure_count="1">
+            <PrepareSkill skill="detect_objects" state="active"/>
+            <Say template_key="plan.goto" slots="{goto_slots}"/>
+            <SubTree ID="ApproachObject" place="{place}" surface="{surface}"
+                     query="{object}" position="{position}"/>
+          </Parallel>
+          <RetryUntilSuccessful num_attempts="2">
+            <SubTree ID="LookAndTake" _autoremap="true"/>
+          </RetryUntilSuccessful>
+        </Sequence>
+        <ForceFailure>
+          <Say template_key="object.not_picked" slots="{object_slots}"/>
+        </ForceFailure>
+      </Fallback>
+      <Say template_key="object.picked" slots="{object_slots}"/>
+      <ReleaseSkill skill="detect_objects"/>
+      <ReleaseSkill skill="say"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="LookAndTake">
+    <Sequence>
+      <!-- It was seen on the move, so it may not be right there: then look at the table. -->
+      <Fallback>
+        <SubTree ID="LookAt" point="{position}" _autoremap="true"/>
+        <SubTree ID="LookAt" point="{surface}" _autoremap="true"/>
+      </Fallback>
+      <SubTree ID="PickLooking" object="{detected}" position="{position}" place="{place}"
+               arm_used="{arm_used}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="LookAt">
+    <Sequence>
+      <!-- From so close the head may not tilt enough, but the camera still sees it. -->
+      <ForceSuccess>
+        <Gaze mode="look_at_point" point="{point}"/>
+      </ForceSuccess>
+      <DetectObjects queries="{object}" object="{detected}" position="{position}"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

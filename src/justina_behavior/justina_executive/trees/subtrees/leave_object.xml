@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<!--
+  Takes what a gripper holds to a table, leaves it there and says so:
+
+    <include path="../subtrees/leave_object.xml"/>
+    ...
+    <SubTree ID="LeaveObject" object="coke" to="desk" to_name="computer desk"
+             surface="-1.77;-2.15;0.75" arm_used="{arm_used}"/>
+
+  surface is a point x;y;z of the map on the table, less than 35 cm from its edge,
+  and arm_used comes from TakeObject. If there is no way, she keeps the object.
+-->
+<root BTCPP_format="4">
+  <include path="place_object.xml"/>
+
+  <BehaviorTree ID="LeaveObject">
+    <Sequence>
+      <Script code="goto_slots := 'location=' .. to_name;
+                    placed_slots := 'object=' .. object .. ';location=' .. to_name"/>
+      <PrepareSkill skill="say" state="active"/>
+      <ResolveLocation spoken="{to}" pose="{place}"/>
+      <Fallback>
+        <Sequence>
+          <Parallel success_count="-1" failure_count="1">
+            <PrepareSkill skill="perceive_placement" state="active"/>
+            <Say template_key="plan.goto" slots="{goto_slots}"/>
+            <SubTree ID="CarryTo" goal="{place}"/>
+          </Parallel>
+          <SubTree ID="PlaceObject" place="{place}" surface="{surface}" arm_used="{arm_used}"/>
+        </Sequence>
+        <ForceFailure>
+          <Say template_key="object.not_placed" slots="{placed_slots}"/>
+        </ForceFailure>
+      </Fallback>
+      <Say template_key="object.placed" slots="{placed_slots}"/>
+      <ReleaseSkill skill="perceive_placement"/>
+      <ReleaseSkill skill="say"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

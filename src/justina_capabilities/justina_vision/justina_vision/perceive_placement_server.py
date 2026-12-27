@@ -35,6 +35,7 @@ FLOOR = 'floor_here'
 _FLOOR_HEIGHTS = (-0.1, 0.1)
 _SURFACE_HEIGHTS = (0.15, 1.8)
 _REACH_HEIGHT = 1.5  # metres free over a place on the floor, not to choose one under a table
+_ARM_ROOM = 0.10  # metres worth having around the object, for the hand to come and go
 _ON_SURFACE = 0.05  # metres that the bottom of an object may seem to sink in its surface
 _MAX_HIDDEN = 0.3  # and to float over it, if something hides its lower part
 
@@ -212,7 +213,8 @@ class PerceivePlacementServer(LifecycleNode):
         if not areas:
             return []
         largest = max(areas, key=lambda area: area.room(item.radius))
-        return largest.spots(item.radius, camera, 2 * item.radius, self._param('max_candidates'))
+        return largest.spots(item.radius, camera, 2 * item.radius, self._param('max_candidates'),
+                             comfort=_ARM_ROOM)
 
     def _beside(self, cloud: Cloud, planes: Sequence[Plane], item: Item,
                 neighbors: Sequence[Box3D]) -> list[Spot]:

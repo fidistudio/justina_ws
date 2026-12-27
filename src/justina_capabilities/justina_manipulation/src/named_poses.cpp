@@ -30,7 +30,6 @@ constexpr std::string_view kControllerSuffix{"_controller"};
 constexpr auto kArmLeft = "arm_left";
 constexpr auto kArmRight = "arm_right";
 constexpr auto kTorso = "torso";
-constexpr auto kUpperBody = "upper_body";  // the torso and both arms
 
 /// Each group is called as its controller: arm_left_controller, arm_left.
 [[nodiscard]] std::string groupOf(std::string controller)
