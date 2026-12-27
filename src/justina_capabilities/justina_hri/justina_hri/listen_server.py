@@ -53,7 +53,7 @@ class ListenServer(LifecycleNode):
         super().__init__('listen', **kwargs)
         self.declare_parameter('backend', 'faster_whisper')
         self.declare_parameter('device', 'auto')  # auto, cuda or cpu
-        self.declare_parameter('model_gpu', 'small')
+        self.declare_parameter('model_gpu', 'medium')
         self.declare_parameter('model_cpu', 'base.en')
         self.declare_parameter('compute_type', 'int8')
         self.declare_parameter('download_root', '/opt/justina/models/whisper')

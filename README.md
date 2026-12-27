@@ -196,7 +196,7 @@ becomes "code"). So Listen gives it the names of `vocabulary_kind` and their ali
 closed set, those of the possible answers, and in free text, those of the kinds that the goal
 names. They are only hints: other words can still be heard.
 
-With `device: auto` Listen runs Whisper `small` on the GPU when CTranslate2
+With `device: auto` Listen runs Whisper `medium` on the GPU when CTranslate2
 sees one, and `base.en` on the CPU otherwise; the log says which. For the GPU,
 enter the container with the NVIDIA file:
 
@@ -229,6 +229,14 @@ It says how many orders each model hears well, with and without hints and noise 
 long it takes and its VRAM. It downloads the models that are missing (about 4 GB the first time) to
 `models/whisper`. The recordings stay in `recordings/`, out of git. The model that Listen uses is
 `model_gpu` in `hri.yaml`; the image has the ones of `WHISPER_MODELS` in `docker/Dockerfile`.
+
+With the first voice of the team, on an RTX 5080, with hints and `denoise_strength: 0.7`:
+
+| Model | Right, of 30 | Median time | VRAM |
+| --- | --- | --- | --- |
+| `small` | 24 | 0.04 s | 526 MiB |
+| `medium` | 29 | 0.11 s | 1070 MiB |
+| `large-v3-turbo` | 26 | 0.13 s | 1070 MiB |
 
 ## Interpret
 

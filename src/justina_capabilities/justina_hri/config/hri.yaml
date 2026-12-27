@@ -13,7 +13,7 @@
   ros__parameters:
     backend: faster_whisper   # justina_hri.asr_backends entry point
     device: auto              # auto: the GPU if CTranslate2 sees one, else the CPU
-    model_gpu: small          # medium if VRAM is left over
+    model_gpu: medium         # with hints it understands accents much better than small
     model_cpu: base.en        # the lightest that still gets short commands right
     compute_type: int8
     download_root: /opt/justina/models/whisper  # the image downloads both models here
