@@ -73,7 +73,7 @@ ManipulationOutcome Pick::run(
     const double torsoAbove = std::max(candidate.torso, torsoToPass);
     const auto [free, isNew] = areFree.try_emplace({candidate.side, torsoAbove}, false);
     if (isNew) {
-      free->second = m_motions.isFree(kFoldedPose, route, candidate.side, torsoAbove);
+      free->second = m_motions.isFree({}, route, candidate.side, torsoAbove);
     }
     const auto back =
       free->second ? findLine(route, object, candidate) : std::optional<RobotTrajectory>{};

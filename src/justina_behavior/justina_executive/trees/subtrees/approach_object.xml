@@ -14,6 +14,9 @@
   as it sees the object it drives to the pose in front of it. If it arrives
   without having seen it, it looks for it there. It fails if it does not see it.
 
+  She arrives in the pose carry, with the hands against the body: in front of it
+  they would be at the height of the table and close to its edge.
+
   position is where it was seen from afar: look again before taking it.
 -->
 <root BTCPP_format="4">
@@ -36,7 +39,7 @@
             </RetryUntilSuccessful>
             <!-- When the torso is up, the search goes on. -->
             <ForceFailure>
-              <SubTree ID="GetReady" pose="ready"/>
+              <SubTree ID="GetReady" pose="carry"/>
             </ForceFailure>
           </Parallel>
         </Sequence>
@@ -47,12 +50,18 @@
           <SubTree ID="LookFor" _autoremap="true"/>
         </RetryUntilSuccessful>
       </Fallback>
+      <SubTree ID="StandInFront" place="{place}" position="{position}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="StandInFront">
+    <Sequence>
       <FaceObject place="{place}" position="{position}" pose="{goal}"/>
       <Parallel success_count="1" failure_count="1">
         <Parallel success_count="-1" failure_count="1">
           <NavigateTo goal="{goal}"/>
           <ForceSuccess>
-            <MoveToNamedPose pose="ready"/>
+            <MoveToNamedPose pose="carry"/>
           </ForceSuccess>
         </Parallel>
         <SubTree ID="KeepLookingAt" point="{position}"/>
