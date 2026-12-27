@@ -23,8 +23,9 @@
                                 # transcription (RTX 5080); margin for the peak of a long one
       interpret:
         node: /reasoning/llm_server
-        vram_mb: 3700           # Qwen3.5-4B Q4_K_M: estimate, not measured yet; cleanup ends
-                                # llama-server, so its CUDA context goes too
+        vram_mb: 3300           # Qwen3.5-4B Q4_K_M: 3100 MiB measured in use (RTX 5080), plus
+                                # margin; its CUDA context is included, since cleanup ends
+                                # llama-server
       gaze:
         node: /gaze
         vram_mb: 0              # no model, only the CPU

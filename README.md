@@ -241,8 +241,8 @@ python3 src/justina_capabilities/justina_reasoning/tools/measure_interpret.py
 
 It reads the 50 orders of `tools/orders_biorobotics_lab.yaml` and needs neither Gazebo nor any
 node. After changing the prompt, a Task or the model (`--model <file.gguf>`), run it
-again. The model of 4B gets 45 of the 50 right (measured on a CPU, where an order takes 5 s;
-the time and the VRAM on a GPU are not measured yet).
+again. The model of 4B gets 45 of the 50 right; on an RTX 5080 an order takes 0.26 s (0.5 s
+at most) and the model 3100 MiB of VRAM. On a CPU an order takes about 5 s.
 
 On a host without Docker, build [llama.cpp](https://github.com/ggml-org/llama.cpp) v1.2.0
 with `-DGGML_CUDA=ON`, download `Qwen3.5-4B-Q4_K_M.gguf` from
