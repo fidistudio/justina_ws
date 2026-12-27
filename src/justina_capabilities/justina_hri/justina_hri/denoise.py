@@ -20,17 +20,19 @@ import numpy as np
 _MIN_NOISE_S = 0.25  # shorter noise profiles are not worth it: denoise without one
 
 
-def to_audio(utterance: Utterance, denoise: bool) -> np.ndarray:
-    """Return float32 audio, without background noise if asked."""
+def to_audio(utterance: Utterance, strength: float) -> np.ndarray:
+    """Return float32 audio without ``strength`` (0 to 1) of its background noise."""
     audio = utterance.samples.astype(np.float32) / 32768.0
-    if not denoise:
+    if strength <= 0.0:
         return audio
-    import noisereduce  # imported here: only when denoise is on
+    import noisereduce  # imported here: only when it is used
 
     noise = utterance.noise.astype(np.float32) / 32768.0
     if len(noise) >= _MIN_NOISE_S * utterance.sample_rate:
         audio = noisereduce.reduce_noise(y=audio, sr=utterance.sample_rate,
-                                         y_noise=noise, stationary=True)
+                                         y_noise=noise, stationary=True,
+                                         prop_decrease=strength)
     else:
-        audio = noisereduce.reduce_noise(y=audio, sr=utterance.sample_rate)
+        audio = noisereduce.reduce_noise(y=audio, sr=utterance.sample_rate,
+                                         prop_decrease=strength)
     return audio.astype(np.float32)

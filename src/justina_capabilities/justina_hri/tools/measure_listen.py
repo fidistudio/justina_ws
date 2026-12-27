@@ -19,8 +19,8 @@ Compare speech recognition models with the recordings of record_orders.py.
 
 Each recording goes through what Listen does: Silero VAD cuts the phrase and
 Whisper transcribes it. Each model is measured with and without hints (the
-names of the knowledge base) and with and without noise reduction. The models
-that are missing are downloaded into the models folder.
+names of the knowledge base) and with three values of denoise_strength. The
+models that are missing are downloaded into the models folder.
 """
 
 import argparse
@@ -43,6 +43,7 @@ import yaml
 
 _PACKAGE = Path(__file__).resolve().parents[1]
 _ORDERS = Path(__file__).with_name('orders_to_record.yaml')
+_DENOISE_STRENGTHS = (0.0, 0.7, 1.0)
 _MIN_SILENCE_MS = 1200  # what the understand mission asks for
 
 
@@ -80,13 +81,13 @@ def measure(model: str, params: dict, folder: Path, hints: str, verbose: bool) -
     backend = FasterWhisperBackend()
     backend.load({**params, 'model_gpu': model, 'model_cpu': model})
     print(f'\n{backend.description}, {len(recordings)} recordings', flush=True)
-    for with_hints, denoise in product((False, True), repeat=2):
+    for with_hints, strength in product((False, True), _DENOISE_STRENGTHS):
         hits, seconds = 0, []
-        name = f"  {'hints' if with_hints else 'no hints'}, {'denoise' if denoise else 'raw'}"
+        name = f"  {'hints' if with_hints else 'no hints'}, denoise {strength}"
         for path, order, utterance in recordings:
             text = ''
             if utterance is not None:
-                audio = to_audio(utterance, denoise)
+                audio = to_audio(utterance, strength)
                 start = time.monotonic()
                 text = backend.transcribe(audio, hints if with_hints else None).text
                 seconds.append(time.monotonic() - start)
@@ -94,7 +95,7 @@ def measure(model: str, params: dict, folder: Path, hints: str, verbose: bool) -
             hits += is_right
             if verbose and not is_right:
                 print(f"    {path}: {order['say']!r} -> {text!r}")
-        print(f'{name:22} right: {hits} of {len(recordings)} ({100 * hits / len(recordings):.0f}'
+        print(f'{name:24} right: {hits} of {len(recordings)} ({100 * hits / len(recordings):.0f}'
               f' %), median {statistics.median(seconds):.2f} s, longest {max(seconds):.2f} s',
               flush=True)
     print(f'  VRAM of the process: {used_vram(os.getpid())} (the CUDA context included)')

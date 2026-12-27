@@ -63,7 +63,7 @@ class ListenServer(LifecycleNode):
         self.declare_parameter('min_silence_ms', 700)
         self.declare_parameter('max_utterance_s', 15.0)
         self.declare_parameter('default_timeout_s', 8.0)
-        self.declare_parameter('denoise', True)
+        self.declare_parameter('denoise_strength', 0.7)
         self.declare_parameter('match_threshold', 0.75)
         self.declare_parameter('ready_earcon', True)
         self.declare_parameter('earcon_volume', 0.6)
@@ -193,7 +193,7 @@ class ListenServer(LifecycleNode):
             result.code = Listen.Result.TIMEOUT
         else:
             self._feedback(goal_handle, Listen.Feedback.TRANSCRIBING, ListenState.TRANSCRIBING)
-            audio = to_audio(utterance, self._param('denoise'))
+            audio = to_audio(utterance, self._param('denoise_strength'))
             transcript = self._asr.transcribe(audio, self._hints(goal.vocabulary_kind) or None)
             self._resolve(goal, transcript, result)
             self.get_logger().info(f'heard {result.text!r} -> code {result.code} '
