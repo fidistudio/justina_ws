@@ -25,6 +25,7 @@
 #include "justina_interfaces/srv/match_person.hpp"
 #include "justina_interfaces/srv/remember_person.hpp"
 #include "justina_interfaces/srv/resolve.hpp"
+#include "justina_interfaces/srv/search_plan.hpp"
 #include "justina_knowledge/person_registry.hpp"
 #include "justina_knowledge/world_state_service.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -60,6 +61,7 @@ public:
 private:
   using Resolve = justina_interfaces::srv::Resolve;
   using GetVocabulary = justina_interfaces::srv::GetVocabulary;
+  using SearchPlan = justina_interfaces::srv::SearchPlan;
   using RememberPerson = justina_interfaces::srv::RememberPerson;
   using MatchPerson = justina_interfaces::srv::MatchPerson;
   using Trigger = std_srvs::srv::Trigger;
@@ -71,6 +73,9 @@ private:
   void onGetVocabulary(
     const std::shared_ptr<GetVocabulary::Request> request,
     std::shared_ptr<GetVocabulary::Response> response) const;
+  void onSearchPlan(
+    const std::shared_ptr<SearchPlan::Request> request,
+    std::shared_ptr<SearchPlan::Response> response) const;
   void onRememberPerson(
     const std::shared_ptr<RememberPerson::Request> request,
     std::shared_ptr<RememberPerson::Response> response);
@@ -88,6 +93,7 @@ private:
   rclcpp_lifecycle::LifecyclePublisher<KnowledgeChanged>::SharedPtr m_changedPublisher;
   rclcpp::Service<Resolve>::SharedPtr m_resolveService;
   rclcpp::Service<GetVocabulary>::SharedPtr m_vocabularyService;
+  rclcpp::Service<SearchPlan>::SharedPtr m_searchPlanService;
   rclcpp::Service<RememberPerson>::SharedPtr m_rememberService;
   rclcpp::Service<MatchPerson>::SharedPtr m_matchService;
   rclcpp::Service<Trigger>::SharedPtr m_forgetService;

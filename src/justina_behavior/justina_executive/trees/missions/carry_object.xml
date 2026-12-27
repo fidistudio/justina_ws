@@ -10,15 +10,9 @@
   farther.
 -->
 <root BTCPP_format="4" main_tree_to_execute="CarryObject">
-  <include path="../subtrees/take_object.xml"/>
-  <include path="../subtrees/leave_object.xml"/>
+  <include path="../subtrees/bring_object.xml"/>
 
   <BehaviorTree ID="CarryObject">
-    <Sequence>
-      <SubTree ID="TakeObject" object="coke" from="white_table" from_name="white table"
-               surface="-0.6;-2.05;0.8" arm_used="{arm_used}"/>
-      <SubTree ID="LeaveObject" object="coke" to="desk" to_name="computer desk"
-               surface="-1.77;-2.15;0.75" arm_used="{arm_used}"/>
-    </Sequence>
+    <SubTree ID="BringObject" object="coke" from="" to="desk"/>
   </BehaviorTree>
 </root>

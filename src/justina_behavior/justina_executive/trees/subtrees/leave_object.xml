@@ -4,21 +4,21 @@
 
     <include path="../subtrees/leave_object.xml"/>
     ...
-    <SubTree ID="LeaveObject" object="coke" to="desk" to_name="computer desk"
-             surface="-1.77;-2.15;0.75" arm_used="{arm_used}"/>
+    <SubTree ID="LeaveObject" object="coke" to="desk" arm_used="{arm_used}"/>
 
-  surface is a point x;y;z of the map on the table, less than 35 cm from its edge,
-  and arm_used comes from TakeObject. If there is no way, she keeps the object.
+  to is a place of the knowledge base with a surface, and arm_used comes from
+  TakeObject. If there is no way, she keeps the object.
 -->
 <root BTCPP_format="4">
   <include path="place_object.xml"/>
 
   <BehaviorTree ID="LeaveObject">
     <Sequence>
+      <ResolveLocation spoken="{to}" pose="{place}" surface="{surface}"
+                       display_name="{to_name}"/>
       <Script code="goto_slots := 'location=' .. to_name;
                     placed_slots := 'object=' .. object .. ';location=' .. to_name"/>
       <PrepareSkill skill="say" state="active"/>
-      <ResolveLocation spoken="{to}" pose="{place}"/>
       <Fallback>
         <Sequence>
           <Parallel success_count="-1" failure_count="1">

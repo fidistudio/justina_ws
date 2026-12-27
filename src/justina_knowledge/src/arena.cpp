@@ -15,6 +15,7 @@
 
 #include "justina_knowledge/arena.hpp"
 
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -56,6 +57,19 @@ std::vector<Pose2D> readPoses(const YAML::Node & yaml)
   return poses;
 }
 
+// A point is written [x, y, z].
+std::optional<Point3D> readPoint(const YAML::Node & yaml)
+{
+  if (!yaml) {
+    return std::nullopt;
+  }
+  const auto values = yaml.as<std::vector<double>>();
+  if (values.size() != 3) {
+    throw std::runtime_error{"a point is written [x, y, z]"};
+  }
+  return Point3D{values[0], values[1], values[2]};
+}
+
 template<typename T>
 std::vector<T> readList(const YAML::Node & yaml, void (* readExtra)(const YAML::Node &, T &))
 {
@@ -66,9 +80,7 @@ std::vector<T> readList(const YAML::Node & yaml, void (* readExtra)(const YAML::
   for (const auto & item : yaml) {
     T entity;
     readEntity(item, entity);
-    if (readExtra != nullptr) {
-      readExtra(item, entity);
-    }
+    readExtra(item, entity);
     items.push_back(std::move(entity));
   }
   return items;
@@ -84,13 +96,22 @@ void readLocation(const YAML::Node & yaml, Location & location)
   location.roomId = yaml["room"].as<std::string>();
   location.locationClass = yaml["class"].as<std::string>("");
   location.navPoses = readPoses(yaml["nav_poses"]);
+  location.surface = readPoint(yaml["surface"]);
   if (location.navPoses.empty()) {
     throw std::runtime_error{"location '" + location.id + "' has no nav_poses"};
   }
 }
 
-void readObject(const YAML::Node & yaml, Entity & object)
+void readCategory(const YAML::Node & yaml, ObjectType & category)
 {
+  if (yaml["usual_locations"]) {
+    category.usualLocationIds = yaml["usual_locations"].as<std::vector<std::string>>();
+  }
+}
+
+void readObject(const YAML::Node & yaml, ObjectType & object)
+{
+  readCategory(yaml, object);
   object.categoryId = yaml["category"].as<std::string>();
 }
 
@@ -126,10 +147,23 @@ std::set<std::string> uniqueIds(const std::vector<T> & entities, const char * ki
   return ids;
 }
 
+void checkUsualLocations(
+  const std::vector<ObjectType> & types, const std::set<std::string> & locations)
+{
+  for (const auto & type : types) {
+    for (const auto & location : type.usualLocationIds) {
+      if (!locations.contains(location)) {
+        throw std::runtime_error{
+                "'" + type.id + "' is usually in unknown location '" + location + "'"};
+      }
+    }
+  }
+}
+
 void validate(const Arena & arena)
 {
   const auto rooms = uniqueIds(arena.rooms, "room");
-  uniqueIds(arena.locations, "location");
+  const auto locations = uniqueIds(arena.locations, "location");
   const auto categories = uniqueIds(arena.categories, "category");
   uniqueIds(arena.objects, "object");
   uniqueIds(arena.personNames, "person name");
@@ -139,6 +173,8 @@ void validate(const Arena & arena)
               "location '" + location.id + "' is in unknown room '" + location.roomId + "'"};
     }
   }
+  checkUsualLocations(arena.categories, locations);
+  checkUsualLocations(arena.objects, locations);
   for (const auto & object : arena.objects) {
     if (!categories.contains(object.categoryId)) {
       throw std::runtime_error{
@@ -157,8 +193,8 @@ Arena loadArena(const std::filesystem::path & file)
     arena.frameId = yaml["frame_id"].as<std::string>("map");
     arena.rooms = readList<Room>(yaml["rooms"], readRoom);
     arena.locations = readList<Location>(yaml["locations"], readLocation);
-    arena.categories = readList<Entity>(yaml["categories"], nullptr);
-    arena.objects = readList<Entity>(yaml["objects"], readObject);
+    arena.categories = readList<ObjectType>(yaml["categories"], readCategory);
+    arena.objects = readList<ObjectType>(yaml["objects"], readObject);
     arena.personNames = readNames(yaml["person_names"]);
     validate(arena);
     return arena;

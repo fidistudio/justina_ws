@@ -31,8 +31,9 @@ namespace justina_bt_nodes
 ///   <ResolveLocation kind="room" spoken="{room}" pose="{goal}"/>
 ///
 /// spoken may be an id ("white_table"), a display name or an alias. pose is
-/// the first navigation pose of the place; FAILURE if the base does not
-/// know it.
+/// the first navigation pose of the place, and surface a point on top of the
+/// furniture. FAILURE if the base does not know the place, or if the tree asks
+/// for the surface and it has none.
 class ResolveLocation : public BT::RosServiceNode<justina_interfaces::srv::Resolve>
 {
 public:

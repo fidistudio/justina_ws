@@ -290,12 +290,20 @@ ros2 service call /knowledge/resolve justina_interfaces/srv/Resolve \
     "{kind: location, spoken: the refrigerator}"
 ros2 service call /knowledge/get_vocabulary justina_interfaces/srv/GetVocabulary \
     "{kind: locations}"
+ros2 service call /knowledge/search_plan justina_interfaces/srv/SearchPlan \
+    "{object_or_category: coke}"   # where it usually is
 ```
 
 Places have aliases ("refrigerator" is the fridge) and one or more
 navigation poses `[x, y, yaw]` in the map. The poses of `biorobotics_lab` were
 picked on `maps/biorobotics_lab`; after a new map, check them in RViz and
 edit the YAML. In a competition this file is rewritten in the Setup Days.
+
+To take or leave objects on a piece of furniture it also needs a `surface`: a point
+`[x, y, z]` on top of it, less than 35 cm from the edge and in front of the navigation pose
+(Publish Point in RViz). Today the white table and the two desks have one.
+`usual_locations`, of a category or of one object, says where to look for it when nobody says
+where it is.
 
 It also remembers the people that Justina meets: `/knowledge/remember_person` keeps a
 name and a face (and the role, drink and description, if given), and
@@ -748,7 +756,8 @@ BT nodes live in `justina_bt_nodes`:
 | `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register` or `match`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, and `face_embedding` |
 | `PerceivePlacement mode category size location arm_used` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category` or `free_seat`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
 | `RememberPerson person_name face_embedding role favorite_drink description` | tells the knowledge base whose face it is |
-| `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` |
+| `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` and, for furniture, `surface` |
+| `GetSearchPlan object room` | asks the knowledge base where an object usually is; outputs `location` |
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
 | `MoveToNamedPose pose arm` | takes the arms and the torso to a pose with the Manipulation Skill; outputs `code` |
 | `Pick object arm may_open_arm leave_arm_out` | takes what `DetectObjects` found with the Manipulation Skill; outputs `arm_used`, `code` |
@@ -765,6 +774,10 @@ raises the torso and looks for the object, and when it sees it, it drives to the
 `FaceObject` gives. Then `PickLooking` (`trees/subtrees/pick_looking.xml`) takes it. The
 pose of a place only takes the robot there; it keeps its distance to the table, so save it
 as close as the base can stand.
+
+`BringObject` (`trees/subtrees/bring_object.xml`) does the whole job with names of the
+knowledge base: `<SubTree ID="BringObject" object="coke" from="" to="desk"/>`. With `from=""` she
+looks for it in its usual place. If a place has no `surface`, she does not move.
 
 Which lifecycle node is each Skill, and the VRAM its model takes, comes from
 `skills.<name>` in `justina_executive/config/executive.yaml`. The same file

@@ -22,6 +22,7 @@
 #include "justina_bt_nodes/detect_objects_action.hpp"
 #include "justina_bt_nodes/face_object.hpp"
 #include "justina_bt_nodes/gaze_action.hpp"
+#include "justina_bt_nodes/get_search_plan.hpp"
 #include "justina_bt_nodes/interpret_action.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/move_to_named_pose_action.hpp"
@@ -76,6 +77,8 @@ void registerNodes(
   factory.registerNodeType<BackUpAction>("BackUp", BT::RosNodeParams{node, "/backup"});
   factory.registerNodeType<ResolveLocation>(
     "ResolveLocation", BT::RosNodeParams{node, "/knowledge/resolve"});
+  factory.registerNodeType<GetSearchPlan>(
+    "GetSearchPlan", BT::RosNodeParams{node, "/knowledge/search_plan"});
   factory.registerNodeType<RememberPerson>(
     "RememberPerson", BT::RosNodeParams{node, "/knowledge/remember_person"});
 }

@@ -6,8 +6,7 @@
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: find_object}"
 
-  The objects are those of justina_gazebo/config/objects.yaml. The table
-  point is x;y;z in the map, until the knowledge base has the surfaces.
+  The objects are those of justina_gazebo/config/objects.yaml.
   DetectObjects is cold in every profile, so it loads while the robot drives.
   Without detector.onnx it fails at once, and that stops the drive as it starts.
 -->
@@ -17,13 +16,13 @@
   <BehaviorTree ID="FindObject">
     <Sequence>
       <PrepareSkill skill="say" state="active"/>
-      <ResolveLocation spoken="white_table" pose="{goal}"/>
+      <ResolveLocation spoken="white_table" pose="{goal}" surface="{table}"/>
       <Parallel success_count="-1" failure_count="1">
         <PrepareSkill skill="detect_objects" state="active"/>
         <Say template_key="plan.goto" slots="location=white table"/>
         <SubTree ID="Navigate" goal="{goal}"/>
       </Parallel>
-      <SubTree ID="LookForCoke"/>
+      <SubTree ID="LookForCoke" table="{table}"/>
       <ReleaseSkill skill="detect_objects"/>
       <ReleaseSkill skill="say"/>
     </Sequence>
@@ -31,7 +30,7 @@
 
   <BehaviorTree ID="LookForCoke">
     <Sequence>
-      <Gaze mode="look_at_point" point="-0.6;-2.05;0.8"/>
+      <Gaze mode="look_at_point" point="{table}"/>
       <Fallback>
         <DetectObjects queries="coke" position="{coke}"/>
         <ForceFailure>

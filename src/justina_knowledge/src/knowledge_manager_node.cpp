@@ -101,6 +101,10 @@ KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_activate(
     "~/get_vocabulary", [this](
       const std::shared_ptr<GetVocabulary::Request> request,
       std::shared_ptr<GetVocabulary::Response> response) {onGetVocabulary(request, response);});
+  m_searchPlanService = create_service<SearchPlan>(
+    "~/search_plan", [this](
+      const std::shared_ptr<SearchPlan::Request> request,
+      std::shared_ptr<SearchPlan::Response> response) {onSearchPlan(request, response);});
   m_rememberService = create_service<RememberPerson>(
     "~/remember_person", [this](
       const std::shared_ptr<RememberPerson::Request> request,
@@ -173,6 +177,7 @@ void KnowledgeManagerNode::closeServices()
   m_placesBroadcaster.reset();
   m_resolveService.reset();
   m_vocabularyService.reset();
+  m_searchPlanService.reset();
   m_rememberService.reset();
   m_matchService.reset();
   m_forgetService.reset();
@@ -206,7 +211,12 @@ void KnowledgeManagerNode::onResolve(
   for (const auto & pose : found->navPoses) {
     response->nav_poses.push_back(toPoseStamped(pose, m_world->frameId()));
   }
-  response->has_manip_frame = false;  // comes with Manipulation
+  if (found->surface) {
+    response->has_manip_frame = true;
+    const Pose2D under{found->surface->x, found->surface->y};
+    response->manip_frame = toPoseStamped(under, m_world->frameId());
+    response->manip_frame.pose.position.z = found->surface->z;
+  }
 }
 
 void KnowledgeManagerNode::onGetVocabulary(
@@ -226,6 +236,19 @@ void KnowledgeManagerNode::onGetVocabulary(
     entry.category = entity.categoryId;
     response->entries.push_back(std::move(entry));
   }
+}
+
+void KnowledgeManagerNode::onSearchPlan(
+  const std::shared_ptr<SearchPlan::Request> request,
+  std::shared_ptr<SearchPlan::Response> response) const
+{
+  const auto places = m_world->searchPlan(request->object_or_category, request->room);
+  if (!places || places->empty()) {
+    response->code = SearchPlan::Response::NOT_FOUND;
+    return;
+  }
+  response->code = SearchPlan::Response::OK;
+  response->location_ids = *places;
 }
 
 void KnowledgeManagerNode::onRememberPerson(

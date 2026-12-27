@@ -17,6 +17,7 @@
 #define JUSTINA_KNOWLEDGE__ARENA_HPP_
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -31,6 +32,14 @@ struct Pose2D
   double yaw{};
 };
 
+/// A point in the arena's frame: metres.
+struct Point3D
+{
+  double x{};
+  double y{};
+  double z{};
+};
+
 /// Anything people can name: its id, the name the robot says and the ways
 /// people say it.
 struct Entity
@@ -39,6 +48,14 @@ struct Entity
   std::string displayName;
   std::vector<std::string> aliases;
   std::string categoryId;  // objects only, such as drinks
+};
+
+/// An object, or a category of objects.
+struct ObjectType : Entity
+{
+  // Where it usually is, best place first. An object without any is where its
+  // category is.
+  std::vector<std::string> usualLocationIds;
 };
 
 /// A zone of the arena, such as the kitchen.
@@ -53,6 +70,7 @@ struct Location : Entity
   std::string roomId;
   std::string locationClass;  // table, shelf, door...
   std::vector<Pose2D> navPoses;  // where to stand to reach it; at least one
+  std::optional<Point3D> surface;  // where to take and leave objects, if it has one
 };
 
 /// The arena layer of the knowledge base: what the Setup Days announce.
@@ -61,14 +79,15 @@ struct Arena
   std::string frameId{"map"};
   std::vector<Room> rooms;
   std::vector<Location> locations;
-  std::vector<Entity> categories;
-  std::vector<Entity> objects;
+  std::vector<ObjectType> categories;
+  std::vector<ObjectType> objects;
   std::vector<Entity> personNames;
 };
 
 /// Reads an arena YAML file (see config/arenas). Throws std::runtime_error
 /// with the file name and the reason if the file cannot be read, a field is
-/// missing, an id repeats or a location names an unknown room.
+/// missing, an id repeats, or something names an unknown room, category or
+/// location.
 [[nodiscard]] Arena loadArena(const std::filesystem::path & file);
 
 }  // namespace justina_knowledge

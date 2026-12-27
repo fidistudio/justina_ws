@@ -17,6 +17,8 @@
 
 #include <string>
 
+#include "geometry_msgs/msg/point_stamped.hpp"
+
 namespace justina_bt_nodes
 {
 
@@ -32,6 +34,7 @@ BT::PortsList ResolveLocation::providedPorts()
       BT::InputPort<std::string>("spoken", "Id, name or alias of the place"),
       BT::InputPort<std::string>("kind", "location", "location or room"),
       BT::OutputPort<geometry_msgs::msg::PoseStamped>("pose", "Where to stand to reach it"),
+      BT::OutputPort<geometry_msgs::msg::PointStamped>("surface", "On top of the furniture"),
       BT::OutputPort<std::string>("entity_id", "Knowledge id of the place"),
       BT::OutputPort<std::string>("display_name", "Name the robot says, e.g. white table"),
   });
@@ -56,6 +59,18 @@ BT::NodeStatus ResolveLocation::onResponseReceived(const Response::SharedPtr & r
       logger(), "%s: the knowledge base does not know '%s'", name().c_str(),
       getInput<std::string>("spoken").value_or("").c_str());
     return BT::NodeStatus::FAILURE;
+  }
+  if (config().output_ports.contains("surface")) {
+    if (!response->has_manip_frame) {
+      RCLCPP_WARN(
+        logger(), "%s: '%s' has no surface to take or leave objects", name().c_str(),
+        response->entity_id.c_str());
+      return BT::NodeStatus::FAILURE;
+    }
+    geometry_msgs::msg::PointStamped surface;
+    surface.header = response->manip_frame.header;
+    surface.point = response->manip_frame.pose.position;
+    setOutput("surface", surface);
   }
   setOutput("pose", response->nav_poses.front());
   setOutput("entity_id", response->entity_id);

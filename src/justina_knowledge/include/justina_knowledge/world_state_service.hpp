@@ -37,13 +37,14 @@ enum class Kind { Rooms, Locations, Persons, Objects, Drinks };
 /// "The  Dining_Table" -> "dining table".
 [[nodiscard]] std::string normalizeName(std::string_view text);
 
-/// An entity found by name, with where to stand to reach it (empty for
-/// people and objects).
+/// An entity found by name, with where to stand to reach it and its surface
+/// (both empty for people and objects).
 struct Resolution
 {
   std::string entityId;
   std::string displayName;
   std::vector<Pose2D> navPoses;
+  std::optional<Point3D> surface;
 };
 
 /// Facade over the knowledge base: the questions the rest of the robot asks.
@@ -62,6 +63,11 @@ public:
 
   /// Every entity of a kind with its aliases, for Listen and Interpret.
   [[nodiscard]] std::vector<Entity> vocabulary(Kind kind) const;
+
+  /// Where to look for an object or a category of objects, best place first,
+  /// only in one room unless room is empty. std::nullopt if a name is unknown.
+  [[nodiscard]] std::optional<std::vector<std::string>> searchPlan(
+    std::string_view objectOrCategory, std::string_view room) const;
 
 private:
   Arena m_arena;

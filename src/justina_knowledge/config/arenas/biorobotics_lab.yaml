@@ -5,6 +5,10 @@
 #
 # In a competition this file is rewritten in the Setup Days with what the
 # referees announce (rulebook 3.2.5 to 3.2.7): nothing here is in the code.
+#
+# surface is a point [x, y, z] on top of the furniture, where the robot takes and
+# leaves objects: less than 35 cm from the edge, in front of the nav_pose. A
+# place without it is only a place to go.
 frame_id: map
 
 rooms:
@@ -36,6 +40,7 @@ locations:
     class: table
     nav_poses:
       - [-0.63, -1.5, -1.5708]
+    surface: [-0.6, -2.05, 0.8]
   - id: desk
     display_name: computer desk
     aliases: [pc desk, computer]
@@ -43,6 +48,7 @@ locations:
     class: table
     nav_poses:
       - [-1.77, -1.68, -1.5708]
+    surface: [-1.77, -2.15, 0.75]
   - id: work_desk
     display_name: work desk
     aliases: [drawer desk]
@@ -50,6 +56,7 @@ locations:
     class: table
     nav_poses:
       - [3.88, 0.27, 0.0] # 41 cm to the edge, for the chips to pass over it
+    surface: [4.45, 0.27, 0.75]
   - id: shelf
     display_name: shelf
     aliases: [bookshelf, shelves]
@@ -65,13 +72,17 @@ locations:
     nav_poses:
       - [-4.4, -1.5, -2.1416]
 
+# usual_locations says where the objects of a category usually are (the
+# referees announce it), best place first. An object may have its own.
 categories:
   - id: drinks
     display_name: drinks
     aliases: [drink, beverage, beverages]
+    usual_locations: [white_table]
   - id: snacks
     display_name: snacks
     aliases: [snack]
+    usual_locations: [white_table]
 
 # detector_phrase is what justina_vision/tools/export_detector.py asks the
 # object detector to look for: describe how the object looks, not its brand.
