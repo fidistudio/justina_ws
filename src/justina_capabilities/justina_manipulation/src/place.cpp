@@ -161,7 +161,8 @@ std::optional<Place::Plan> Place::check(
   bool isFree = m_arms.canMove(above, down, false) && m_arms.canMove(behind, up, false);
   std::ignore = m_scene.allowContact(side, false);
   auto overEdge = m_motions.jointsAt(kEdgePose, side, torsoAbove);
-  isFree = isFree && m_motions.isFree(kCarryPose, kOverEdge, side, torsoAbove) &&
+  isFree = isFree && m_motions.isFree(
+    m_motions.jointsAt(kCarryPose, side, torsoAbove), kOverEdge, side, torsoAbove) &&
     m_arms.canMove(overEdge, targetOf(side, *joints), true);
   overEdge[fingerJoint(side)] = placement.opening;
   isFree = isFree && m_arms.canMove(overEdge, targetOf(side, lastPoint(*back)), true);

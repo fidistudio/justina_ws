@@ -9,9 +9,10 @@
              surface="-0.6;-2.05;0.8" arm_used="{arm_used}"/>
 
   object is what DetectObjects looks for and what Justina says. surface is a point
-  x;y;z of the map on the table. If she cannot take it, she looks for it again
-  and tries once more, because the first try may have moved it. Pick only reaches
-  what is less than 35 cm from the edge of the table.
+  x;y;z of the map on the table. If she cannot take it, she steps back,
+  stands in front of it again and tries once more: the first try may have moved it,
+  or a hand may touch the table. Pick only reaches what is less than 35 cm from the
+  edge of the table.
 -->
 <root BTCPP_format="4">
   <include path="approach_object.xml"/>
@@ -30,9 +31,17 @@
             <SubTree ID="ApproachObject" place="{place}" surface="{surface}"
                      query="{object}" position="{position}"/>
           </Parallel>
-          <RetryUntilSuccessful num_attempts="2">
+          <Fallback>
             <SubTree ID="LookAndTake" _autoremap="true"/>
-          </RetryUntilSuccessful>
+            <Sequence>
+              <!-- A hand that touches the table cannot even begin to move there. -->
+              <ForceSuccess>
+                <BackUp distance="0.15"/>
+              </ForceSuccess>
+              <SubTree ID="StandInFront" place="{place}" position="{position}"/>
+              <SubTree ID="LookAndTake" _autoremap="true"/>
+            </Sequence>
+          </Fallback>
         </Sequence>
         <ForceFailure>
           <Say template_key="object.not_picked" slots="{object_slots}"/>

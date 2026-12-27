@@ -533,7 +533,7 @@ starts a robot that obeys at once, and then `use_sim_time` is not needed.
 | `navigate` | the same arms with the torso down, to drive |
 | `raised` | the hands above a table, with the arms open to the sides: for `pick` when there is no way close to the body |
 | `over_edge` | the hands level over the near edge of a table, on the way to an object and back |
-| `carry` | an object against the body, level; needs the torso at 20 cm or more |
+| `carry` | the hands level against the body, with an object or to arrive at a table; needs the torso at 20 cm or more |
 | `greet` | only the torso, to 30 cm: to talk with a person who stands |
 
 With `arm` 1 (left) or 2 (right) only that arm moves. The head of a pose is ignored,
@@ -588,6 +588,11 @@ with the torso up, and only in front of the object the torso goes down to that h
 log says both. The torso stays up at the end, and the `Navigate` subtree lowers it.
 Canceling leaves the arm where it is: fold it (`navigate`) before driving.
 The `pick_object` mission of the [executive](#executive) uses it.
+
+In `navigate` the hands are at the height of a table, about 10 cm from its edge, and an
+arm that touches something cannot plan. So `ApproachObject` arrives with both arms in
+`carry`, 19 cm farther back. If Pick fails, `TakeObject` steps back 15 cm, stands in front
+of the object again and tries once more.
 
 The arms are short: from the front of a table they reach about 35 cm past its edge.
 Farther than that Pick answers `NO_IK`.

@@ -106,13 +106,13 @@ JointPositions ArmMotions::jointsAt(const std::string & pose, Side side, double 
 }
 
 bool ArmMotions::isFree(
-  const std::string & start, const Route & route, Side side, double torso)
+  JointPositions start, const Route & route, Side side, double torso)
 {
-  auto joints = jointsAt(start, side, torso);
+  start[kTorsoJoint] = torso;
   return std::ranges::all_of(
     route.poses, [&](const std::string & pose) {
-      const bool canMove = m_arms.canMove(joints, poseOf(pose, side), route.isDirect);
-      joints = jointsAt(pose, side, torso);
+      const bool canMove = m_arms.canMove(start, poseOf(pose, side), route.isDirect);
+      start = jointsAt(pose, side, torso);
       return canMove;
     });
 }

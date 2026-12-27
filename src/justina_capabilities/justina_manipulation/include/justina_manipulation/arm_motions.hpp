@@ -85,9 +85,10 @@ public:
   [[nodiscard]] JointPositions jointsAt(
     const std::string & pose, Side side, double torso) const;
 
-  /// Whether nothing is in the way of the poses of a route, from the pose `start`.
+  /// Whether nothing is in the way of the poses of a route with the torso at `torso`,
+  /// from `start`: joints that it does not name are where they are now.
   [[nodiscard]] bool isFree(
-    const std::string & start, const Route & route, Side side, double torso);
+    JointPositions start, const Route & route, Side side, double torso);
   [[nodiscard]] Outcome goAlong(
     const Route & route, Side side, const ShouldStop & shouldStop, double speed = 1.0);
   /// Slowly through some poses with an object in the gripper, always with the same

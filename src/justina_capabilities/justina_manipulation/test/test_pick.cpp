@@ -110,6 +110,9 @@ protected:
         (isDirect && m_isDirectBlocked) || m_blockedMotions-- > 0;
         result.error_code.val =
         isBlocked ? MoveItErrorCodes::PLANNING_FAILED : MoveItErrorCodes::SUCCESS;
+        if (goal.planning_options.plan_only && m_firstStart.empty()) {
+          m_firstStart = goal.request.start_state.joint_state.name;
+        }
         const bool isMotion = !isBlocked && !goal.planning_options.plan_only;
         m_hasMoved = m_hasMoved || isMotion;
         m_hasMovedAllAtOnce = m_hasMovedAllAtOnce ||
@@ -291,6 +294,7 @@ protected:
   std::atomic<double> m_fingerCommand{0.0};  // rad
   std::atomic<bool> m_isBlockedOnceOpen{false};
   std::string m_blockedArm;
+  std::vector<std::string> m_firstStart;  // joints of the first plan
   rclcpp::executors::MultiThreadedExecutor m_executor{rclcpp::ExecutorOptions{}, 3};
   std::jthread m_spinner;
 };
@@ -360,6 +364,13 @@ TEST_F(PickTest, UsesTheOtherArmWhenTheNearestFindsNoWay)
 
   EXPECT_EQ(outcome.code, ManipulationOutcome::SUCCEEDED) << outcome.message;
   EXPECT_EQ(outcome.arm_used, "right_arm");
+}
+
+TEST_F(PickTest, PlansFromWhereTheArmIs)
+{
+  ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
+
+  EXPECT_EQ(m_firstStart, std::vector<std::string>{"torso_joint"});
 }
 
 TEST_F(PickTest, OpensTheArmOnlyIfItMay)
