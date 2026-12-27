@@ -8,9 +8,9 @@
         justina_interfaces/action/RunMission "{mission: carry_object_far}"
 -->
 <root BTCPP_format="4" main_tree_to_execute="CarryObjectFar">
-  <include path="../subtrees/bring_object.xml"/>
+  <include path="../tasks/bring_object.xml"/>
 
   <BehaviorTree ID="CarryObjectFar">
-    <SubTree ID="BringObject" object="chips" from="" to="work_desk"/>
+    <SubTree ID="BringObject" object="chips" source="" destination="work_desk"/>
   </BehaviorTree>
 </root>

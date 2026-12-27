@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!--
+  Takes an object from a table and leaves it on another one:
+
+    <include path="../tasks/bring_object.xml"/>
+    ...
+    <SubTree ID="BringObject" object="coke" source="" destination="desk"/>
+
+  source and destination are places of the knowledge base with a surface; source=""
+  is the usual place of the object. She does not move if one of them has none, and
+  does not go for an object that she already holds.
+-->
+<root BTCPP_format="4">
+  <include path="../subtrees/leave_object.xml"/>
+  <include path="../subtrees/resolve_table.xml"/>
+  <include path="../subtrees/take_object.xml"/>
+
+  <BehaviorTree ID="BringObject">
+    <Sequence>
+      <SubTree ID="ResolveTable" spoken="{destination}" pose="{place}" surface="{surface}"
+               display_name="{name}"/>
+      <Fallback>
+        <IsHolding object="{object}" arm_used="{arm_used}"/>
+        <SubTree ID="TakeObject" object="{object}" from="{source}" arm_used="{arm_used}"/>
+      </Fallback>
+      <SubTree ID="LeaveObject" object="{object}" to="{destination}" arm_used="{arm_used}"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

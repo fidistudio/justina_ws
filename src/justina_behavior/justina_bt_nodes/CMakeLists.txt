@@ -22,6 +22,7 @@ add_library(${PROJECT_NAME} SHARED
   src/gaze_action.cpp
   src/get_search_plan.cpp
   src/interpret_action.cpp
+  src/is_holding.cpp
   src/listen_action.cpp
   src/move_to_named_pose_action.cpp
   src/navigate_to_action.cpp

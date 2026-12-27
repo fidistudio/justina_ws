@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<!--
+  Says where she is going and drives there; if she cannot, she says so:
+
+    <include path="../subtrees/go_to_place.xml"/>
+    ...
+    <SubTree ID="GoToPlace" place="fridge" display_name="{name}"/>
+
+  place is a place or a room of the knowledge base.
+-->
+<root BTCPP_format="4">
+  <include path="navigate.xml"/>
+
+  <BehaviorTree ID="GoToPlace">
+    <Sequence>
+      <Fallback>
+        <ResolveLocation spoken="{place}" pose="{goal}" display_name="{display_name}"/>
+        <ResolveLocation spoken="{place}" kind="room" pose="{goal}"
+                         display_name="{display_name}"/>
+      </Fallback>
+      <Script code="slots := 'location=' .. display_name"/>
+      <Fallback>
+        <Parallel success_count="-1" failure_count="1">
+          <Say template_key="plan.goto" slots="{slots}"/>
+          <SubTree ID="Navigate" goal="{goal}"/>
+        </Parallel>
+        <ForceFailure>
+          <Say template_key="nav.failed" slots="{slots}"/>
+        </ForceFailure>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+</root>

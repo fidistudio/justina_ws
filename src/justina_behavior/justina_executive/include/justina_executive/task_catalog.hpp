@@ -45,6 +45,7 @@ struct TaskSpec
 {
   std::string name;
   std::string description;
+  std::string narration;  // how she says it, see config/tasks.yaml
   bool isEnabled{true};
   std::vector<ArgSpec> args;  // in the order of the file
   std::vector<TaskExample> examples;
@@ -55,7 +56,8 @@ class TaskCatalog
 {
 public:
   /// Throws std::invalid_argument, naming the Task, if the file has a mistake:
-  /// an unknown kind, or an example with an argument missing or left over.
+  /// an unknown kind, an example with an argument missing or left over, or a
+  /// narration with an unknown argument.
   [[nodiscard]] static TaskCatalog fromYaml(const std::filesystem::path & file);
 
   explicit TaskCatalog(std::vector<TaskSpec> tasks);

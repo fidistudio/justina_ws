@@ -1,0 +1,66 @@
+// Copyright 2026 Fidel Martinez
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+#ifndef JUSTINA_EXECUTIVE__PLAN_COMPILER_HPP_
+#define JUSTINA_EXECUTIVE__PLAN_COMPILER_HPP_
+
+#include <filesystem>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "justina_executive/task_catalog.hpp"
+#include "justina_interfaces/msg/planned_task.hpp"
+
+namespace justina_executive
+{
+
+using Plan = std::vector<justina_interfaces::msg::PlannedTask>;
+
+/// Why a plan cannot be done.
+struct PlanError
+{
+  enum class Kind
+  {
+    Malformed,    ///< It does not match the catalog: Interpret made a mistake.
+    Impossible,   ///< The Tasks are fine, but not in that order.
+  };
+
+  Kind kind;
+  std::string reason;  // for Impossible, what she cannot do, for Say
+};
+
+/// Turns a plan into the XML of a behavior tree: a Sequence with one SubTree
+/// per Task, named as the Task and with its arguments as ports.
+class PlanCompiler
+{
+public:
+  /// tasksTree is the file that includes the tree of every Task. catalog must
+  /// outlive the compiler.
+  PlanCompiler(const TaskCatalog & catalog, std::filesystem::path tasksTree);
+
+  /// Checks every Task and argument against the catalog, and that no object is
+  /// left before it is taken.
+  [[nodiscard]] std::variant<std::string, PlanError> compile(const Plan & plan) const;
+
+  [[nodiscard]] const TaskCatalog & catalog() const noexcept {return m_catalog;}
+
+private:
+  const TaskCatalog & m_catalog;
+  std::filesystem::path m_tasksTree;
+};
+
+}  // namespace justina_executive
+
+#endif  // JUSTINA_EXECUTIVE__PLAN_COMPILER_HPP_

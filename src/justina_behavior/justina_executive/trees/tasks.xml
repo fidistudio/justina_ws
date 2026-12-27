@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!--
+  The trees of the Tasks of config/tasks.yaml. PlanCompiler includes this file in
+  every plan. Each tree has the name of its Task and its arguments as ports; an
+  argument that the person did not say is empty. When a Task fails, it has already
+  said why.
+-->
+<root BTCPP_format="4">
+  <include path="tasks/bring_object.xml"/>
+  <include path="tasks/find_object.xml"/>
+  <include path="tasks/find_person.xml"/>
+  <include path="tasks/go_to.xml"/>
+  <include path="tasks/pick_object.xml"/>
+  <include path="tasks/place_object.xml"/>
+</root>

@@ -14,17 +14,21 @@ find_package(yaml-cpp REQUIRED)
 
 set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
 
-# The part without ROS, so that its tests do not need a node.
-add_library(executive_core STATIC src/task_catalog.cpp)
+# The part that only takes the messages of ROS, so that its tests do not need a node.
+add_library(executive_core STATIC
+  src/plan_compiler.cpp
+  src/plan_narrator.cpp
+  src/task_catalog.cpp
+)
 target_compile_features(executive_core PUBLIC cxx_std_20)
 target_compile_options(executive_core PRIVATE ${warnings})
 set_target_properties(executive_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(executive_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
 )
-target_link_libraries(executive_core PRIVATE
-  nlohmann_json::nlohmann_json
-  yaml-cpp::yaml-cpp
+target_link_libraries(executive_core
+  PUBLIC ${justina_interfaces_TARGETS}
+  PRIVATE nlohmann_json::nlohmann_json yaml-cpp::yaml-cpp
 )
 
 # The executive as a component; the macro also builds the stand-alone
@@ -33,6 +37,7 @@ add_library(executive_component SHARED
   src/executive_node.cpp
   src/mission_runner.cpp
   src/mission_server.cpp
+  src/plan_nodes.cpp
 )
 target_compile_features(executive_component PUBLIC cxx_std_20)
 target_compile_options(executive_component PRIVATE ${warnings})
@@ -67,9 +72,16 @@ if(BUILD_TESTING)
 
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_missions test/test_missions.cpp)
-  target_link_libraries(test_missions justina_bt_nodes::justina_bt_nodes)
+  target_link_libraries(test_missions executive_component nlohmann_json::nlohmann_json)
   target_compile_definitions(test_missions PRIVATE
     MISSIONS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/trees/missions"
+    TASKS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/tasks.yaml"
+  )
+
+  ament_add_gtest(test_plans test/test_plans.cpp)
+  target_link_libraries(test_plans executive_core)
+  target_compile_definitions(test_plans PRIVATE
+    TASKS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/tasks.yaml"
   )
 
   ament_add_gtest(test_task_catalog test/test_task_catalog.cpp)

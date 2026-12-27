@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!--
+  Goes to a place or a room and says that she arrived.
+-->
+<root BTCPP_format="4">
+  <include path="../subtrees/go_to_place.xml"/>
+
+  <BehaviorTree ID="GoTo">
+    <Sequence>
+      <SubTree ID="GoToPlace" place="{location}" display_name="{name}"/>
+      <Script code="slots := 'location=' .. name"/>
+      <Say template_key="nav.arrived" slots="{slots}"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

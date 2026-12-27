@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<!--
+  Does an order: she asks what to do, says the plan and, once the person says that it
+  is right, does it.
+
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: gpsr}"
+
+  Try "take the coke to the desk", or "go to the fridge and then find a person in the
+  hallway". If a Task fails, she says why and leaves the rest of the plan. The
+  language model takes a few seconds to load; with profile:=gpsr it is always ready.
+-->
+<root BTCPP_format="4" main_tree_to_execute="Gpsr">
+  <include path="../subtrees/ask_for_plan.xml"/>
+
+  <BehaviorTree ID="Gpsr">
+    <Sequence>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="say" state="active"/>
+        <PrepareSkill skill="listen" state="active"/>
+        <PrepareSkill skill="interpret" state="active"/>
+      </Parallel>
+      <SubTree ID="AskForPlan" tree="{tree}"/>
+      <Say template_key="plan.confirmed"/>
+      <Parallel success_count="-1" failure_count="1">
+        <ReleaseSkill skill="interpret"/>
+        <ReleaseSkill skill="listen"/>
+      </Parallel>
+      <Fallback>
+        <RunPlan tree="{tree}"/>
+        <ForceFailure>
+          <Say template_key="plan.failed"/>
+        </ForceFailure>
+      </Fallback>
+      <Say template_key="plan.done"/>
+      <ReleaseSkill skill="say"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

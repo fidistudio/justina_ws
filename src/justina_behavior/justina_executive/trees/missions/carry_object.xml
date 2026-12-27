@@ -10,9 +10,9 @@
   farther.
 -->
 <root BTCPP_format="4" main_tree_to_execute="CarryObject">
-  <include path="../subtrees/bring_object.xml"/>
+  <include path="../tasks/bring_object.xml"/>
 
   <BehaviorTree ID="CarryObject">
-    <SubTree ID="BringObject" object="coke" from="" to="desk"/>
+    <SubTree ID="BringObject" object="coke" source="" destination="desk"/>
   </BehaviorTree>
 </root>

@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<!--
+  Asks for an order until there is a plan that the person confirms, up to three
+  times. With a no, or if she cannot do it, she says so and asks again:
+
+    <include path="../subtrees/ask_for_plan.xml"/>
+    ...
+    <SubTree ID="AskForPlan" tree="{tree}"/>
+    <RunPlan tree="{tree}"/>
+
+  Orders are longer than a place or a name, so Listen waits longer for a pause and for
+  the end. The names of the knowledge base help the recognizer: without them, "coke"
+  easily becomes "code".
+-->
+<root BTCPP_format="4">
+  <include path="confirm_plan.xml"/>
+
+  <BehaviorTree ID="AskForPlan">
+    <RetryUntilSuccessful num_attempts="3">
+      <Fallback>
+        <Sequence>
+          <Script code="code := 3; explanation := ''"/>
+          <Say template_key="ask.order"/>
+          <Listen mode="free_text" vocabulary="objects locations" min_silence_ms="1200"
+                  max_utterance_s="30" text="{order}"/>
+          <Interpret text="{order}" plan="{plan}" code="{code}" explanation="{explanation}"/>
+          <CompilePlan plan="{plan}" tree="{tree}" summary="{summary}"
+                       code="{code}" explanation="{explanation}"/>
+          <SubTree ID="ConfirmPlan" summary="{summary}"/>
+        </Sequence>
+        <ForceFailure>
+          <SubTree ID="ExplainFailure" code="{code}" explanation="{explanation}"/>
+        </ForceFailure>
+      </Fallback>
+    </RetryUntilSuccessful>
+  </BehaviorTree>
+
+  <!-- code is the one of Interpret or CompilePlan, 0 if the plan was not what the person wanted,
+       or 3 (did not understand) if nobody spoke. -->
+  <BehaviorTree ID="ExplainFailure">
+    <Sequence>
+      <Script code="slots := 'what=' .. explanation"/>
+      <Say _skipIf="code != 0" template_key="plan.rejected"/>
+      <Say _skipIf="code != 1" template_key="plan.unsupported" slots="{slots}"/>
+      <Say _skipIf="code != 2" template_key="plan.unknown" slots="{slots}"/>
+      <Say _skipIf="code != 3" template_key="ask.repeat"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

@@ -1,0 +1,124 @@
+// Copyright 2026 Fidel Martinez
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+
+#include <gtest/gtest.h>
+
+#include <initializer_list>
+#include <map>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+
+#include "justina_executive/plan_compiler.hpp"
+#include "justina_executive/plan_narrator.hpp"
+#include "justina_executive/task_catalog.hpp"
+
+using justina_executive::narratePlan;
+using justina_executive::Plan;
+using justina_executive::PlanCompiler;
+using justina_executive::PlanError;
+using justina_executive::TaskCatalog;
+
+namespace
+{
+
+using Args = std::map<std::string, std::string>;
+
+[[nodiscard]] Plan planOf(std::initializer_list<std::pair<std::string, Args>> steps)
+{
+  Plan plan;
+  for (const auto & [task, args] : steps) {
+    auto & step = plan.emplace_back();
+    step.task = task;
+    for (const auto & [key, value] : args) {
+      auto & arg = step.args.emplace_back();
+      arg.key = key;
+      arg.value = value;
+    }
+  }
+  return plan;
+}
+
+class Plans : public testing::Test
+{
+protected:
+  [[nodiscard]] std::string say(const Plan & plan) const {return narratePlan(plan, m_catalog);}
+
+  /// The kind of error, or std::nullopt if the plan compiles.
+  [[nodiscard]] std::optional<PlanError::Kind> errorOf(const Plan & plan) const
+  {
+    const auto compiled = m_compiler.compile(plan);
+    const auto * error = std::get_if<PlanError>(&compiled);
+    return error == nullptr ? std::nullopt : std::optional{error->kind};
+  }
+
+  TaskCatalog m_catalog{TaskCatalog::fromYaml(TASKS_FILE)};
+  PlanCompiler m_compiler{m_catalog, "/trees/tasks.xml"};
+};
+
+}  // namespace
+
+TEST_F(Plans, EachTaskIsASubTreeWithItsArguments)
+{
+  const auto compiled = m_compiler.compile(
+    planOf({{"BringObject", {{"object", "coke"}, {"destination", "desk"}}},
+      {"GoTo", {{"location", "entrance"}}}}));
+  ASSERT_TRUE(std::holds_alternative<std::string>(compiled));
+  const auto & xml = std::get<std::string>(compiled);
+  EXPECT_NE(xml.find("<include path=\"/trees/tasks.xml\"/>"), std::string::npos);
+  const auto bring =
+    xml.find("<SubTree ID=\"BringObject\" object=\"coke\" source=\"\" destination=\"desk\"/>");
+  const auto go = xml.find("<SubTree ID=\"GoTo\" location=\"entrance\"/>");
+  ASSERT_NE(go, std::string::npos);
+  EXPECT_LT(bring, go);
+}
+
+TEST_F(Plans, RejectsWhatIsNotInTheCatalog)
+{
+  const auto malformed = PlanError::Kind::Malformed;
+  EXPECT_EQ(errorOf({}), malformed);
+  EXPECT_EQ(errorOf(planOf({{"WashDishes", {}}})), malformed);
+  EXPECT_EQ(errorOf(planOf({{"GoTo", {}}})), malformed);
+  EXPECT_EQ(errorOf(planOf({{"GoTo", {{"location", "desk"}, {"speed", "fast"}}}})), malformed);
+  EXPECT_EQ(errorOf(planOf({{"GoTo", {{"location", "desk\"/><Evil a=\""}}}})), malformed);
+}
+
+TEST_F(Plans, AnObjectIsTakenBeforeItIsLeft)
+{
+  const auto place = [](const std::string & object) {
+      return std::pair{std::string{"PlaceObject"},
+      Args{{"object", object}, {"destination", "desk"}}};
+    };
+  const std::pair pick{std::string{"PickObject"}, Args{{"object", "coke"}}};
+
+  EXPECT_EQ(errorOf(planOf({pick, place("coke")})), std::nullopt);
+  EXPECT_EQ(errorOf(planOf({place("coke")})), std::nullopt) << "she may hold it already";
+  EXPECT_EQ(errorOf(planOf({pick, place("water")})), PlanError::Kind::Impossible);
+  EXPECT_EQ(
+    errorOf(planOf({pick, place("coke"), place("coke")})), PlanError::Kind::Impossible);
+}
+
+TEST_F(Plans, AreSaidInWords)
+{
+  EXPECT_EQ(
+    say(planOf({{"BringObject", {{"object", "coke"}, {"destination", "white_table"}}},
+      {"GoTo", {{"location", "entrance"}}}})),
+    "take the coke to the white table, and then go to the entrance");
+  EXPECT_EQ(
+    say(planOf({{"BringObject",
+      {{"object", "chips"}, {"source", "work_desk"}, {"destination", "desk"}}}})),
+    "take the chips from the work desk to the desk");
+}

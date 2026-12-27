@@ -15,15 +15,21 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <memory>
 #include <string>
 #include <tuple>
+#include <variant>
 
 #include "behaviortree_cpp/bt_factory.h"
 #include "justina_bt_nodes/register_nodes.hpp"
 #include "justina_bt_nodes/skill_registry.hpp"
+#include "justina_executive/plan_compiler.hpp"
+#include "justina_executive/plan_nodes.hpp"
+#include "justina_executive/task_catalog.hpp"
+#include "nlohmann/json.hpp"
 #include "rclcpp/rclcpp.hpp"
 
 class Missions : public testing::Test
@@ -32,7 +38,11 @@ protected:
   static void SetUpTestSuite() {rclcpp::init(0, nullptr);}
   static void TearDownTestSuite() {rclcpp::shutdown();}
 
-  Missions() {justina_bt_nodes::registerNodes(m_factory, m_node, m_registry);}
+  Missions()
+  {
+    justina_bt_nodes::registerNodes(m_factory, m_node, m_registry);
+    justina_executive::registerPlanNodes(m_factory, m_compiler);
+  }
 
   rclcpp::Node::SharedPtr m_node{std::make_shared<rclcpp::Node>("executive")};
   justina_bt_nodes::SkillRegistry m_registry{
@@ -45,6 +55,10 @@ protected:
       {"perceive_people", {.lifecycleNode = "/perception/perceive_people"}},
       {"perceive_placement", {.lifecycleNode = "/perception/perceive_placement"}}},
     0, std::chrono::seconds{1}};
+  justina_executive::TaskCatalog m_catalog{
+    justina_executive::TaskCatalog::fromYaml(TASKS_FILE)};
+  justina_executive::PlanCompiler m_compiler{
+    m_catalog, std::filesystem::path{MISSIONS_DIR} / "../tasks.xml"};
   BT::BehaviorTreeFactory m_factory;
 };
 
@@ -59,6 +73,44 @@ TEST_F(Missions, EveryTreeBuilds)
     ++count;
   }
   EXPECT_GT(count, 0);
+}
+
+/// Every example of the catalog must be a plan with a tree that builds: the
+/// arguments of the Task are the ports of its tree.
+TEST_F(Missions, EveryTaskBuilds)
+{
+  for (const auto & task : nlohmann::json::parse(m_catalog.toJsonSchema())) {
+    for (const auto & example : task["examples"]) {
+      SCOPED_TRACE(example["say"].get<std::string>());
+      justina_executive::Plan plan(1);
+      plan[0].task = task["name"];
+      for (const auto & [key, value] : example["args"].items()) {
+        auto & arg = plan[0].args.emplace_back();
+        arg.key = key;
+        arg.value = value;
+        std::ranges::replace(arg.value, ' ', '_');
+      }
+      const auto compiled = m_compiler.compile(plan);
+      ASSERT_TRUE(std::holds_alternative<std::string>(compiled));
+      EXPECT_NO_THROW(
+        std::ignore = m_factory.createTreeFromText(std::get<std::string>(compiled)));
+    }
+  }
+}
+
+TEST_F(Missions, RunPlanEndsLikeItsTree)
+{
+  const auto run = [this](const std::string & node) {
+      auto blackboard = BT::Blackboard::create();
+      blackboard->set(
+        "tree", "<root BTCPP_format=\"4\"><BehaviorTree ID=\"Plan\"><Sequence>"
+        "<Sleep msec=\"20\"/><" + node + "/></Sequence></BehaviorTree></root>");
+      return m_factory.createTreeFromText(
+        "<root BTCPP_format=\"4\"><BehaviorTree ID=\"Main\">"
+        "<RunPlan tree=\"{tree}\"/></BehaviorTree></root>", blackboard).tickWhileRunning();
+    };
+  EXPECT_EQ(run("AlwaysSuccess"), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(run("AlwaysFailure"), BT::NodeStatus::FAILURE);
 }
 
 /// ConfirmPlan with the answers given: "yes", "no" or "" (neither of them).

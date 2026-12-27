@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!--
+  ResolveLocation for furniture where she takes or leaves objects. If it has no
+  surface in the knowledge base, it fails and she says so:
+
+    <include path="../subtrees/resolve_table.xml"/>
+    ...
+    <SubTree ID="ResolveTable" spoken="desk" pose="{place}" surface="{surface}"
+             display_name="{name}"/>
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="ResolveTable">
+    <Fallback>
+      <ResolveLocation spoken="{spoken}" pose="{pose}" surface="{surface}"
+                       display_name="{display_name}"/>
+      <ForceFailure>
+        <Sequence>
+          <Fallback>
+            <ResolveLocation spoken="{spoken}" display_name="{display_name}"/>
+            <ResolveLocation spoken="{spoken}" kind="room" display_name="{display_name}"/>
+          </Fallback>
+          <Script code="slots := 'location=' .. display_name"/>
+          <Say template_key="place.no_surface" slots="{slots}"/>
+        </Sequence>
+      </ForceFailure>
+    </Fallback>
+  </BehaviorTree>
+</root>

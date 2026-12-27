@@ -7,12 +7,19 @@
 # argument names in the knowledge base:
 #   location   a place or a room
 #   object     an object or a category of objects (drinks, snacks...)
+# narration is how Justina says the Task before doing it, after "I will"; a part
+# between brackets is left out if its argument is missing.
+#
+# To add a Task, write its tree in trees/tasks/, with the arguments as ports, and
+# include it in trees/tasks.xml.
+#
 # An example says the arguments as the person does; leave out the optional
 # ones that the person does not mention.
 
 GoTo:
   enabled: true
   description: Go to a place.
+  narration: "go to the {location}"
   args:
     location: {kind: location}
   examples:
@@ -21,6 +28,7 @@ GoTo:
 FindObject:
   enabled: true
   description: Look for an object and say where it is or whether it is there, without taking it.
+  narration: "look for the {object}[ at the {location}]"
   args:
     object: {kind: object}
     location: {kind: location, optional: true}
@@ -31,6 +39,7 @@ FindObject:
 PickObject:
   enabled: true
   description: Take an object and keep it in the hand.
+  narration: "pick up the {object}[ from the {source}]"
   args:
     object: {kind: object}
     source: {kind: location, optional: true}  # empty: its usual place
@@ -40,6 +49,7 @@ PickObject:
 PlaceObject:
   enabled: true
   description: Leave on a place the object that is already in the hand. Only when the person says that Justina is holding it.
+  narration: "leave the {object} on the {destination}"
   args:
     object: {kind: object}
     destination: {kind: location}
@@ -49,6 +59,7 @@ PlaceObject:
 BringObject:
   enabled: true
   description: Take an object and leave it on another place. It already includes going to both places, taking it and leaving it.
+  narration: "take the {object}[ from the {source}] to the {destination}"
   args:
     object: {kind: object}
     source: {kind: location, optional: true}  # empty: its usual place
@@ -60,6 +71,7 @@ BringObject:
 FindPerson:
   enabled: true
   description: Look for a person.
+  narration: "look for a person[ at the {location}]"
   args:
     location: {kind: location, optional: true}
   examples:

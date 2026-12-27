@@ -709,13 +709,13 @@ after any named pose.
 
 The arm never opens to the side, neither with the object nor on the way back. If something
 gets in the way of folding after leaving the object, the arm stops there and Place answers
-`NOT_FOLDED`: `PlaceObject` then looks at that side, for MoveIt to know what is there, and
+`NOT_FOLDED`: `PutDown` then looks at that side, for MoveIt to know what is there, and
 folds it by any free way.
 
 In front of a table there is no room to bring the object against the body, so do it before
 arriving. The `CarryTo` subtree does: it is `Navigate`, but with less than 2 m left it goes
 to the pose `carry`, and if the whole way is shorter the torso does not go down. Then
-`PlaceObject` (`trees/subtrees/place_object.xml`), with the robot
+`PutDown` (`trees/subtrees/put_down.xml`), with the robot
 stopped, looks for room and leaves the object there, with the head turned a little to the
 side of the arm, as in `PickLooking`. If Place answers that the arm cannot get to any of
 the places, the robot moves in front of the best one with `FaceObject`, 59 cm from it so
@@ -743,7 +743,7 @@ ros2 run moveit_setup_assistant collisions_updater --urdf /tmp/justina.urdf \
 The executive serves `/executive/run_mission` (`justina_interfaces/RunMission`)
 and runs one mission at a time: a behavior tree in
 `justina_executive/trees/missions/<mission>.xml`, ticked every 50 ms. Its
-BT nodes live in `justina_bt_nodes`:
+BT nodes live in `justina_bt_nodes`, except `CompilePlan` and `RunPlan`:
 
 | Node | Does |
 | --- | --- |
@@ -751,7 +751,9 @@ BT nodes live in `justina_bt_nodes`:
 | `ReleaseSkill skill` | hands a Skill back to its profile's keep (hot, warm or cold) once no Task needs it |
 | `Say template_key slots text interrupt` | calls the Say Skill; activates it first if nobody did |
 | `Listen mode vocabulary timeout_s` | calls the Listen Skill; outputs `text`, `entity_id`, `code` |
-| `Interpret text task_schema` | calls the Interpret Skill in mode `PLAN`; outputs `plan`, `summary`, to say it, `code` and `explanation`. `task_schema` is the TaskCatalog unless told otherwise |
+| `Interpret text task_schema` | calls the Interpret Skill in mode `PLAN`; outputs `plan`, `code` and `explanation`. `task_schema` is the TaskCatalog unless told otherwise |
+| `CompilePlan plan` | checks the plan of `Interpret`; outputs its `tree`, for `RunPlan`, and its `summary`, for `Say`, or `code` and `explanation` if it cannot be done |
+| `RunPlan tree` | runs the tree of `CompilePlan` and ends like it |
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `object`, for `Pick`, `position` and `object_id` |
 | `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register` or `match`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, and `face_embedding` |
 | `PerceivePlacement mode category size location arm_used` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category` or `free_seat`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
@@ -762,6 +764,7 @@ BT nodes live in `justina_bt_nodes`:
 | `MoveToNamedPose pose arm` | takes the arms and the torso to a pose with the Manipulation Skill; outputs `code` |
 | `Pick object arm may_open_arm leave_arm_out` | takes what `DetectObjects` found with the Manipulation Skill; outputs `arm_used`, `code` |
 | `Place placements arm` | leaves what a gripper holds in one of the `candidates` of `PerceivePlacement`, with the Manipulation Skill; outputs `arm_used`, `code` |
+| `IsHolding object` | succeeds if a gripper holds the object; outputs `arm_used` |
 | `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm, or of `arm_used`, and with `distance` (m) until the object is that far ahead; outputs `pose`, and `beside`, a point next to the object on the side of that arm, for `Gaze` |
 | `BackUp distance` | takes the base straight back with Nav2; fails if there is something behind |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
@@ -775,9 +778,14 @@ raises the torso and looks for the object, and when it sees it, it drives to the
 pose of a place only takes the robot there; it keeps its distance to the table, so save it
 as close as the base can stand.
 
-`BringObject` (`trees/subtrees/bring_object.xml`) does the whole job with names of the
-knowledge base: `<SubTree ID="BringObject" object="coke" from="" to="desk"/>`. With `from=""` she
-looks for it in its usual place. If a place has no `surface`, she does not move.
+What a person can ask for is a Task. `justina_executive/config/tasks.yaml` describes each
+one for `Interpret`, with the words to say it (`narration`), and `trees/tasks/` has its tree, with
+the same name and the arguments as ports:
+`<SubTree ID="BringObject" object="coke" source="" destination="desk"/>`. The names are those of the
+knowledge base, and an empty argument is one that nobody said: here, the usual place of the
+object. If the destination has no `surface`, she says so and does not move. A plan is a
+sequence of Tasks, and stops at the first one that fails. To add a Task, write its entry in
+`tasks.yaml` and its tree, and include the tree in `trees/tasks.xml`.
 
 Which lifecycle node is each Skill, and the VRAM its model takes, comes from
 `skills.<name>` in `justina_executive/config/executive.yaml`. The same file
@@ -804,7 +812,8 @@ head to it, `pick_object` takes it, `carry_object` also leaves it on the compute
 `carry_object_far` takes the chips to a desk 5 m away, and
 `find_space` looks on the white table for room for a can next to the drinks; the five need
 `detector.onnx` (see DetectObjects). The `understand` mission asks for an order and says the
-plan it would follow, asks if it is right, and does not move (see Interpret):
+plan it would follow, asks if it is right, and does not move (see Interpret). The `gpsr` mission also does it:
+say "take the coke to the desk". With `profile:=gpsr` the language model is always loaded:
 
 ```bash
 ros2 launch justina_executive demo.launch.py   # Gazebo, Nav2, knowledge, hri, executive
@@ -825,6 +834,8 @@ ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: find_space}"
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: understand}"
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: gpsr}"
 ros2 topic echo /executive/status
 ```
 
@@ -833,7 +844,7 @@ to the profile's keep: with `profile:=default` Say is hot and Listen warm, so
 Whisper loads while Nav2 starts; with `profile:=low_vram` Listen is cold and
 the mission's `PrepareSkill` loads it (a few seconds). Each mission's tree is built the first time it runs and then
 reused, so restart the executive after editing a mission's XML. To watch the tree live, connect Groot2 to port 1667
-(`groot_port`, 0 turns it off).
+(`groot_port`, 0 turns it off); of a plan it only shows `RunPlan`.
 
 ## Build and test with Docker
 

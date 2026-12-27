@@ -16,6 +16,8 @@
 #ifndef JUSTINA_EXECUTIVE__EXECUTIVE_NODE_HPP_
 #define JUSTINA_EXECUTIVE__EXECUTIVE_NODE_HPP_
 
+#include <filesystem>
+
 #include "justina_bt_nodes/skill_registry.hpp"
 #include "justina_executive/mission_runner.hpp"
 #include "justina_executive/mission_server.hpp"
@@ -49,6 +51,7 @@ public:
 
 private:
   justina_bt_nodes::SkillRegistry m_registry;
+  std::filesystem::path m_missionsDir;
   MissionRunner m_runner;
   MissionServer m_missionServer;
   rclcpp::TimerBase::SharedPtr m_timer;

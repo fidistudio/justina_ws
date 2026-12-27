@@ -35,6 +35,7 @@ constexpr std::array<std::string_view, 2> kArgKinds{"location", "object"};
   TaskSpec task;
   task.name = name;
   task.description = node["description"].as<std::string>();
+  task.narration = node["narration"].as<std::string>();
   task.isEnabled = node["enabled"].as<bool>(true);
   for (const auto & arg : node["args"]) {
     task.args.push_back({
@@ -55,6 +56,15 @@ void check(const TaskSpec & task)
     if (std::ranges::find(kArgKinds, arg.kind) == kArgKinds.end()) {
       throw std::invalid_argument{task.name + "." + arg.name + ": unknown kind " + arg.kind};
     }
+  }
+  auto narration = task.narration;
+  for (const auto & arg : task.args) {
+    if (const auto at = narration.find("{" + arg.name + "}"); at != std::string::npos) {
+      narration.erase(at, arg.name.size() + 2);
+    }
+  }
+  if (narration.find_first_of("{}") != std::string::npos) {
+    throw std::invalid_argument{task.name + ": unknown argument in the narration"};
   }
   for (const auto & example : task.examples) {
     const auto isKnown = [&task](const auto & given) {
