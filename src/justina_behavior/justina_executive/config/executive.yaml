@@ -5,6 +5,7 @@
     transition_timeout_s: 60    # time a Skill has to reach the state a Task asks for
     groot_port: 1667            # Groot2 monitor; 0 turns it off
     missions_dir: ""            # empty: share/justina_executive/trees/missions
+    tasks_file: ""              # empty: share/justina_executive/config/tasks.yaml
 
     # Lifecycle node of every Skill that PrepareSkill, ReleaseSkill and the
     # Skill BT nodes can move, and the VRAM its model takes while loaded
@@ -20,6 +21,11 @@
         node: /hri/listen
         vram_mb: 500            # Whisper small int8 on CUDA: 288 MiB measured after a
                                 # transcription (RTX 5080); margin for the peak of a long one
+      interpret:
+        node: /reasoning/llm_server
+        vram_mb: 3300           # Qwen3.5-4B Q4_K_M: 3100 MiB measured in use (RTX 5080), plus
+                                # margin; its CUDA context is included, since cleanup ends
+                                # llama-server
       gaze:
         node: /gaze
         vram_mb: 0              # no model, only the CPU
@@ -59,6 +65,7 @@
         manipulation: hot
         say: hot
         listen: warm
+        interpret: cold         # only understand needs it; loads in a few seconds
         detect_objects: cold    # only find_object needs it; loads in a few seconds
         perceive_people: cold   # only the missions with people need it
         perceive_placement: cold
@@ -67,6 +74,16 @@
         manipulation: hot
         say: warm
         listen: cold
+        interpret: cold
+        detect_objects: cold
+        perceive_people: cold
+        perceive_placement: cold
+      gpsr:                     # orders one after the other: the language model stays loaded
+        gaze: hot
+        manipulation: hot
+        say: hot
+        listen: warm
+        interpret: hot
         detect_objects: cold
         perceive_people: cold
         perceive_placement: cold

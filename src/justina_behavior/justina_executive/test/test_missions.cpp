@@ -37,6 +37,7 @@ protected:
   justina_bt_nodes::SkillRegistry m_registry{
     *m_node,
     {{"say", {.lifecycleNode = "/hri/say"}}, {"listen", {.lifecycleNode = "/hri/listen"}},
+      {"interpret", {.lifecycleNode = "/reasoning/llm_server"}},
       {"gaze", {.lifecycleNode = "/gaze"}},
       {"manipulation", {.lifecycleNode = "/manipulation"}},
       {"detect_objects", {.lifecycleNode = "/perception/detect_objects"}},

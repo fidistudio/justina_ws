@@ -80,6 +80,21 @@ plan.done:
   - "I have finished my task."
   - "Task complete."
 
+plan.understood:
+  - "I understood this. {plan}."
+
+plan.unsupported:
+  - "Sorry, I cannot do that: {what}."
+  - "I am not able to do that: {what}."
+
+plan.unknown:
+  - "Sorry, I do not know this: {what}."
+  - "I have never heard of this: {what}."
+
+ask.order:
+  - "What can I do for you?"
+  - "How can I help you?"
+
 ask.where:
   - "Where should I go?"
   - "Where would you like me to go?"

@@ -1,0 +1,30 @@
+# Examples of Interpret that belong to no single Task: orders with several
+# steps, orders that cannot be done and names that are not in the knowledge
+# base. The examples of each Task are in its entry of the TaskCatalog
+# (justina_executive/config/tasks.yaml). One whose Task is disabled is skipped.
+- say: go to the hallway and look for the chips there
+  plan:
+    - {task: GoTo, location: hallway}
+    - {task: FindObject, object: chips, location: hallway}
+- say: could you get something to drink from the fridge, leave it on the desk and then go to the entrance
+  plan:
+    - {task: BringObject, object: drinks, source: fridge, destination: desk}
+    - {task: GoTo, location: entrance}
+- say: take the apple from the kitchen table to the bedroom
+  plan:
+    - {task: BringObject, object: apple, source: kitchen table, destination: bedroom}
+- say: put something to eat on the desk
+  plan:
+    - {task: BringObject, object: snacks, destination: desk}
+- say: take the book to the entrance
+  plan:
+    - {task: BringObject, object: book, destination: entrance}
+- say: pick up the chips and leave them on the fridge
+  plan:
+    - {task: BringObject, object: chips, destination: fridge}
+- say: water the plants
+  plan:
+    - {task: Unsupported, reason: water the plants}
+- say: bring me the chips from the shelf
+  plan:
+    - {task: Unsupported, reason: give an object to a person}

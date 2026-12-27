@@ -19,6 +19,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <string>
 
 #include "behaviortree_cpp/bt_factory.h"
 #include "behaviortree_cpp/loggers/groot2_publisher.h"
@@ -38,9 +39,12 @@ namespace justina_executive
 class MissionRunner
 {
 public:
-  /// grootPort 0 turns the Groot2 monitor off.
+  /// taskSchema (TaskCatalog::toJsonSchema()) is {task_schema} on the
+  /// blackboard of every mission, for Interpret. grootPort 0 turns the Groot2
+  /// monitor off.
   MissionRunner(
-    rclcpp::Node & node, justina_bt_nodes::SkillRegistry & registry, unsigned grootPort);
+    rclcpp::Node & node, justina_bt_nodes::SkillRegistry & registry, std::string taskSchema,
+    unsigned grootPort);
 
   /// Makes the tree of treeFile the current one, building it the first time.
   /// Throws BT::RuntimeError if the XML is malformed or uses an unknown node.
@@ -56,6 +60,7 @@ public:
 private:
   rclcpp::Node & m_node;
   justina_bt_nodes::SkillRegistry & m_registry;
+  std::string m_taskSchema;
   unsigned m_grootPort;
   BT::BehaviorTreeFactory m_factory;
   bool m_hasRegisteredNodes{false};

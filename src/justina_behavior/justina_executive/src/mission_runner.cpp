@@ -15,15 +15,19 @@
 
 #include "justina_executive/mission_runner.hpp"
 
+#include <utility>
+
 #include "justina_bt_nodes/register_nodes.hpp"
 
 namespace justina_executive
 {
 
 MissionRunner::MissionRunner(
-  rclcpp::Node & node, justina_bt_nodes::SkillRegistry & registry, unsigned grootPort)
+  rclcpp::Node & node, justina_bt_nodes::SkillRegistry & registry, std::string taskSchema,
+  unsigned grootPort)
 : m_node{node},
   m_registry{registry},
+  m_taskSchema{std::move(taskSchema)},
   m_grootPort{grootPort}
 {
 }
@@ -40,6 +44,7 @@ void MissionRunner::load(const std::filesystem::path & treeFile)
   auto tree = m_trees.find(treeFile);
   if (tree == m_trees.end()) {
     tree = m_trees.emplace(treeFile, m_factory.createTreeFromFile(treeFile)).first;
+    tree->second.rootBlackboard()->set("task_schema", m_taskSchema);
   }
 
   m_groot.reset();
