@@ -21,6 +21,7 @@ from action_msgs.msg import GoalStatus
 from fake_camera import done, FakeCamera, wait_for
 from fake_detector import FakeDetector, publish_catalog
 from justina_interfaces.action import PerceivePlacement
+from justina_interfaces.msg import Arm
 from justina_vision import shared_detector
 from justina_vision.perceive_placement_server import PerceivePlacementServer
 from justina_vision.result_view import ResultView
@@ -117,6 +118,13 @@ def test_free_space_is_never_on_an_object(harness):
     for x, y in spots:
         for left in (-0.1, 0.4):
             assert not (left - 0.05 < x < left + 0.25 and abs(y) < 0.15)
+
+
+def test_free_space_is_in_front_of_the_arm(harness):
+    left, right = (
+        positions(harness.run(mode=Goal.FREE_SPACE, arm=Arm(value=arm)).result)[0][0]
+        for arm in (Arm.LEFT, Arm.RIGHT))
+    assert left < 0.0 < right
 
 
 def test_a_footprint_that_does_not_fit_has_no_space(harness):

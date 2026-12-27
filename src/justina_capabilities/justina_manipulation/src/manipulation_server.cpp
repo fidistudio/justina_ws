@@ -313,9 +313,17 @@ ManipulationOutcome ManipulationServer::carryTo(
     if (!isDone(outcome)) {
       return outcome;
     }
-    outcome = m_allocator.held(side) ?
-      motions.goAlong({.poses = {pose}, .isDirect = true}, side, shouldStop, kCarrySpeed) :
-      m_arms->moveTo(m_poses->find(pose, side).value(), shouldStop);
+    if (!m_allocator.held(side)) {
+      outcome = m_arms->moveTo(m_poses->find(pose, side).value(), shouldStop);
+      continue;
+    }
+    outcome =
+      motions.goAlong({.poses = {pose}, .isDirect = true}, side, shouldStop, kCarrySpeed);
+    if (outcome.code == ManipulationOutcome::PLAN_FAILED) {
+      // Over a table, after a Pick that left the arm out.
+      outcome = motions.goAlong(
+        {.poses = {kEdgePose, pose}, .isDirect = true}, side, shouldStop, kCarrySpeed);
+    }
   }
   return isTorsoFirst || !isDone(outcome) ? outcome : motions.moveTorso(torso, shouldStop);
 }
@@ -347,7 +355,7 @@ ManipulationOutcome ManipulationServer::pick(
   const auto sides =
     m_allocator.freeArms(toSide(request.arm), object->pose.translation().y());
   const auto outcome = m_pick->run(
-    *object, sides, *posture, request.may_open_arm, onStep, onHeld,
+    *object, sides, *posture, request.may_open_arm, request.leave_arm_out, onStep, onHeld,
     shouldStop);
   if (taken && outcome.code == ManipulationOutcome::GRASP_FAILED) {
     m_allocator.release(*taken);  // it slipped on the way

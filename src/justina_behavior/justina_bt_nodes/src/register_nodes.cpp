@@ -18,6 +18,7 @@
 #include <functional>
 
 #include "behaviortree_ros2/ros_node_params.hpp"
+#include "justina_bt_nodes/back_up_action.hpp"
 #include "justina_bt_nodes/detect_objects_action.hpp"
 #include "justina_bt_nodes/face_object.hpp"
 #include "justina_bt_nodes/gaze_action.hpp"
@@ -69,6 +70,7 @@ void registerNodes(
     "Place", BT::RosNodeParams{node, "/manipulation/place"}, std::ref(registry));
   factory.registerNodeType<NavigateToAction>(
     "NavigateTo", BT::RosNodeParams{node, "/navigate_to_pose"});
+  factory.registerNodeType<BackUpAction>("BackUp", BT::RosNodeParams{node, "/backup"});
   factory.registerNodeType<ResolveLocation>(
     "ResolveLocation", BT::RosNodeParams{node, "/knowledge/resolve"});
   factory.registerNodeType<RememberPerson>(

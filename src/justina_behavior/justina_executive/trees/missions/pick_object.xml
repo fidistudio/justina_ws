@@ -13,7 +13,10 @@
   <include path="../subtrees/take_object.xml"/>
 
   <BehaviorTree ID="PickObject">
-    <SubTree ID="TakeObject" object="coke" from="white_table" from_name="white table"
-             surface="-0.6;-2.05;0.8"/>
+    <Sequence>
+      <SubTree ID="TakeObject" object="coke" from="white_table" from_name="white table"
+               surface="-0.6;-2.05;0.8"/>
+      <MoveToNamedPose pose="carry"/>
+    </Sequence>
   </BehaviorTree>
 </root>

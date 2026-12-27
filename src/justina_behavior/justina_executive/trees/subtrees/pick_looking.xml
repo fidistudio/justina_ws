@@ -12,7 +12,11 @@
   chooses (FaceObject): until Pick tells which one, the nearest to the object from
   place. The arm goes close to the body. If it cannot, the head
   looks at that side, for MoveIt to know what is there, and only then the arm
-  opens. It does the same if it holds the object and cannot bring it back.
+  opens.
+
+  It ends with the object lifted over the table and the arm still out: StepBack takes
+  the base straight back, and then there is room to fold the arm while it drives.
+  If there is something behind, it folds the arm there.
 -->
 <root BTCPP_format="4">
   <include path="look_beside.xml"/>
@@ -37,10 +41,21 @@
     </Fallback>
   </BehaviorTree>
 
+  <BehaviorTree ID="StepBack">
+    <Fallback>
+      <BackUp distance="0.4"/>
+      <MoveToNamedPose pose="carry"/>
+      <Sequence>
+        <SubTree ID="LookBeside" arm_used="{arm_used}" arm="{arm}"/>
+        <MoveToNamedPose pose="carry"/>
+      </Sequence>
+    </Fallback>
+  </BehaviorTree>
+
   <BehaviorTree ID="PickBeside">
     <Parallel success_count="1" failure_count="1">
       <Pick object="{object}" arm="{arm}" may_open_arm="{may_open_arm}"
-            arm_used="{arm_used}" code="{code}"/>
+            leave_arm_out="true" arm_used="{arm_used}" code="{code}"/>
       <KeepRunningUntilFailure>
         <Sequence>
           <FaceObject place="{place}" position="{position}" arm_used="{arm_used}"
