@@ -14,11 +14,12 @@
 
 """Which objects a query means, and the colors people see."""
 
-from justina_vision.attributes import dominant_color
+from justina_vision.attributes import dominant_color, light_gains
 from justina_vision.object_catalog import ObjectCatalog, ObjectEntry
 import numpy as np
 import pytest
 
+WHITE_LIGHT = np.ones(3)
 CLASSES = ('coke', 'orange_juice', 'chips')
 CATALOG = ObjectCatalog({
     'coke': ObjectEntry(frozenset({'coke', 'coca cola'}), 'drinks'),
@@ -53,9 +54,24 @@ def test_without_knowledge_only_ids_match():
     ((250, 250, 250), 'white'), ((120, 120, 120), 'gray'), ((10, 10, 10), 'black'),
 ])
 def test_plain_colors(rgb, name):
-    assert dominant_color(np.full((50, 3), rgb, np.uint8)) == name
+    assert dominant_color(np.full((50, 3), rgb, np.uint8), WHITE_LIGHT) == name
 
 
 def test_a_white_print_does_not_hide_the_color_of_a_can():
     can = np.array([(200, 10, 10)] * 40 + [(250, 250, 250)] * 60, np.uint8)
-    assert dominant_color(can) == 'red'
+    assert dominant_color(can, WHITE_LIGHT) == 'red'
+
+
+@pytest.mark.parametrize('light', [(1.0, 1.0, 1.0), (1.0, 0.7, 0.45), (0.5, 0.7, 1.0)])
+def test_the_color_of_the_light_does_not_change_the_name(light):
+    image = np.full((40, 40, 3), 0.4) * light
+    image[:10, :10] = np.multiply((0.8, 0.8, 0.8), light)  # a white cup
+    image[:10, 10:20] = np.multiply((0.6, 0.02, 0.02), light)  # a red can
+    image = (255.0 * image ** (1.0 / 2.2)).astype(np.uint8)
+    gains = light_gains(image)
+    assert dominant_color(image[:10, :10].reshape(-1, 3), gains) in ('white', 'gray')
+    assert dominant_color(image[:10, 10:20].reshape(-1, 3), gains) == 'red'
+
+
+def test_a_black_image_has_finite_gains():
+    assert np.isfinite(light_gains(np.zeros((4, 4, 3), np.uint8))).all()

@@ -32,7 +32,7 @@
     face_backend: opencv      # justina_vision.face_recognizers entry point
     min_face_score: 0.6       # from 0 to 1; below it, it is not a face
     min_face_px: 28           # width; smaller (farther than about 3 m), it is a guess
-    register_samples: 5       # images of the face that REGISTER averages
+    register_samples: 10      # images of the face that REGISTER takes; it averages the sharp ones
 
 /perception/perceive_placement:
   ros__parameters:

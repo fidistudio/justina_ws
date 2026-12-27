@@ -14,6 +14,7 @@
 
 """The PerceivePeople Skill through its lifecycle, with a fake estimator and camera."""
 
+import itertools
 import threading
 
 from action_msgs.msg import GoalStatus
@@ -216,6 +217,21 @@ def test_registers_the_person_it_is_told(harness):
     other = harness.published[-1].people[1].track_id
     result = harness.run(mode=Goal.REGISTER, track_id=other).result
     assert result.face_embedding.tolist() == pytest.approx([0.0, 1.0])
+
+
+def test_moved_photos_do_not_count_in_the_registered_face(harness, monkeypatch):
+    sharp = itertools.cycle((1.0, 0.2))
+    last = []
+
+    def measure(image, face):
+        last[:] = [next(sharp)]
+        return last[0]
+
+    monkeypatch.setattr(perceive_people_server, 'sharpness', measure)
+    monkeypatch.setattr(FakeRecognizer, 'embed', lambda self, image, face: np.array(
+        [1.0, 0.0] if last[0] == 1.0 else [0.0, 1.0]))
+    result = harness.run(mode=Goal.REGISTER).result
+    assert result.face_embedding.tolist() == pytest.approx([1.0, 0.0])
 
 
 @pytest.mark.parametrize('mode', [Goal.REGISTER, Goal.MATCH])

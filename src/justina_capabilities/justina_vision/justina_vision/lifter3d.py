@@ -23,6 +23,7 @@ import numpy as np
 
 _MIN_POINTS = 20  # fewer pixels with depth are not enough to place an object
 _EDGE = np.ones((3, 3), np.uint8)
+_MAX_JUMP = 0.02  # m between neighbor pixels of one surface, up to 1 m away
 _SUPPORT_ROWS = 6  # pixels under an object that show what it stands on
 _MAX_HIDDEN = 0.05  # m of the lower part of an object that its upper part can hide
 
@@ -64,10 +65,13 @@ def lift(mask: np.ndarray, depth: np.ndarray, intrinsics: Intrinsics,
 def _points(mask: np.ndarray, depth: np.ndarray, intrinsics: Intrinsics) -> np.ndarray:
     """Return the visible points of the object, (N, 3), in the camera frame."""
     # The edge of a mask often falls on the background: leave it out.
-    inner = cv2.erode(mask.astype(np.uint8), _EDGE).astype(bool)
+    seen = np.isfinite(depth) & (depth > 0.0)
+    inner = _erode(mask & ~_is_jump(depth, seen))
+    if np.count_nonzero(inner & seen) < _MIN_POINTS:
+        inner = _erode(mask)  # a thin object is all edge
     rows, columns = np.nonzero(inner)
     z = depth[rows, columns]
-    valid = np.isfinite(z) & (z > 0.0)
+    valid = seen[rows, columns]
     if valid.sum() >= max(_MIN_POINTS, 0.1 * len(z)):
         rows, columns, z = rows[valid], columns[valid], z[valid]
         # Pixels far from the rest are background seen through or past the object.
@@ -81,6 +85,24 @@ def _points(mask: np.ndarray, depth: np.ndarray, intrinsics: Intrinsics) -> np.n
     y = (rows - intrinsics.cy) * z / intrinsics.fy
     points = np.column_stack((x, y, z))
     return points[np.isfinite(z)]
+
+
+def _erode(mask: np.ndarray) -> np.ndarray:
+    return cv2.erode(mask.astype(np.uint8), _EDGE).astype(bool)
+
+
+def _is_jump(depth: np.ndarray, seen: np.ndarray) -> np.ndarray:
+    """
+    Tell which pixels touch an edge between two surfaces, where depth is not reliable.
+
+    It is the morphological gradient: the largest minus the smallest depth
+    around each pixel, of those with depth (``seen``). The limit grows with the
+    square of the depth, as the noise of the camera and the slope between two
+    pixels do.
+    """
+    farthest = cv2.dilate(np.where(seen, depth, 0.0).astype(np.float32), _EDGE)
+    closest = cv2.erode(np.where(seen, depth, np.inf).astype(np.float32), _EDGE)
+    return farthest - closest > _MAX_JUMP * np.maximum(farthest, 1.0) ** 2
 
 
 def _support_height(mask: np.ndarray, depth: np.ndarray, intrinsics: Intrinsics,

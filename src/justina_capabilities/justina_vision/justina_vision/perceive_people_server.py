@@ -26,9 +26,9 @@ from justina_interfaces.action import PerceivePeople
 from justina_interfaces.msg import Keypoint3D, Person, PersonArray
 from justina_interfaces.srv import MatchPerson
 from justina_skill_utils import GoalPolicy, LifecycleGatedActionServer, load_plugin
-from justina_vision.attributes import dominant_color
+from justina_vision.attributes import dominant_color, light_gains
 from justina_vision.body3d import Body3D, lift_body
-from justina_vision.face_recognizer import Face, FaceRecognizer
+from justina_vision.face_recognizer import Face, FaceRecognizer, sharpness
 from justina_vision.gesture_rules import Gesture, Posture, read_arms, read_posture
 from justina_vision.person_tracker import PersonTracker, Track
 from justina_vision.pose_estimator import BodyPose, Keypoint, PoseEstimator
@@ -47,6 +47,7 @@ RECOGNIZER_GROUP = 'justina_vision.face_recognizers'
 MATCH_SERVICE = '/knowledge/match_person'
 _SERVICE_TIMEOUT_S = 1.0
 _MIN_NOSE_CONFIDENCE = 0.5
+_MIN_SHARPNESS = 0.7  # of a photo to register, compared to the sharpest one
 _POLL_S = 0.1  # how often the threads check whether to stop
 
 _ESTIMATOR_PARAMETERS = ('pose_model', 'device', 'min_score', 'max_overlap')
@@ -111,7 +112,7 @@ class PerceivePeopleServer(LifecycleNode):
         self.declare_parameter('face_embedder_model', '')
         self.declare_parameter('min_face_score', 0.6)
         self.declare_parameter('min_face_px', 28)
-        self.declare_parameter('register_samples', 5)
+        self.declare_parameter('register_samples', 10)
         self._source = source
         self._view = view
         self._estimator: PoseEstimator | None = None
@@ -324,32 +325,38 @@ class PerceivePeopleServer(LifecycleNode):
         return bool(found)
 
     def _register(self, goal: PerceivePeople.Goal, result: PerceivePeople.Result,
-                  embeddings: list[np.ndarray], sighting: Sighting) -> bool:
-        """Average the face of one person over a few images."""
+                  photos: list[tuple[float, np.ndarray]], sighting: Sighting) -> bool:
+        """
+        Average the face of one person over the sharp ones of a few images.
+
+        ``photos`` has the sharpness and the embedding of those seen so far.
+        """
         person = _target(sighting, goal)
         if person is None:
             return False
         goal.track_id = person.track.track_id  # the same person in the next images
-        embedding = self._face_embeddings(sighting, [person]).get(person)
-        if embedding is None:
-            if not embeddings:
+        photo = self._photograph(sighting, [person]).get(person)
+        if photo is None:
+            if not photos:
                 result.code = PerceivePeople.Result.NO_FACE
             return False
-        embeddings.append(embedding)
-        mean = np.mean(embeddings, axis=0)
+        photos.append(photo)
+        sharpest = max(sharp for sharp, _ in photos)
+        mean = np.mean([embedding for sharp, embedding in photos
+                        if sharp >= _MIN_SHARPNESS * sharpest], axis=0)
         result.face_embedding = (mean / np.linalg.norm(mean)).tolist()
         self._answer(result, sighting, [person], goal.want_attributes)
-        return len(embeddings) >= self._param('register_samples')
+        return len(photos) >= self._param('register_samples')
 
     def _match(self, goal: PerceivePeople.Goal, result: PerceivePeople.Result,
                sighting: Sighting) -> bool:
         """Ask the knowledge base whose faces these are, and name their tracks."""
-        embeddings = self._face_embeddings(sighting, sighting.people)
+        photos = self._photograph(sighting, sighting.people)
         if sighting.people:
-            result.code = (PerceivePeople.Result.NOT_FOUND if embeddings
+            result.code = (PerceivePeople.Result.NOT_FOUND if photos
                            else PerceivePeople.Result.NO_FACE)
         matches = []
-        for person, embedding in embeddings.items():
+        for person, (_, embedding) in photos.items():
             match = self._ask_who(embedding)
             if match is None:
                 result.code = PerceivePeople.Result.UNAVAILABLE
@@ -362,17 +369,17 @@ class PerceivePeopleServer(LifecycleNode):
             self._answer(result, sighting, found, goal.want_attributes)
         return bool(found)
 
-    def _face_embeddings(self, sighting: Sighting, people: Sequence[SeenPerson],
-                         ) -> dict[SeenPerson, np.ndarray]:
-        """Return the embedding of each person whose face is visible."""
+    def _photograph(self, sighting: Sighting, people: Sequence[SeenPerson],
+                    ) -> dict[SeenPerson, tuple[float, np.ndarray]]:
+        """Return the sharpness and the embedding of each visible face."""
         image = sighting.frame.color
         faces = self._recognizer.find_faces(image)
-        embeddings = {}
+        photos = {}
         for person in people:
             face = _face_of(person.pose, faces)
             if face is not None:
-                embeddings[person] = self._recognizer.embed(image, face)
-        return embeddings
+                photos[person] = (sharpness(image, face), self._recognizer.embed(image, face))
+        return photos
 
     def _ask_who(self, embedding: np.ndarray) -> MatchPerson.Response | None:
         """Return the answer of the knowledge base, or None if it does not answer."""
@@ -465,7 +472,7 @@ def _shirt_color(image: np.ndarray, pose: BodyPose) -> str | None:
     mask = np.zeros(image.shape[:2], np.uint8)
     cv2.fillConvexPoly(mask, pose.pixels[corners].round().astype(np.int32), 1)
     pixels = image[mask.astype(bool)]
-    return dominant_color(pixels) if len(pixels) else None
+    return dominant_color(pixels, light_gains(image)) if len(pixels) else None
 
 
 def _to_point(position: np.ndarray) -> Point:
