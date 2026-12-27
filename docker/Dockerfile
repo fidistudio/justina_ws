@@ -65,14 +65,18 @@ RUN python3 -m pip uninstall -y onnxruntime \
 
 # Interpret runs its language model in llama-server (llama.cpp), taken from the
 # official image. It is built for CUDA 12 and uses the same pip wheels as Listen
-# and DetectObjects; without a GPU it runs on the CPU. The checks fail here, and
-# not on the robot, if a library is missing (libcuda comes with the driver).
+# and DetectObjects, plus NCCL: it is for several GPUs, but llama.cpp does not
+# load without it. With no GPU it runs on the CPU. The checks fail here, and not
+# on the robot, if a library is missing (libcuda comes with the driver).
 COPY --from=ghcr.io/ggml-org/llama.cpp:server-cuda12-v1.2.0@sha256:e9f4537d3414ae273e082ca8c75fef8f317d741d4e81a86dc43316c1b2110e33 \
      /app /opt/justina/llama.cpp
+ARG NCCL_VERSION=2.32.7
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libgomp1 libssl3t64 \
     && rm -rf /var/lib/apt/lists/* \
-    && python3 -c "import nvidia.cuda_runtime.lib as r; print(r.__path__[0])" \
+    && python3 -m pip install --no-cache-dir "nvidia-nccl-cu12==${NCCL_VERSION}" \
+    && python3 -c "import nvidia.cuda_runtime.lib as r, nvidia.nccl.lib as n; \
+print(r.__path__[0]); print(n.__path__[0])" \
        >> /etc/ld.so.conf.d/nvidia-pip.conf \
     && echo /opt/justina/llama.cpp > /etc/ld.so.conf.d/llama-cpp.conf \
     && ldconfig \
