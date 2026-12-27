@@ -17,7 +17,7 @@
 from types import SimpleNamespace
 
 import cv2
-from justina_vision.face_recognizer import OpenCvFaceRecognizer
+from justina_vision.face_recognizer import Face, OpenCvFaceRecognizer, sharpness
 import numpy as np
 import pytest
 
@@ -68,6 +68,15 @@ def test_leaves_out_the_faces_that_are_too_small(recognizer):
 def test_the_embedding_has_length_one(recognizer):
     face, = recognizer.find_faces(IMAGE)
     assert recognizer.embed(IMAGE, face).tolist() == pytest.approx([0.6, 0.8])
+
+
+def test_a_moved_photo_is_less_sharp_in_any_light():
+    photo = np.random.default_rng(0).integers(0, 200, (100, 200, 3), np.uint8)
+    photo = cv2.GaussianBlur(photo, (5, 5), 0)
+    face = Face((-5.0, 20.0, 60.0, 90.0), np.zeros(0))
+    moved = cv2.blur(photo, (9, 1))
+    assert sharpness(moved, face) < 0.7 * sharpness(photo, face)
+    assert sharpness(photo // 2, face) == pytest.approx(sharpness(photo, face), rel=0.1)
 
 
 def test_says_how_to_get_a_missing_model():

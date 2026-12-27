@@ -25,15 +25,38 @@ _HUES = ((8, 'red'), (22, 'orange'), (35, 'yellow'), (85, 'green'), (130, 'blue'
 _MIN_SATURATION = 60  # below it, a pixel is black, gray or white
 _MIN_VALUE = 50
 _MIN_COLORED = 0.25  # share of the pixels
+_MAX_GAIN = 1.6  # of a color channel; more would be the color of the scene, not of the light
+
+# The camera stores brightness as sRGB, but light adds and scales in linear values.
+_SRGB = np.arange(256) / 255.0
+_LINEAR = np.where(_SRGB <= 0.04045, _SRGB / 12.92, ((_SRGB + 0.055) / 1.055) ** 2.4)
 
 
-def dominant_color(pixels: np.ndarray) -> str:
+def light_gains(image: np.ndarray) -> np.ndarray:
+    """
+    Return the gain of each channel that makes the light of an RGB image white.
+
+    It takes the scene as gray on average, so any color left is that of the
+    light. That needs the whole image: an object alone does have a color.
+    """
+    mean = np.array([
+        _LINEAR @ cv2.calcHist([image], [channel], None, [256], [0, 256]).ravel()
+        for channel in range(3)]) / image[..., 0].size
+    return np.clip(mean.mean() / np.maximum(mean, 1e-6), 1.0 / _MAX_GAIN, _MAX_GAIN)
+
+
+def dominant_color(pixels: np.ndarray, gains: np.ndarray) -> str:
     """
     Return the name of the color that best describes (N, 3) RGB pixels.
+
+    ``gains`` come from ``light_gains`` of the image, so that a white cup is
+    white under a yellow lamp too.
 
     People call a can with red and white print red, so black, gray and white
     only count when hardly any pixel has a color of its own.
     """
+    linear = np.minimum(_LINEAR[pixels] * gains, 1.0)
+    pixels = np.searchsorted(_LINEAR, linear).astype(np.uint8)
     hsv = cv2.cvtColor(pixels.reshape(-1, 1, 3), cv2.COLOR_RGB2HSV).reshape(-1, 3)
     hue, saturation, value = hsv.T
     is_colored = (saturation >= _MIN_SATURATION) & (value >= _MIN_VALUE)

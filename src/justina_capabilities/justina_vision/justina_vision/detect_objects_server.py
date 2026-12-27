@@ -21,7 +21,7 @@ from diagnostic_msgs.msg import KeyValue
 from justina_interfaces.action import DetectObjects
 from justina_interfaces.msg import Detection
 from justina_skill_utils import GoalPolicy, LifecycleGatedActionServer
-from justina_vision.attributes import dominant_color
+from justina_vision.attributes import dominant_color, light_gains
 from justina_vision.detector import Segment
 from justina_vision.lifter3d import Box3D, lift
 from justina_vision.result_view import Mark, ResultView
@@ -164,6 +164,7 @@ class DetectObjectsServer(LifecycleNode):
         if map_from_camera is None:
             return None
         segments = self._detector.detect(frame.color)
+        gains = light_gains(frame.color) if goal.want_attributes else None
         chosen: Segment | None = None
         detections = []
         for segment in segments:
@@ -176,7 +177,7 @@ class DetectObjectsServer(LifecycleNode):
                 continue
             detection = self._to_message(segment, box, frame)
             if goal.want_attributes:
-                color = dominant_color(frame.color[segment.mask])
+                color = dominant_color(frame.color[segment.mask], gains)
                 detection.attributes.append(KeyValue(key='color', value=color))
             detections.append(detection)
             chosen = chosen or segment

@@ -33,6 +33,19 @@ class Face:
     landmarks: np.ndarray  # what the recognizer needs to align the face
 
 
+def sharpness(image: np.ndarray, face: Face) -> float:
+    """
+    Return how sharp a face is; only comparable between photos of the same person.
+
+    It is the variance of the Laplacian, that a blur flattens, over that of the
+    face, so that the light does not count.
+    """
+    left, top, right, bottom = (max(round(side), 0) for side in face.box)
+    gray = cv2.cvtColor(image[top:bottom, left:right], cv2.COLOR_RGB2GRAY)
+    gray = cv2.resize(gray, (64, 64))  # the person may come closer in between
+    return float(cv2.Laplacian(gray, cv2.CV_32F).var() / max(gray.var(), 1.0))
+
+
 class FaceRecognizer(Protocol):
     """What PerceivePeople needs from a face recognizer."""
 

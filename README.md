@@ -333,6 +333,12 @@ its box in the map. The box covers what the camera sees: looking well down
 Not done yet: `location_id` (it looks everywhere), `mask` and `resting_on`
 (always empty); the only attribute is `color`.
 
+The size leaves out the pixels where the depth jumps, because at the border of an
+object the camera mixes its depth with that of the background. The jump that counts
+is 2 cm, and it grows with the square of the distance, as the noise of the camera
+does. The `color` is corrected with the average color of the image, so a yellow lamp
+does not turn a white cup orange.
+
 To see what it chose, `/perception/result_image/compressed`
 (`sensor_msgs/CompressedImage`) has the whole image of the last answer: a gray
 box, with name and confidence, for everything the detector saw and a thick green
@@ -413,12 +419,12 @@ says so and the mission ends well; it fails only if she never sees anybody.
 
 Every mode of the Goal waits up to `timeout_s` and shows the answer in
 `/perception/result_image/compressed`. With `want_attributes` it adds the color of
-the shirt.
+the shirt, corrected as in [DetectObjects](#detectobjects).
 
 | Mode | Does |
 | --- | --- |
 | 0 `FIND` | sees somebody, or the person of `track_id` or `who` |
-| 1 `REGISTER` | averages five images of the face of `track_id` (0: the closest person) into `face_embedding` |
+| 1 `REGISTER` | takes ten images of the face of `track_id` (0: the closest person) and averages the sharp ones into `face_embedding` |
 | 2 `MATCH` | recognizes the people that the knowledge base remembers, or only `who` |
 | 3 `DESCRIBE` | answers `UNAVAILABLE`: it comes with the vision language model (AskImage) |
 | 4 `HANDS` | answers `UNAVAILABLE`: it comes with Handover |

@@ -14,6 +14,7 @@
 
 """Lifter3D on depth images of known shapes, seen by a camera above a table."""
 
+import cv2
 from justina_vision.lifter3d import lift
 from justina_vision.rgbd_source import Intrinsics
 import numpy as np
@@ -70,6 +71,22 @@ def test_background_inside_the_mask_does_not_stretch_the_box():
     depth[rows[::10], columns[::10]] = 3.0  # the wall behind
     box = lift(mask, depth, INTRINSICS, pose)
     assert box.center == pytest.approx(center, abs=0.015)
+
+
+def test_the_smeared_edge_of_the_depth_does_not_stretch_the_box():
+    pose = camera_looking_down(40)
+    depth, mask = render_box(pose, (0.8, 0.0, 0.85), (0.07, 0.07, 0.20))
+    depth = cv2.blur(depth, (5, 5))  # the camera mixes the depths at both sides of an edge
+    box = lift(mask, depth, INTRINSICS, pose)
+    assert box.size[:2] == pytest.approx((0.07, 0.07), abs=0.02)  # 0.19 with the edge
+
+
+def test_a_thin_object_is_not_lost_as_an_edge():
+    depth = np.full(SHAPE, 1.0, np.float32)
+    mask = np.zeros(SHAPE, bool)
+    mask[200:260, 318:323] = True
+    depth[200:260, 319:322] = 0.9
+    assert lift(mask, depth, INTRINSICS, np.eye(4)) is not None
 
 
 def test_the_box_reaches_down_to_the_table():
