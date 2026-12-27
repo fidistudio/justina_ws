@@ -82,7 +82,8 @@ def test_a_knock_is_not_an_utterance():
     cut = segmenter()
     assert run(cut, blocks('....sss.....')) == []
     assert not cut.hearing
-    assert len(run(cut, blocks('ssss....'))) == 1  # it still hears what comes next
+    # It still hears what comes next, with its 300 ms (10 blocks) of pre-roll.
+    assert len(run(cut, blocks('ssss....'))[0].samples) == WINDOW_SAMPLES * 18
 
 
 def test_silero_finds_the_phrase_in_a_recording():

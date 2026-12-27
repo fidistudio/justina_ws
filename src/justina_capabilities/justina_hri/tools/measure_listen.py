@@ -113,7 +113,12 @@ def read_recordings(folder: Path, params: dict):
     for path in sorted(folder.glob('*/[0-9][0-9].wav')):
         with wave.open(str(path)) as file:
             samples = np.frombuffer(file.readframes(file.getnframes()), np.int16)
-        yield path, orders[int(path.stem) - 1], cut(samples, detector, params)
+        utterance = cut(samples, detector, params)
+        if utterance is None:
+            print(f'{path}: no voice')
+        elif np.array_equal(utterance.samples[:SAMPLE_RATE // 10], samples[:SAMPLE_RATE // 10]):
+            print(f'{path}: the voice starts with the file; record it again')
+        yield path, orders[int(path.stem) - 1], utterance
 
 
 def cut(samples: np.ndarray, detector: SileroVad, params: dict) -> Utterance | None:

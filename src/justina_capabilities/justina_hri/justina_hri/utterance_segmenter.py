@@ -94,12 +94,13 @@ class UtteranceSegmenter:
         length = sum(map(len, self._frames))
         if self._silence < self._min_silence and length < self._max_samples:
             return None
-        samples = np.concatenate(self._frames)
-        self._frames = []
+        frames, self._frames = self._frames, []
         self._pre_roll.clear()
         if self._speech < _MIN_SPEECH_S * self._sample_rate:
+            for frame in frames:  # the next word may start right now
+                _keep_last(self._pre_roll, frame, int(self._sample_rate * _PRE_ROLL_S))
             return None
-        return Utterance(samples, _join(self._noise), self._sample_rate)
+        return Utterance(np.concatenate(frames), _join(self._noise), self._sample_rate)
 
 
 def _keep_last(frames: deque[np.ndarray], frame: np.ndarray, max_samples: int) -> None:

@@ -26,6 +26,7 @@ recordings/<speaker>, which git ignores.
 
 import argparse
 from pathlib import Path
+import threading
 import wave
 
 from justina_hri.vad import SAMPLE_RATE
@@ -62,9 +63,17 @@ def main() -> None:
 def record() -> bytes:
     """Record until Enter, as audio_capture does: mono int16 at 16 kHz."""
     blocks = []
+    started = threading.Event()
+
+    def on_block(block, *_) -> None:
+        blocks.append(bytes(block))
+        started.set()
+
     with sounddevice.RawInputStream(samplerate=SAMPLE_RATE, channels=1, dtype='int16',
-                                    callback=lambda block, *_: blocks.append(bytes(block))):
-        input('Recording. Enter to stop ')
+                                    callback=on_block):
+        if not started.wait(timeout=5.0):  # the sound server takes a moment to start
+            raise RuntimeError('the microphone gives no audio')
+        input('Recording: wait a second, say it, and press Enter ')
     return b''.join(blocks)
 
 
