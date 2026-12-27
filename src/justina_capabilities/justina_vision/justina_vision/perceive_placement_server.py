@@ -138,8 +138,8 @@ class PerceivePlacementServer(LifecycleNode):
             goal_handle.abort()
             return result
         if goal.location_id not in ('', FLOOR):
-            self.get_logger().info(f'{goal.location_id} is the surface the camera sees: '
-                                   'the arena has no surfaces yet', once=True)
+            self.get_logger().info(f'{goal.location_id} is taken as the surface the camera sees',
+                                   once=True)
 
         last_stamp = self._source.get_clock().now()  # the camera may have been moving until now
         for _ in range(self._param('attempts')):

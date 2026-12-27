@@ -15,9 +15,13 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <filesystem>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "justina_knowledge/arena.hpp"
 #include "justina_knowledge/world_state_service.hpp"
@@ -58,6 +62,13 @@ TEST(LoadArena, RejectsALocationInAnUnknownRoom)
   EXPECT_THROW(static_cast<void>(jk::loadArena("no_such_file.yaml")), std::runtime_error);
 }
 
+TEST(LoadArena, RejectsAnUnknownUsualLocation)
+{
+  EXPECT_THROW(
+    static_cast<void>(jk::loadArena(std::filesystem::path{TEST_DIR} / "lost_category.yaml")),
+    std::runtime_error);
+}
+
 TEST(WorldStateService, ResolvesALocationByAlias)
 {
   const auto world = labWorld();
@@ -82,6 +93,40 @@ TEST(WorldStateService, UnknownNamesAreNotFound)
   const auto world = labWorld();
   EXPECT_FALSE(world.resolve(jk::Kind::Locations, "kitchen"));
   EXPECT_FALSE(world.resolve(jk::Kind::Rooms, "fridge"));  // a location, not a room
+}
+
+TEST(WorldStateService, OnlyFurnitureHasASurface)
+{
+  const auto world = labWorld();
+  const auto desk = world.resolve(jk::Kind::Locations, "computer desk");
+  ASSERT_TRUE(desk && desk->surface);
+  EXPECT_DOUBLE_EQ(desk->surface->z, 0.75);
+  EXPECT_FALSE(world.resolve(jk::Kind::Locations, "hallway")->surface);
+}
+
+TEST(WorldStateService, AnObjectIsWhereItsCategoryUnlessItHasItsOwnPlace)
+{
+  auto arena = jk::loadArena(std::filesystem::path{ARENAS_DIR} / "biorobotics_lab.yaml");
+  arena.categories.at(0).usualLocationIds = {"fridge", "white_table"};  // drinks
+  arena.objects.at(1).usualLocationIds = {"shelf"};  // water
+  const jk::WorldStateService world{std::move(arena)};
+  using Places = std::vector<std::string>;
+  EXPECT_EQ(world.searchPlan("coca cola", ""), (Places{"fridge", "white_table"}));
+  EXPECT_EQ(world.searchPlan("water", ""), Places{"shelf"});
+  EXPECT_EQ(world.searchPlan("a drink", ""), std::nullopt);
+  EXPECT_EQ(world.searchPlan("drink", "the lab"), (Places{"fridge", "white_table"}));
+  EXPECT_EQ(world.searchPlan("banana", ""), std::nullopt);
+  EXPECT_EQ(world.searchPlan("coke", "kitchen"), std::nullopt);
+}
+
+TEST(WorldStateService, ASearchPlanStaysInTheRoom)
+{
+  auto arena = jk::loadArena(std::filesystem::path{ARENAS_DIR} / "biorobotics_lab.yaml");
+  arena.rooms.emplace_back().id = "kitchen";
+  std::ranges::find(arena.locations, "fridge", &jk::Location::id)->roomId = "kitchen";
+  arena.categories.at(0).usualLocationIds = {"white_table", "fridge"};
+  const jk::WorldStateService world{std::move(arena)};
+  EXPECT_EQ(world.searchPlan("coke", "kitchen"), std::vector<std::string>{"fridge"});
 }
 
 TEST(WorldStateService, DrinksAreTheObjectsOfTheDrinksCategory)

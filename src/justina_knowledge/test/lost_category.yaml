@@ -1,0 +1,11 @@
+# A category whose usual place does not exist: loadArena must refuse it.
+rooms:
+  - id: kitchen
+locations:
+  - id: fridge
+    room: kitchen
+    nav_poses:
+      - [1.0, 2.0, 0.0]
+categories:
+  - id: drinks
+    usual_locations: [freezer]

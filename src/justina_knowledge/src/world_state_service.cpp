@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -46,9 +47,11 @@ const T * findByName(const std::vector<T> & entities, const std::string & spoken
   return found == entities.end() ? nullptr : &*found;
 }
 
-Resolution resolution(const Entity & entity, std::vector<Pose2D> navPoses = {})
+Resolution resolution(
+  const Entity & entity, std::vector<Pose2D> navPoses = {},
+  std::optional<Point3D> surface = std::nullopt)
 {
-  return {entity.id, entity.displayName, std::move(navPoses)};
+  return {entity.id, entity.displayName, std::move(navPoses), surface};
 }
 
 }  // namespace
@@ -122,7 +125,7 @@ std::optional<Resolution> WorldStateService::resolve(Kind kind, std::string_view
       break;
     case Kind::Locations:
       if (const auto * location = findByName(m_arena.locations, name)) {
-        return resolution(*location, location->navPoses);
+        return resolution(*location, location->navPoses, location->surface);
       }
       break;
     case Kind::Persons:
@@ -152,7 +155,7 @@ std::vector<Entity> WorldStateService::vocabulary(Kind kind) const
     case Kind::Persons:
       return m_arena.personNames;
     case Kind::Objects:
-      return m_arena.objects;
+      return {m_arena.objects.begin(), m_arena.objects.end()};
     case Kind::Drinks: {
         std::vector<Entity> drinks;
         for (const auto & object : m_arena.objects) {
@@ -164,6 +167,29 @@ std::vector<Entity> WorldStateService::vocabulary(Kind kind) const
       }
   }
   return {};
+}
+
+std::optional<std::vector<std::string>> WorldStateService::searchPlan(
+  std::string_view objectOrCategory, std::string_view room) const
+{
+  const auto * type = findByName(m_arena.objects, normalizeName(objectOrCategory));
+  if (type == nullptr) {
+    type = findByName(m_arena.categories, normalizeName(objectOrCategory));
+  } else if (type->usualLocationIds.empty()) {
+    type = findByName(m_arena.categories, normalizeName(type->categoryId));
+  }
+  const auto * onlyRoom = findByName(m_arena.rooms, normalizeName(room));
+  if (type == nullptr || (onlyRoom == nullptr && !room.empty())) {
+    return std::nullopt;
+  }
+  auto places = type->usualLocationIds;
+  if (onlyRoom != nullptr) {
+    std::erase_if(
+      places, [this, onlyRoom](const std::string & id) {
+        return std::ranges::find(m_arena.locations, id, &Location::id)->roomId != onlyRoom->id;
+      });
+  }
+  return places;
 }
 
 }  // namespace justina_knowledge

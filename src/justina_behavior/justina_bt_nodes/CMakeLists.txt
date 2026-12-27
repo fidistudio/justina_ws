@@ -20,6 +20,7 @@ add_library(${PROJECT_NAME} SHARED
   src/detect_objects_action.cpp
   src/face_object.cpp
   src/gaze_action.cpp
+  src/get_search_plan.cpp
   src/interpret_action.cpp
   src/listen_action.cpp
   src/move_to_named_pose_action.cpp

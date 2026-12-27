@@ -14,8 +14,7 @@
 
   <BehaviorTree ID="PickObject">
     <Sequence>
-      <SubTree ID="TakeObject" object="coke" from="white_table" from_name="white table"
-               surface="-0.6;-2.05;0.8"/>
+      <SubTree ID="TakeObject" object="coke" from=""/>
       <MoveToNamedPose pose="carry"/>
     </Sequence>
   </BehaviorTree>
