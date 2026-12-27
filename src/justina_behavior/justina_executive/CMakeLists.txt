@@ -71,7 +71,8 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 
   find_package(ament_cmake_gtest REQUIRED)
-  ament_add_gtest(test_missions test/test_missions.cpp)
+  # Every ROS node waits half a second for its server, and here there is none.
+  ament_add_gtest(test_missions test/test_missions.cpp TIMEOUT 300)
   target_link_libraries(test_missions executive_component nlohmann_json::nlohmann_json)
   target_compile_definitions(test_missions PRIVATE
     MISSIONS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/trees/missions"
