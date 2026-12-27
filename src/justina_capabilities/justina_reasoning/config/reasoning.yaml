@@ -1,0 +1,12 @@
+# Parameters of the reasoning process: the language model and Interpret.
+
+/reasoning/llm_server:
+  ros__parameters:
+    backend: llama_cpp        # justina_reasoning.llm_backends entry point
+    server_path: /opt/justina/llama.cpp/llama-server
+    model_path: /opt/justina/models/llm/Qwen3.5-4B-Q4_K_M.gguf
+    context_tokens: 4096      # the prompt of Interpret takes about 1000
+    gpu_layers: all           # how many go to the GPU; "0" for none. Without a GPU it is ignored
+    load_timeout_s: 50.0      # below transition_timeout_s of the executive
+    request_timeout_s: 60.0   # an answer takes under a second on a GPU, many on a CPU
+    min_similarity: 0.85      # from 0 to 1: how alike a name must be to one of the knowledge base

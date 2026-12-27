@@ -22,6 +22,7 @@
 #include "justina_bt_nodes/detect_objects_action.hpp"
 #include "justina_bt_nodes/face_object.hpp"
 #include "justina_bt_nodes/gaze_action.hpp"
+#include "justina_bt_nodes/interpret_action.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/move_to_named_pose_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
@@ -52,6 +53,8 @@ void registerNodes(
     "Say", BT::RosNodeParams{node, "/hri/say"}, std::ref(registry));
   factory.registerNodeType<ListenAction>(
     "Listen", BT::RosNodeParams{node, "/hri/listen"}, std::ref(registry));
+  factory.registerNodeType<InterpretAction>(
+    "Interpret", BT::RosNodeParams{node, "/reasoning/interpret"}, std::ref(registry));
   factory.registerNodeType<GazeAction>(
     "Gaze", BT::RosNodeParams{node, "/gaze"}, std::ref(registry));
   factory.registerNodeType<DetectObjectsAction>(

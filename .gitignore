@@ -26,6 +26,7 @@ ros_logs/
 /models/
 *.onnx
 *.pt
+*.gguf
 
 # ==========================================
 # Kernels that CUDA compiles for this GPU (compose.nvidia.yaml)

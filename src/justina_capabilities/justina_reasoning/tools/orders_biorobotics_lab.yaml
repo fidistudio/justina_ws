@@ -1,0 +1,134 @@
+# Orders to measure Interpret with tools/measure_interpret.py, in the arena
+# biorobotics_lab. None of them is an example of the prompt: do not copy them
+# there, or the measurement stops meaning anything.
+#
+# Each one says the plan it should give, with the ids of the knowledge base;
+# or unknown, the name that Justina should say she does not know; or
+# unsupported, for what she cannot do yet.
+
+# One step
+- say: go to the fridge
+  plan: [{task: GoTo, location: fridge}]
+- say: please drive to the computer desk
+  plan: [{task: GoTo, location: desk}]
+- say: can you go to the refrigerator
+  plan: [{task: GoTo, location: fridge}]
+- say: "move to the bookshelf, please"
+  plan: [{task: GoTo, location: shelf}]
+- say: "Justina, go to the door"
+  plan: [{task: GoTo, location: entrance}]
+- say: I need you to go to the corridor
+  plan: [{task: GoTo, location: hallway}]
+- say: go back to the laboratory
+  plan: [{task: GoTo, location: lab}]
+- say: look for the coke on the white table
+  plan: [{task: FindObject, object: coke, location: white_table}]
+- say: "is there any water in the fridge?"
+  plan: [{task: FindObject, object: water, location: fridge}]
+- say: find the crisps
+  plan: [{task: FindObject, object: chips}]
+- say: can you tell me where the water bottle is
+  plan: [{task: FindObject, object: water}]
+- say: search for a drink on the shelf
+  plan: [{task: FindObject, object: drinks, location: shelf}]
+- say: grab the coca cola
+  plan: [{task: PickObject, object: coke}]
+- say: take the chips from the work desk and hold them
+  plan: [{task: PickObject, object: chips, source: work_desk}]
+- say: pick up a snack from the shelf
+  plan: [{task: PickObject, object: snacks, source: shelf}]
+- say: put the water you are carrying on the desk
+  plan: [{task: PlaceObject, object: water, destination: desk}]
+- say: leave the pringles you have in your hand on the drawer desk
+  plan: [{task: PlaceObject, object: chips, destination: work_desk}]
+- say: look for a person
+  plan: [{task: FindPerson}]
+- say: see if there is somebody at the entrance
+  plan: [{task: FindPerson, location: entrance}]
+- say: find a person in the lab
+  plan: [{task: FindPerson, location: lab}]
+
+# Take something to another place
+- say: bring the coke to the entrance
+  plan: [{task: BringObject, object: coke, destination: entrance}]
+- say: take the water from the fridge to the white table
+  plan: [{task: BringObject, object: water, source: fridge, destination: white_table}]
+- say: move the chips from the white table to the shelf
+  plan: [{task: BringObject, object: chips, source: white_table, destination: shelf}]
+- say: could you please grab the pringles that are on the white table and put them on the drawer desk
+  plan: [{task: BringObject, object: chips, source: white_table, destination: work_desk}]
+- say: "there is a coke on the work desk, I want it in the fridge"
+  plan: [{task: BringObject, object: coke, source: work_desk, destination: fridge}]
+- say: carry a snack from the shelf to the computer desk
+  plan: [{task: BringObject, object: snacks, source: shelf, destination: desk}]
+- say: "leave the coca cola on the bookshelf, it should be on the computer desk now"
+  plan: [{task: BringObject, object: coke, source: desk, destination: shelf}]
+- say: place something to drink on the white table
+  plan: [{task: BringObject, object: drinks, destination: white_table}]
+
+# Several steps
+- say: go to the shelf and look for the coke
+  plan:
+    - {task: GoTo, location: shelf}
+    - {task: FindObject, object: coke, location: shelf}
+- say: first go to the entrance and after that go to the fridge
+  plan:
+    - {task: GoTo, location: entrance}
+    - {task: GoTo, location: fridge}
+- say: take the coke to the desk and then go to the hallway
+  plan:
+    - {task: BringObject, object: coke, destination: desk}
+    - {task: GoTo, location: hallway}
+- say: bring the water to the white table and the chips to the shelf
+  plan:
+    - {task: BringObject, object: water, destination: white_table}
+    - {task: BringObject, object: chips, destination: shelf}
+- say: "go to the hallway, find a person, and then come back to the lab"
+  plan:
+    - {task: GoTo, location: hallway}
+    - {task: FindPerson, location: hallway}
+    - {task: GoTo, location: lab}
+- say: "get the water out of the fridge, leave it on the work desk, and after that go to the door"
+  plan:
+    - {task: BringObject, object: water, source: fridge, destination: work_desk}
+    - {task: GoTo, location: entrance}
+- say: "take the chips from the shelf to the desk, then take the coke from the fridge to the white table"
+  plan:
+    - {task: BringObject, object: chips, source: shelf, destination: desk}
+    - {task: BringObject, object: coke, source: fridge, destination: white_table}
+
+# Names that the knowledge base does not have
+- say: go to the kitchen
+  unknown: kitchen
+- say: take the water to the bathroom
+  unknown: bathroom
+- say: bring the banana from the shelf to the desk
+  unknown: banana
+- say: find the milk in the fridge
+  unknown: milk
+- say: take the coke from the kitchen table to the desk
+  unknown: kitchen table
+- say: go to the fridge and then to the balcony
+  unknown: balcony
+
+# Things that Justina cannot do yet
+- say: clean the windows
+  unsupported: true
+- say: make me a sandwich
+  unsupported: true
+- say: bring me the water from the fridge
+  unsupported: true
+- say: tell me a joke
+  unsupported: true
+
+# What Listen may hear instead of what was said
+- say: go to the frige
+  plan: [{task: GoTo, location: fridge}]
+- say: take the cook to the desk
+  plan: [{task: BringObject, object: coke, destination: desk}]
+- say: take the water to the white tables
+  plan: [{task: BringObject, object: water, destination: white_table}]
+- say: go to the hall way
+  plan: [{task: GoTo, location: hallway}]
+- say: bring the ships from the shelf to the desk
+  plan: [{task: BringObject, object: chips, source: shelf, destination: desk}]

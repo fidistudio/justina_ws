@@ -6,11 +6,26 @@ find_package(ament_index_cpp REQUIRED)
 find_package(behaviortree_cpp REQUIRED)
 find_package(justina_bt_nodes REQUIRED)
 find_package(justina_interfaces REQUIRED)
+find_package(nlohmann_json REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_action REQUIRED)
 find_package(rclcpp_components REQUIRED)
+find_package(yaml-cpp REQUIRED)
 
 set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
+
+# The part without ROS, so that its tests do not need a node.
+add_library(executive_core STATIC src/task_catalog.cpp)
+target_compile_features(executive_core PUBLIC cxx_std_20)
+target_compile_options(executive_core PRIVATE ${warnings})
+set_target_properties(executive_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(executive_core PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+)
+target_link_libraries(executive_core PRIVATE
+  nlohmann_json::nlohmann_json
+  yaml-cpp::yaml-cpp
+)
 
 # The executive as a component; the macro also builds the stand-alone
 # executable 'executive'.
@@ -27,6 +42,7 @@ target_include_directories(executive_component PUBLIC
 target_link_libraries(executive_component PUBLIC
   ament_index_cpp::ament_index_cpp
   behaviortree_cpp::behaviortree_cpp
+  executive_core
   justina_bt_nodes::justina_bt_nodes
   rclcpp::rclcpp
   rclcpp_action::rclcpp_action
@@ -54,6 +70,12 @@ if(BUILD_TESTING)
   target_link_libraries(test_missions justina_bt_nodes::justina_bt_nodes)
   target_compile_definitions(test_missions PRIVATE
     MISSIONS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/trees/missions"
+  )
+
+  ament_add_gtest(test_task_catalog test/test_task_catalog.cpp)
+  target_link_libraries(test_task_catalog executive_core nlohmann_json::nlohmann_json)
+  target_compile_definitions(test_task_catalog PRIVATE
+    TASKS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/tasks.yaml"
   )
 endif()
 

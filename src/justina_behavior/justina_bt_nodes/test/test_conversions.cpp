@@ -20,6 +20,7 @@
 #include "justina_bt_nodes/detect_objects_action.hpp"
 #include "justina_bt_nodes/face_object.hpp"
 #include "justina_bt_nodes/gaze_action.hpp"
+#include "justina_bt_nodes/interpret_action.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/move_to_named_pose_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
@@ -28,6 +29,7 @@
 #include "justina_bt_nodes/pick_action.hpp"
 #include "justina_bt_nodes/say_action.hpp"
 
+using justina_bt_nodes::describePlan;
 using justina_bt_nodes::gazeModeFromString;
 using justina_bt_nodes::listenModeFromString;
 using justina_bt_nodes::parseSlots;
@@ -56,6 +58,21 @@ TEST(ParseSlots, RejectsPairsWithoutKey)
   EXPECT_FALSE(parseSlots("kitchen"));
   EXPECT_FALSE(parseSlots("=kitchen"));
   EXPECT_FALSE(parseSlots("location=kitchen;name"));
+}
+
+TEST(DescribePlan, SaysEveryTaskInOrder)
+{
+  EXPECT_EQ(describePlan({}), "");
+
+  justina_interfaces::msg::PlannedTask bring;
+  bring.task = "BringObject";
+  bring.args = *parseSlots("object=coke;destination=white_table");
+  justina_interfaces::msg::PlannedTask go;
+  go.task = "GoTo";
+  go.args = *parseSlots("location=desk");
+  EXPECT_EQ(
+    describePlan({bring, go}),
+    "BringObject, object coke, destination white table, then GoTo, location desk");
 }
 
 TEST(ConvertPose, ReadsXYAndYawInTheMapFrame)

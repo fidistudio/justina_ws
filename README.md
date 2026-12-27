@@ -35,7 +35,8 @@ Some packages under `justina_capabilities` are still empty: so far there are
 `justina_navigation`, `justina_skill_utils`, `justina_gaze`, MoveToNamedPose in
 `justina_manipulation`, the point cloud
 filter of `justina_perception`, DetectObjects and PerceivePeople in
-`justina_vision`, Say and Listen in `justina_hri`, the arena layer of
+`justina_vision`, Say and Listen in `justina_hri`, Interpret in
+`justina_reasoning`, the arena layer of
 `justina_knowledge` and a minimal executive (`justina_executive` and
 `justina_bt_nodes`); each one gets its code in its own step.
 
@@ -208,6 +209,45 @@ pip install --break-system-packages nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*" 
 
 and set `download_root` to a folder of yours: the models download there the
 first time.
+
+## Interpret
+
+Interpret turns what a person said into a plan: a list of Tasks with the ids
+of the knowledge base. It is a lifecycle node, `/reasoning/llm_server`, that
+runs Qwen3.5-4B in `llama-server` (llama.cpp), a child process: cleanup ends it
+and gives back all its VRAM. The Docker image already has the program and the
+model.
+
+What Justina can be asked to do is in the TaskCatalog,
+`justina_executive/config/tasks.yaml`: each Task has a description, its
+arguments and examples, and the prompt is made of them. To teach her a Task, add it
+there; with `enabled: false` the model does not know that it exists. The rest of the prompt
+is in `justina_reasoning/prompts`.
+
+The model writes the names as it heard them, and `llm_server` looks for them in the
+knowledge base. So an unknown place is an answer, `UNKNOWN_ENTITY` with the name in
+`explanation`, and not a trip to some other place. What she cannot do is
+`UNSUPPORTED`. Only the mode `PLAN` works so far, and giving an object to a person
+("bring me...") is not supported yet.
+
+To try it by voice, without moving, run the `understand` mission (see Executive):
+she asks for an order and says the plan. The executive log has it too.
+
+To know how many orders it gets right, how long it takes and its VRAM:
+
+```bash
+python3 src/justina_capabilities/justina_reasoning/tools/measure_interpret.py
+```
+
+It reads the 50 orders of `tools/orders_biorobotics_lab.yaml` and needs neither Gazebo nor any
+node. After changing the prompt, a Task or the model (`--model <file.gguf>`), run it
+again. The model of 4B gets 45 of the 50 right (measured on a CPU, where an order takes 5 s;
+the time and the VRAM on a GPU are not measured yet).
+
+On a host without Docker, build [llama.cpp](https://github.com/ggml-org/llama.cpp) v1.2.0
+with `-DGGML_CUDA=ON`, download `Qwen3.5-4B-Q4_K_M.gguf` from
+[unsloth/Qwen3.5-4B-GGUF](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF), and set
+`server_path` and `model_path` in `justina_reasoning/config/reasoning.yaml`.
 
 ## Knowledge base
 
@@ -674,6 +714,7 @@ BT nodes live in `justina_bt_nodes`:
 | `ReleaseSkill skill` | hands a Skill back to its profile's keep (hot, warm or cold) once no Task needs it |
 | `Say template_key slots text interrupt` | calls the Say Skill; activates it first if nobody did |
 | `Listen mode vocabulary timeout_s` | calls the Listen Skill; outputs `text`, `entity_id`, `code` |
+| `Interpret text task_schema` | calls the Interpret Skill in mode `PLAN`; outputs `plan`, `summary`, to say it, `code` and `explanation`. `task_schema` is the TaskCatalog unless told otherwise |
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `object`, for `Pick`, `position` and `object_id` |
 | `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register` or `match`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, and `face_embedding` |
 | `PerceivePlacement mode category size location arm_used` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category` or `free_seat`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
@@ -720,7 +761,8 @@ base ("the fridge", "the white table", "the entrance"...) and drives there. The
 head to it, `pick_object` takes it, `carry_object` also leaves it on the computer desk,
 `carry_object_far` takes the chips to a desk 5 m away, and
 `find_space` looks on the white table for room for a can next to the drinks; the five need
-`detector.onnx` (see DetectObjects):
+`detector.onnx` (see DetectObjects). The `understand` mission asks for an order and says the
+plan it would follow, without moving (see Interpret):
 
 ```bash
 ros2 launch justina_executive demo.launch.py   # Gazebo, Nav2, knowledge, hri, executive
@@ -739,6 +781,8 @@ ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: carry_object_far}"
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: find_space}"
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: understand}"
 ros2 topic echo /executive/status
 ```
 

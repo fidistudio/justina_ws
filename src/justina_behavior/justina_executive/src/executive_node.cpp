@@ -23,6 +23,7 @@
 #include <utility>
 
 #include "ament_index_cpp/get_package_share_path.hpp"
+#include "justina_executive/task_catalog.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
 
 namespace justina_executive
@@ -87,6 +88,16 @@ constexpr std::string_view kNodeSuffix{".node"};
   return ament_index_cpp::get_package_share_path("justina_executive") / "trees" / "missions";
 }
 
+[[nodiscard]] TaskCatalog declareTaskCatalog(rclcpp::Node & node)
+{
+  const auto file = node.declare_parameter<std::string>("tasks_file", "");
+  if (!file.empty()) {
+    return TaskCatalog::fromYaml(file);
+  }
+  return TaskCatalog::fromYaml(
+    ament_index_cpp::get_package_share_path("justina_executive") / "config" / "tasks.yaml");
+}
+
 }  // namespace
 
 ExecutiveNode::ExecutiveNode(const rclcpp::NodeOptions & options)
@@ -94,7 +105,8 @@ ExecutiveNode::ExecutiveNode(const rclcpp::NodeOptions & options)
   m_registry{*this, declareSkills(*this),
     static_cast<int>(declare_parameter<int>("vram_budget_mb", 7000)),
     std::chrono::seconds{declare_parameter<int>("transition_timeout_s", 60)}},
-  m_runner{*this, m_registry, static_cast<unsigned>(declare_parameter<int>("groot_port", 1667))},
+  m_runner{*this, m_registry, declareTaskCatalog(*this).toJsonSchema(),
+    static_cast<unsigned>(declare_parameter<int>("groot_port", 1667))},
   m_missionServer{*this, m_runner, declareMissionsDir(*this)},
   m_timer{create_wall_timer(
       std::chrono::milliseconds {declare_parameter<int>("tick_period_ms", 50)},

@@ -1,0 +1,66 @@
+# Catalog of Tasks: what Justina can be asked to do. The executive reads it
+# and hands the enabled Tasks to Interpret, which may only plan with them; its
+# prompt comes from the descriptions and the examples, so a new Task needs no
+# change in justina_reasoning.
+#
+# args are written in the order a person would say them. kind is what the
+# argument names in the knowledge base:
+#   location   a place or a room
+#   object     an object or a category of objects (drinks, snacks...)
+# An example says the arguments as the person does; leave out the optional
+# ones that the person does not mention.
+
+GoTo:
+  enabled: true
+  description: Go to a place.
+  args:
+    location: {kind: location}
+  examples:
+    - {say: go to the entrance, args: {location: entrance}}
+
+FindObject:
+  enabled: true
+  description: Look for an object and say where it is or whether it is there, without taking it.
+  args:
+    object: {kind: object}
+    location: {kind: location, optional: true}
+  examples:
+    - {say: find the chips on the shelf, args: {object: chips, location: shelf}}
+    - {say: look for the water, args: {object: water}}
+
+PickObject:
+  enabled: true
+  description: Take an object and keep it in the hand.
+  args:
+    object: {kind: object}
+    source: {kind: location, optional: true}  # empty: its usual place
+  examples:
+    - {say: pick up the water from the desk, args: {object: water, source: desk}}
+
+PlaceObject:
+  enabled: true
+  description: Leave on a place the object that is already in the hand. Only when the person says that Justina is holding it.
+  args:
+    object: {kind: object}
+    destination: {kind: location}
+  examples:
+    - {say: put the coke you are holding on the white table, args: {object: coke, destination: white table}}
+
+BringObject:
+  enabled: true
+  description: Take an object and leave it on another place. It already includes going to both places, taking it and leaving it.
+  args:
+    object: {kind: object}
+    source: {kind: location, optional: true}  # empty: its usual place
+    destination: {kind: location}
+  examples:
+    - {say: take the coke to the desk, args: {object: coke, destination: desk}}
+    - {say: bring the water from the shelf to the entrance, args: {object: water, source: shelf, destination: entrance}}
+
+FindPerson:
+  enabled: true
+  description: Look for a person.
+  args:
+    location: {kind: location, optional: true}
+  examples:
+    - {say: find a person in the hallway, args: {location: hallway}}

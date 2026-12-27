@@ -41,8 +41,11 @@ Everything the missions need in Gazebo: simulation, Nav2, the Skills and the exe
     # or, to find room for one more can next to the drinks of the white table:
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: find_space}"
+    # or, to tell her an order and hear the plan she makes, without moving:
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: understand}"
 
-Say, Listen, Gaze, Manipulation and the perception Skills start unconfigured on
+Say, Listen, Interpret, Gaze, Manipulation and the perception Skills start unconfigured on
 purpose: the executive brings them to what the profile keeps (Gaze and
 Manipulation are always hot;
 profile:=default makes Say hot and Listen warm), and the missions'
@@ -80,6 +83,10 @@ def generate_launch_description() -> LaunchDescription:
         GroupAction([
             SetParameter('use_sim_time', True),
             include('justina_hri', 'hri.launch.py', autostart='false'),
+        ]),
+        GroupAction([
+            include('justina_reasoning', 'reasoning.launch.py', autostart='false',
+                    use_sim_time='true'),
         ]),
         GroupAction([
             include('justina_gaze', 'gaze.launch.py', autostart='false', use_sim_time='true'),

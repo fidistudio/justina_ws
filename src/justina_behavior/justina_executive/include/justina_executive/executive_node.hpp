@@ -30,6 +30,7 @@ namespace justina_executive
 /// Parameters:
 ///   tick_period_ms        period of the tick (default 50)
 ///   missions_dir          folder of <mission>.xml (default share/justina_executive/trees/missions)
+///   tasks_file            the TaskCatalog (default share/justina_executive/config/tasks.yaml)
 ///   transition_timeout_s  time a Skill has to reach a lifecycle state (default 60)
 ///   groot_port            Groot2 monitor port, 0 to turn it off (default 1667)
 ///   skills.<name>.node    lifecycle node of each Skill, e.g. /hri/say
