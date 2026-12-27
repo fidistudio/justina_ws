@@ -24,7 +24,8 @@ from rapidfuzz import fuzz
 YES = 'yes'
 NO = 'no'
 _YES_WORDS = frozenset({'yes', 'yeah', 'yep', 'correct', 'right', 'sure', 'affirmative'})
-_NO_WORDS = frozenset({'no', 'nope', 'wrong', 'incorrect', 'negative'})
+# 'not right' has a word of each: it is unclear, and never a yes.
+_NO_WORDS = frozenset({'no', 'nope', 'wrong', 'incorrect', 'negative', 'not', "isn't"})
 _NOT_A_LETTER = re.compile(r"[^a-z0-9' ]+")
 
 

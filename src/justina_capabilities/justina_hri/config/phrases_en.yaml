@@ -80,8 +80,16 @@ plan.done:
   - "I have finished my task."
   - "Task complete."
 
-plan.understood:
-  - "I understood this. {plan}."
+plan.confirm:
+  - "I understood this. {plan}. Is that right?"
+
+plan.confirmed:
+  - "Great, I know what to do."
+  - "Perfect, thank you."
+
+plan.rejected:
+  - "Sorry, let us try again."
+  - "Okay, please tell me again."
 
 plan.unsupported:
   - "Sorry, I cannot do that: {what}."
@@ -114,6 +122,9 @@ ask.look_at_me:
 ask.repeat:
   - "Sorry, I did not understand. Could you repeat that, please?"
   - "Could you say that again, please?"
+
+ask.yes_or_no:
+  - "Is that right? Please say yes or no."
 
 ask.confirm:
   - "Did you say {answer}? Please say yes or no."

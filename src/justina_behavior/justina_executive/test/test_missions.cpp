@@ -18,6 +18,7 @@
 #include <chrono>
 #include <filesystem>
 #include <memory>
+#include <string>
 #include <tuple>
 
 #include "behaviortree_cpp/bt_factory.h"
@@ -58,6 +59,53 @@ TEST_F(Missions, EveryTreeBuilds)
     ++count;
   }
   EXPECT_GT(count, 0);
+}
+
+/// ConfirmPlan with the answers given: "yes", "no" or "" (neither of them).
+class ConfirmPlan : public Missions
+{
+protected:
+  BT::NodeStatus run(const std::string & first, const std::string & second = "")
+  {
+    m_factory.registerBehaviorTreeFromFile(
+      std::filesystem::path{MISSIONS_DIR} / "../subtrees/confirm_plan.xml");
+    m_factory.addSubstitutionRule("*Say*", answering("yes"));
+    m_factory.addSubstitutionRule("*FirstAnswer", answering(first));
+    m_factory.addSubstitutionRule("*SecondAnswer", answering(second));
+    auto blackboard = BT::Blackboard::create();
+    blackboard->set("summary", std::string{"go to the fridge"});
+    blackboard->set("answer", std::string{});
+    return m_factory.createTree("ConfirmPlan", blackboard).tickWhileRunning();
+  }
+
+private:
+  static BT::TestNodeConfig answering(const std::string & answer)
+  {
+    BT::TestNodeConfig config;
+    config.return_status = answer.empty() ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
+    config.success_script = "answer := '" + answer + "'";
+    return config;
+  }
+};
+
+TEST_F(ConfirmPlan, OnlyAYesConfirms)
+{
+  EXPECT_EQ(run("yes"), BT::NodeStatus::SUCCESS);
+}
+
+TEST_F(ConfirmPlan, ANoRejects)
+{
+  EXPECT_EQ(run("no"), BT::NodeStatus::FAILURE);
+}
+
+TEST_F(ConfirmPlan, AnUnclearAnswerIsAskedAgain)
+{
+  EXPECT_EQ(run("", "yes"), BT::NodeStatus::SUCCESS);
+}
+
+TEST_F(ConfirmPlan, SilenceNeverConfirms)
+{
+  EXPECT_EQ(run("", ""), BT::NodeStatus::FAILURE);
 }
 
 TEST_F(Missions, WaitToArriveWaitsUntilTheRobotIsNear)

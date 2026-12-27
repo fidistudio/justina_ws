@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!--
+  ConfirmPlan says the plan and asks if it is right, before the robot does
+  anything. One question finds the errors of both the speech recognizer and the
+  language model: whoever said "coat" hears "coke" in the plan.
+
+    <SubTree ID="ConfirmPlan" summary="{summary}"/>
+
+  It succeeds only with a yes. An answer that is neither yes nor no, or no
+  answer at all, gets one more question, and then counts as a no.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="ConfirmPlan">
+    <Sequence>
+      <Script code="slots := 'plan=' .. summary"/>
+      <Say template_key="plan.confirm" slots="{slots}"/>
+      <Fallback>
+        <Listen name="FirstAnswer" mode="yes_no" entity_id="{answer}"/>
+        <Sequence>
+          <Say template_key="ask.yes_or_no"/>
+          <Listen name="SecondAnswer" mode="yes_no" entity_id="{answer}"/>
+        </Sequence>
+      </Fallback>
+      <ScriptCondition code="answer == 'yes'"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

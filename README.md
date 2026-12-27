@@ -259,7 +259,8 @@ knowledge base. So an unknown place is an answer, `UNKNOWN_ENTITY` with the name
 ("bring me...") is not supported yet.
 
 To try it by voice, without moving, run the `understand` mission (see Executive):
-she asks for an order and says the plan. The executive log has it too.
+she asks for an order, says the plan and asks if it is right (`ConfirmPlan`). With a no, she
+asks for the order again. The executive log has the plan too.
 
 To know how many orders it gets right, how long it takes and its VRAM:
 
@@ -790,7 +791,7 @@ head to it, `pick_object` takes it, `carry_object` also leaves it on the compute
 `carry_object_far` takes the chips to a desk 5 m away, and
 `find_space` looks on the white table for room for a can next to the drinks; the five need
 `detector.onnx` (see DetectObjects). The `understand` mission asks for an order and says the
-plan it would follow, without moving (see Interpret):
+plan it would follow, asks if it is right, and does not move (see Interpret):
 
 ```bash
 ros2 launch justina_executive demo.launch.py   # Gazebo, Nav2, knowledge, hri, executive

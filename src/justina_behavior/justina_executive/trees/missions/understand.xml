@@ -1,7 +1,8 @@
 <?xml version="1.0"?>
 <!--
   Checks that Justina understands an order, without moving: she asks what to
-  do, turns the answer into a plan with Interpret and says the plan.
+  do, turns the answer into a plan with Interpret, says the plan and asks if it
+  is right. With a no, she asks for the order again.
 
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: understand}"
@@ -16,6 +17,8 @@
   without them, "coke" easily becomes "code".
 -->
 <root BTCPP_format="4" main_tree_to_execute="Understand">
+  <include path="../subtrees/confirm_plan.xml"/>
+
   <BehaviorTree ID="Understand">
     <Sequence>
       <Parallel success_count="-1" failure_count="1">
@@ -23,9 +26,8 @@
         <PrepareSkill skill="listen" state="active"/>
         <PrepareSkill skill="interpret" state="active"/>
       </Parallel>
-      <SubTree ID="AskForPlan" plan="{plan}" summary="{summary}"/>
-      <Script code="slots := 'plan=' .. summary"/>
-      <Say template_key="plan.understood" slots="{slots}"/>
+      <SubTree ID="AskForPlan" plan="{plan}"/>
+      <Say template_key="plan.confirmed"/>
       <Parallel success_count="-1" failure_count="1">
         <ReleaseSkill skill="interpret"/>
         <ReleaseSkill skill="listen"/>
@@ -44,6 +46,7 @@
                   max_utterance_s="30" text="{order}"/>
           <Interpret text="{order}" plan="{plan}" summary="{summary}"
                      code="{code}" explanation="{explanation}"/>
+          <SubTree ID="ConfirmPlan" summary="{summary}"/>
         </Sequence>
         <ForceFailure>
           <SubTree ID="ExplainFailure" code="{code}" explanation="{explanation}"/>
@@ -52,10 +55,12 @@
     </RetryUntilSuccessful>
   </BehaviorTree>
 
-  <!-- code is the one of Interpret, or 3 (did not understand) if nobody spoke. -->
+  <!-- code is the one of Interpret, 0 if the plan was not what the person wanted,
+       or 3 (did not understand) if nobody spoke. -->
   <BehaviorTree ID="ExplainFailure">
     <Sequence>
       <Script code="slots := 'what=' .. explanation"/>
+      <Say _skipIf="code != 0" template_key="plan.rejected"/>
       <Say _skipIf="code != 1" template_key="plan.unsupported" slots="{slots}"/>
       <Say _skipIf="code != 2" template_key="plan.unknown" slots="{slots}"/>
       <Say _skipIf="code != 3" template_key="ask.repeat"/>
