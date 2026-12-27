@@ -15,6 +15,7 @@
 
 import time
 
+from justina_hri.audio_capture import is_clipped
 from justina_hri.audio_sink import AudioSink, NULL_DEVICE
 from justina_hri.tts import SilentBackend, split_sentences
 import numpy as np
@@ -50,3 +51,9 @@ def test_null_sink_plays_in_real_time_and_can_be_cut():
 
     sink.stop()
     assert not sink.play(samples, keep_going=lambda: True)
+
+
+def test_a_voice_over_the_maximum_is_clipped():
+    voice = np.sin(np.linspace(0.0, 60.0, 512)) * 32767
+    assert not is_clipped((0.9 * voice).astype(np.int16))
+    assert is_clipped((3.0 * voice).clip(-32768, 32767).astype(np.int16))

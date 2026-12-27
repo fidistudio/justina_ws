@@ -18,9 +18,11 @@
 from audio_common_msgs.msg import AudioData, AudioInfo
 from justina_hri.audio_sink import NULL_DEVICE
 from justina_hri.vad import SAMPLE_RATE, WINDOW_SAMPLES
+import numpy as np
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 
+_CLIPPED_SHARE = 0.01  # of a block at full scale: the voice is distorted
 _INFO_QOS = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 
 
@@ -71,7 +73,17 @@ class AudioCapture(Node):
         # Runs on PortAudio's thread; publishing from it is safe.
         if status:
             self.get_logger().warning(f'microphone: {status}', throttle_duration_sec=5.0)
+        if is_clipped(block):
+            self.get_logger().warning(
+                'the microphone is too loud and distorts the voice: lower its volume',
+                throttle_duration_sec=5.0)
         self._audio_pub.publish(AudioData(data=block.tobytes()))
+
+
+def is_clipped(block: np.ndarray) -> bool:
+    """Tell whether int16 audio reached the maximum, which flattens the voice."""
+    limits = np.iinfo(np.int16)
+    return np.mean((block == limits.max) | (block == limits.min)) >= _CLIPPED_SHARE
 
 
 def _as_device(device: str) -> int | str:
