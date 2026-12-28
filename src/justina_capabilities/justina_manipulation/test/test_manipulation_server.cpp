@@ -25,6 +25,7 @@
 
 #include "justina_manipulation/manipulation_server.hpp"
 #include "lifecycle_msgs/msg/state.hpp"
+#include "sensor_msgs/msg/joint_state.hpp"
 
 using namespace std::chrono_literals;
 using justina_interfaces::msg::Arm;
@@ -60,6 +61,15 @@ protected:
         m_group = handle->get_goal()->request.group_name;
         m_hasStarted = true;
         m_motion = std::jthread{[this, handle] {move(handle);}};
+      });
+    m_jointTimer = m_robot->create_wall_timer(
+      10ms, [this] {
+        sensor_msgs::msg::JointState state;
+        state.header.stamp = m_robot->now();
+        state.name = {"arm_left_1_joint"};
+        state.position = {0.0};
+        state.velocity = {m_armSpeed};
+        m_joints->publish(state);
       });
     m_executor.add_node(m_manipulation->get_node_base_interface());
     m_executor.add_node(m_robot);
@@ -140,6 +150,10 @@ protected:
   rclcpp_action::Client<MoveToNamedPose>::SharedPtr m_client{
     rclcpp_action::create_client<MoveToNamedPose>(m_robot, "manipulation/move_to_named_pose")};
   rclcpp_action::Server<MoveGroup>::SharedPtr m_moveGroup;
+  rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr m_joints{
+    m_robot->create_publisher<sensor_msgs::msg::JointState>("joint_states", 1)};
+  rclcpp::TimerBase::SharedPtr m_jointTimer;
+  std::atomic<double> m_armSpeed{0.0};  // rad/s
   std::string m_group;
   std::atomic<std::int32_t> m_errorCode{MoveItErrorCodes::SUCCESS};
   std::atomic<bool> m_isMoving{false};
@@ -216,6 +230,20 @@ TEST_F(ManipulationServerTest, DeactivatingStopsTheArms)
 
   EXPECT_TRUE(m_wasCanceled);
   EXPECT_EQ(resultOf(handle).code, rclcpp_action::ResultCode::ABORTED);
+}
+
+TEST_F(ManipulationServerTest, WaitsForTheArmsToStopBeforePlanning)
+{
+  activate();
+  m_armSpeed = 0.5;
+  std::this_thread::sleep_for(100ms);  // for the server to hear it
+
+  const auto handle = send("ready");
+  std::this_thread::sleep_for(200ms);
+  EXPECT_FALSE(m_hasStarted);
+
+  m_armSpeed = 0.0;
+  EXPECT_EQ(resultOf(handle).result->outcome.code, ManipulationOutcome::SUCCEEDED);
 }
 
 TEST_F(ManipulationServerTest, StopsAMotionThatTakesTooLong)
