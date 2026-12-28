@@ -129,6 +129,7 @@ class SayServer(LifecycleNode):
         if self._server.should_stop(goal_handle):
             return self._end(goal_handle, result, completed=False)
         text, result.code = self._compose(goal_handle.request)
+        self.get_logger().info(f'saying {text!r}')
         sentences = split_sentences(text)
         keep_going = lambda: not self._server.should_stop(goal_handle)  # noqa: E731
         self._speaking_pub.publish(Bool(data=True))

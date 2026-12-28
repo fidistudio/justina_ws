@@ -1,0 +1,60 @@
+<?xml version="1.0"?>
+<!--
+  Goes to a place, counts the people around her and comes back to say how many there are.
+  description="" is everybody. She only turns the head, so she does not see who is behind.
+-->
+<root BTCPP_format="4">
+  <include path="../subtrees/go_to_place.xml"/>
+  <include path="../subtrees/report.xml"/>
+
+  <BehaviorTree ID="CountPeople">
+    <Sequence>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="perceive_people" state="active"/>
+        <SubTree ID="GoToPlace" place="{location}" display_name="{name}"/>
+      </Parallel>
+      <Script code="count := 0; has_looked := false; what := 'people ' .. description"/>
+      <LoopString queue="-1.2;-0.6;0.0;0.6;1.2" value="{pan}">
+        <Sequence>
+          <ForceSuccess>
+            <Gaze mode="fixed" pan="{pan}" tilt="0.0"/>
+          </ForceSuccess>
+          <!-- A hand that waves takes more than one image. -->
+          <Repeat num_cycles="4">
+            <SubTree ID="CountInView" description="{description}" seen="{seen}"
+                     count="{count}" has_looked="{has_looked}"/>
+          </Repeat>
+        </Sequence>
+      </LoopString>
+      <Fallback>
+        <ScriptCondition code="has_looked"/>
+        <ForceFailure>
+          <Say template_key="look.failed"/>
+        </ForceFailure>
+      </Fallback>
+      <ReleaseSkill skill="perceive_people"/>
+      <Script code="slots := 'what=' .. what .. ';location=' .. name .. ';count=' .. count"/>
+      <SubTree ID="Report" template_key="count.result" slots="{slots}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Adds to count who is not in seen yet. It never fails. -->
+  <BehaviorTree ID="CountInView">
+    <Sequence>
+      <Sleep msec="300"/>
+      <Script code="code := 3"/>
+      <ForceSuccess>
+        <Sequence>
+          <PerceivePeople mode="find" timeout_s="0.5" want_attributes="true"
+                          people="{people}" code="{code}"/>
+          <KeepRunningUntilFailure>
+            <NextPerson people="{people}" wanted="{description}" seen="{seen}"
+                        count="{count}"/>
+          </KeepRunningUntilFailure>
+        </Sequence>
+      </ForceSuccess>
+      <!-- 3 is UNAVAILABLE: with no image, nobody is not an answer. -->
+      <Script code="has_looked := has_looked || code != 3"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

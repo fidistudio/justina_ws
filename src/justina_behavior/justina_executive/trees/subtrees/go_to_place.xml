@@ -13,11 +13,7 @@
 
   <BehaviorTree ID="GoToPlace">
     <Sequence>
-      <Fallback>
-        <ResolveLocation spoken="{place}" pose="{goal}" display_name="{display_name}"/>
-        <ResolveLocation spoken="{place}" kind="room" pose="{goal}"
-                         display_name="{display_name}"/>
-      </Fallback>
+      <SubTree ID="ResolvePlace" place="{place}" pose="{goal}" display_name="{display_name}"/>
       <Script code="slots := 'location=' .. display_name"/>
       <Fallback>
         <Parallel success_count="-1" failure_count="1">
@@ -29,5 +25,12 @@
         </ForceFailure>
       </Fallback>
     </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="ResolvePlace">
+    <Fallback>
+      <ResolveLocation spoken="{place}" pose="{pose}" display_name="{display_name}"/>
+      <ResolveLocation spoken="{place}" kind="room" pose="{pose}" display_name="{display_name}"/>
+    </Fallback>
   </BehaviorTree>
 </root>

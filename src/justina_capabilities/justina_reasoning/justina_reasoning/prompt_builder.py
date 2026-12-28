@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from justina_reasoning.llm_backend import Message
-from justina_reasoning.vocabulary import Entity, Vocabulary
+from justina_reasoning.vocabulary import DESCRIPTIONS, Entity, Vocabulary
 import yaml
 
 UNSUPPORTED = 'Unsupported'  # not in the catalog: how the model says it cannot do it
@@ -50,7 +50,9 @@ class PromptBuilder:
         messages = [_message('system', self._plan_system.format(
             tasks='\n'.join(map(_signature, tools)),
             locations=_names(vocabulary['location']),
-            objects=_names(vocabulary['object'])))]
+            objects=_names(vocabulary['object']),
+            people=_names(vocabulary['person']),
+            descriptions=', '.join(entity.names[0] for entity in DESCRIPTIONS)))]
         for say, plan in self._examples(tools):
             messages.append(_message('user', say))
             messages.append(_message('assistant', json.dumps({'plan': plan})))

@@ -4,9 +4,12 @@
 # change in justina_reasoning.
 #
 # args are written in the order a person would say them. kind is what the
-# argument names in the knowledge base:
+# argument names, in the knowledge base unless it says otherwise:
 #   location   a place or a room
 #   object     an object or a category of objects (drinks, snacks...)
+#   person     a name or a description; without it, anybody
+#   description  how somebody looks: DESCRIPTIONS in justina_reasoning/vocabulary.py
+#   text       any words, such as what to tell somebody
 # narration is how Justina says the Task before doing it, after "I will"; a part
 # between brackets is left out if its argument is missing.
 #
@@ -74,8 +77,65 @@ BringObject:
 FindPerson:
   enabled: true
   description: Look for a person.
-  narration: "look for a person[ at the {location}]"
+  narration: "look for the person[ {person}][ at the {location}]"
   args:
+    person: {kind: person, optional: true}
     location: {kind: location, optional: true}
   examples:
     - {say: find a person in the hallway, args: {location: hallway}}
+    - {say: look for Jane, args: {person: Jane}}
+
+GuidePerson:
+  enabled: true
+  description: Take a person to a place. It already includes looking for the person, who is at the source.
+  narration: "guide the person[ {person}][ from the {source}] to the {destination}"
+  args:
+    person: {kind: person, optional: true}
+    source: {kind: location, optional: true}
+    destination: {kind: location}
+  examples:
+    - {say: guide the person wearing a red shirt from the hallway to the desk, args: {person: wearing red, source: hallway, destination: desk}}
+    - {say: take me to the shelf, args: {destination: shelf}}
+
+GiveInformation:
+  enabled: true
+  description: Tell a person something, such as the time, the date, a joke or something about yourself. It already includes looking for the person. Without person and location it is for who gives the order. For the number of objects or people, use the tasks that count.
+  narration: "tell the person[ {person}][ at the {location}] this, {information}"
+  args:
+    information: {kind: text}
+    person: {kind: person, optional: true}
+    location: {kind: location, optional: true}
+  examples:
+    - {say: tell the person sitting in the lab the name of your team, args: {information: the name of your team, person: sitting, location: lab}}
+    - {say: what day is tomorrow, args: {information: what day is tomorrow}}
+
+AnswerQuestion:
+  enabled: true
+  description: Look for a person who has a question, listen to it and answer it.
+  narration: "answer the question of the person[ {person}][ at the {location}]"
+  args:
+    person: {kind: person, optional: true}
+    location: {kind: location, optional: true}
+  examples:
+    - {say: answer the question of the person raising the left arm in the hallway, args: {person: raising the left arm, location: hallway}}
+
+CountObjects:
+  enabled: true
+  description: Count the objects of a place and come back to say how many there are.
+  narration: "count the {object} at the {location} and come back to tell you"
+  args:
+    object: {kind: object}
+    location: {kind: location}
+  examples:
+    - {say: tell me how many snacks are on the shelf, args: {object: snacks, location: shelf}}
+
+CountPeople:
+  enabled: true
+  description: Count the people of a place, or only those with a description, and come back to say how many there are.
+  narration: "count the people[ {description}] at the {location} and come back to tell you"
+  args:
+    description: {kind: description, optional: true}
+    location: {kind: location}
+  examples:
+    - {say: how many people are standing in the hallway, args: {description: standing, location: hallway}}
+    - {say: count the people at the entrance, args: {location: entrance}}
