@@ -8,6 +8,7 @@ services:
     image: justina:lyrical
     volumes:
       - .:/justina_ws
+      - /etc/localtime:/etc/localtime:ro  # the time zone: Justina tells the time
       - /tmp/.X11-unix:/tmp/.X11-unix:rw  # Gazebo and RViz windows
       - ${XDG_RUNTIME_DIR:-/run/user/1000}/pulse:/run/pulse:ro  # speaker (Say)
     environment:

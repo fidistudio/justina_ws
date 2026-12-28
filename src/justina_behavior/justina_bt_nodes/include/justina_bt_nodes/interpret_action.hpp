@@ -24,10 +24,11 @@
 namespace justina_bt_nodes
 {
 
-/// Turns what a person said into a plan with the Interpret Skill
-/// (/reasoning/interpret, mode PLAN).
+/// Turns what a person said into a plan, or answers it, with the Interpret Skill
+/// (/reasoning/interpret, modes PLAN and ANSWER).
 ///
 ///   <Interpret text="{command}" plan="{plan}"/>
+///   <Interpret mode="answer" text="what day it is" answer="{answer}"/>
 ///
 /// task_schema defaults to {@task_schema}, which the executive fills with the
 /// enabled Tasks of its catalog. SUCCESS only when Interpret answers OK;

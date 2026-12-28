@@ -79,6 +79,10 @@ person.not_found:
   - "Sorry, I cannot see anybody."
   - "I looked around, but there is nobody here."
 
+person.is_it_you:
+  - "Hello. Are you {name}?"
+  - "Excuse me, are you {name}?"
+
 person.recognized:
   - "Hello again, {name}."
   - "I remember you. You are {name}."
@@ -89,6 +93,31 @@ person.not_recognized:
 
 person.name_taken:
   - "Sorry, I already know somebody else with that name, so I did not learn yours."
+
+guide.start:
+  - "Please follow me. I will take you to the {location}."
+  - "Come with me, please. We are going to the {location}."
+
+guide.wait:
+  - "I cannot see you. I am waiting for you at the {location}."
+  - "I am at the {location}. Please come here, I will wait for you."
+
+guide.arrived:
+  - "Here we are. This is the {location}."
+  - "We have arrived at the {location}."
+
+guide.lost:
+  - "Sorry, I got to the {location}, but I lost the person I was guiding."
+
+count.result:
+  - "The number of {what} at the {location} is {count}."
+  - "I counted the {what} at the {location}. The number is {count}."
+
+look.failed:
+  - "Sorry, I cannot see anything right now."
+
+answer.failed:
+  - "Sorry, I do not know what to say about that."
 
 plan.done:
   - "I have finished my task."
@@ -120,6 +149,10 @@ plan.unknown:
 ask.order:
   - "What can I do for you?"
   - "How can I help you?"
+
+ask.question:
+  - "Hello, I am Justina. What is your question?"
+  - "Hi, I am here to answer your question. What is it?"
 
 ask.where:
   - "Where should I go?"

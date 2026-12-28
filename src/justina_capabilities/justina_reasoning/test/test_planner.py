@@ -104,3 +104,38 @@ def test_schema_asks_for_every_argument(tools):
     assert bring['required'] == ['task', 'object', 'destination', 'source']
     assert {'type': 'null'} in bring['properties']['source']['anyOf']
     assert 'anyOf' not in bring['properties']['destination']
+
+
+@pytest.mark.parametrize(('said', 'person'), [
+    ('Alex', 'Alex'), ('the person who is waving', 'waving'),
+    ('person wearing a red shirt', 'wearing_red'), ('raising their left arm',
+                                                    'raising_the_left_arm')])
+def test_a_person_is_a_name_or_a_description(planner, llm, tool, tools, vocabulary, said, person):
+    guide = tool('GuidePerson', required=['destination'], optional=['person'])
+    llm.will_plan({'task': 'GuidePerson', 'destination': 'desk', 'person': said})
+    result = planner.plan('...', [*tools, guide], vocabulary)
+    assert args_of(result.plan[0]) == {'destination': 'desk', 'person': person}
+
+
+@pytest.mark.parametrize('said', [None, 'a person', 'me', 'somebody'])
+def test_anybody_is_no_argument(planner, llm, tool, tools, vocabulary, said):
+    guide = tool('GuidePerson', required=['destination'], optional=['person'])
+    llm.will_plan({'task': 'GuidePerson', 'destination': 'desk', 'person': said})
+    result = planner.plan('...', [*tools, guide], vocabulary)
+    assert args_of(result.plan[0]) == {'destination': 'desk'}
+
+
+def test_an_unknown_description_is_reported(planner, llm, tool, tools, vocabulary):
+    guide = tool('GuidePerson', required=['destination'], optional=['person'])
+    llm.will_plan({'task': 'GuidePerson', 'destination': 'desk',
+                   'person': 'wearing a brown jacket'})  # not 'wearing a green jacket'
+    result = planner.plan('...', [*tools, guide], vocabulary)
+    assert result.code == Interpret.Result.UNKNOWN_ENTITY
+    assert result.explanation == 'wearing a brown jacket'
+
+
+def test_a_text_keeps_its_words(planner, llm, tool, tools, vocabulary):
+    tell = tool('Tell', required=['question'])
+    llm.will_plan({'task': 'Tell', 'question': 'What is the time?'})
+    result = planner.plan('...', [*tools, tell], vocabulary)
+    assert args_of(result.plan[0]) == {'question': 'what is the time'}

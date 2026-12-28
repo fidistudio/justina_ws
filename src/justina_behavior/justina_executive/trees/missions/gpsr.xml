@@ -7,7 +7,7 @@
         justina_interfaces/action/RunMission "{mission: gpsr}"
 
   Try "take the coke to the desk", or "go to the fridge and then find a person in the
-  hallway". If a Task fails, she says why and leaves the rest of the plan. The
+  hallway", or "tell me how many drinks are on the white table". If a Task fails, she says why and leaves the rest of the plan. The
   language model takes a few seconds to load; with profile:=gpsr it is always ready.
 -->
 <root BTCPP_format="4" main_tree_to_execute="Gpsr">
@@ -20,6 +20,10 @@
         <PrepareSkill skill="listen" state="active"/>
         <PrepareSkill skill="interpret" state="active"/>
       </Parallel>
+      <!-- To come back with what she was asked to count. -->
+      <ForceSuccess>
+        <GetRobotPose pose="{@operator}"/>
+      </ForceSuccess>
       <SubTree ID="AskForPlan" tree="{tree}"/>
       <Say template_key="plan.confirmed"/>
       <Parallel success_count="-1" failure_count="1">

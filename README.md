@@ -255,8 +255,17 @@ is in `justina_reasoning/prompts`.
 The model writes the names as it heard them, and `llm_server` looks for them in the
 knowledge base. So an unknown place is an answer, `UNKNOWN_ENTITY` with the name in
 `explanation`, and not a trip to some other place. What she cannot do is
-`UNSUPPORTED`. Only the mode `PLAN` works so far, and giving an object to a person
-("bring me...") is not supported yet.
+`UNSUPPORTED`: giving an object to a person ("bring me...") is not supported yet.
+
+A person is a name of the knowledge base or one of the `DESCRIPTIONS` of
+`justina_reasoning/vocabulary.py`: what PerceivePeople can tell of somebody (a gesture, a
+posture or the color of the shirt). Descriptions have to be the same, because a "brown jacket"
+sounds too much like a "green jacket".
+
+With the mode `ANSWER` it answers a question or tells something, in `answer`, ready for Say. The
+prompt, `prompts/answer_system.md`, says who Justina and her team are, and gets the date and the
+time of the computer: check both before a competition. The modes `AMEND` and `EXTRACT` do
+not work yet.
 
 To try it by voice, without moving, run the `understand` mission (see Executive):
 she asks for an order, says the plan and asks if it is right (`ConfirmPlan`). With a no, she
@@ -774,11 +783,12 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan` and `RunPlan`:
 | `ReleaseSkill skill` | hands a Skill back to its profile's keep (hot, warm or cold) once no Task needs it |
 | `Say template_key slots text interrupt` | calls the Say Skill; activates it first if nobody did |
 | `Listen mode vocabulary timeout_s` | calls the Listen Skill; outputs `text`, `entity_id`, `code` |
-| `Interpret text task_schema` | calls the Interpret Skill in mode `PLAN`; outputs `plan`, `code` and `explanation`. `task_schema` is the TaskCatalog unless told otherwise |
+| `Interpret mode text task_schema` | calls the Interpret Skill; `plan` outputs `plan`, `code` and `explanation`, with the TaskCatalog as `task_schema` unless told otherwise, and `answer` outputs `answer`, for `Say` |
 | `CompilePlan plan` | checks the plan of `Interpret`; outputs `checks` and `tree`, both for `RunPlan`, and its `summary`, for `Say`, or `code` and `explanation` if it cannot be done |
-| `RunPlan tree` | runs a tree of `CompilePlan` and ends like it; `checks` only asks the knowledge base if the plan can be done |
+| `RunPlan tree` | runs a tree of `CompilePlan` and ends like it; `checks` only asks the knowledge base if the plan can be done. The plan sees the global entries of the mission, such as `{@operator}` |
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `object`, for `Pick`, `position` and `object_id` |
 | `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register` or `match`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, and `face_embedding` |
+| `NextPerson people wanted near seen` | takes the closest of `people`, from `PerceivePeople`, that fits a description or a name and is not in `seen` yet; outputs `person_id`, `position`, `count`, and `needs_asking` if only the person can tell the name |
 | `PerceivePlacement mode category size location arm_used` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category` or `free_seat`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
 | `RememberPerson person_name face_embedding role favorite_drink description` | tells the knowledge base whose face it is |
 | `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` and, for furniture, `surface` |
@@ -790,6 +800,8 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan` and `RunPlan`:
 | `Place placements arm` | leaves what a gripper holds in one of the `candidates` of `PerceivePlacement`, with the Manipulation Skill; outputs `arm_used`, `code` |
 | `IsHolding object` | succeeds if a gripper holds the object; outputs `arm_used` |
 | `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm, or of `arm_used`, and with `distance` (m) until the object is that far ahead; outputs `pose`, and `beside`, a point next to the object on the side of that arm, for `Gaze` |
+| `GetRobotPose` | outputs in `pose` where the robot is, for example to come back |
+| `FacePoint robot point distance` | outputs in `pose` where to stand to look at a point from `distance` (m); without it, the robot only turns |
 | `BackUp distance` | takes the base straight back with Nav2; fails if there is something behind |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
 
@@ -811,6 +823,28 @@ last saw the object, or its usual places. An argument with `needs_surface` is a 
 it has none, she says so before asking whether the plan is right. A plan is a
 sequence of Tasks, and stops at the first one that fails. To add a Task, write its entry in
 `tasks.yaml` and its tree, and include the tree in `trees/tasks.xml`.
+
+The Tasks with people use `GoToPerson` (`trees/subtrees/go_to_person.xml`): she goes to the place, looks
+around for somebody who fits, comes up to 1.2 m and, if the order has a name, asks "are you Alex?",
+because she does not know the faces of the people of an order. To try them with the `gpsr` mission, put a
+person where she sees it from the hallway:
+
+```bash
+ros2 run ros_gz_sim create -name person -file model://person_standing -x -4.4 -y 1.0
+```
+
+| Say | What she does |
+| --- | --- |
+| "tell me how many drinks are on the white table" | counts them and comes back to say it |
+| "how many people are standing in the hallway" | turns the head from side to side, counts each person once and comes back |
+| "what time is it" | answers there |
+| "find the person in the hallway and tell them what day it is" | looks for the person and says it |
+| "answer the question of the person in the hallway" | looks for the person, asks for the question and answers it |
+| "find Alex in the hallway and guide them to the fridge" | asks for the name, goes to the fridge, turns around and waits for Alex |
+
+For the last one, drag the person to the robot when she arrives, less than 2.5 m away; she waits for 40 s. While she
+drives she cannot see who walks behind her (the head turns 90 degrees), so she only makes sure at the
+end. When she counts, she does not see who is behind her either.
 
 Which lifecycle node is each Skill, and the VRAM its model takes, comes from
 `skills.<name>` in `justina_executive/config/executive.yaml`. The same file

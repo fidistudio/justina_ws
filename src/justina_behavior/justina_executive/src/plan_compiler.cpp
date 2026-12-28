@@ -35,11 +35,15 @@ using justina_interfaces::msg::PlannedTask;
   return arg == step.args.end() ? nullptr : &arg->value;
 }
 
-/// The ids of the knowledge base are plain, so nothing else gets into the XML.
-[[nodiscard]] bool isPlainId(std::string_view id)
+/// Ids and the words of a text are plain, so nothing else gets into the XML.
+[[nodiscard]] bool isPlain(std::string_view value, std::string_view kind)
 {
-  return !id.empty() && std::ranges::all_of(
-    id, [](unsigned char c) {return std::isalnum(c) != 0 || c == '_' || c == '-';});
+  const std::string_view others = kind == "text" ? " '" : "_-";
+  return !value.empty() && std::ranges::all_of(
+    value, [others](char c) {
+      return std::isalnum(static_cast<unsigned char>(c)) != 0 ||
+             others.find(c) != std::string_view::npos;
+    });
 }
 
 [[nodiscard]] std::optional<PlanError> checkArgs(const PlannedTask & step, const TaskSpec & task)
@@ -48,11 +52,12 @@ using justina_interfaces::msg::PlannedTask;
       return PlanError{PlanError::Kind::Malformed, step.task + ": " + reason};
     };
   for (const auto & arg : step.args) {
-    if (std::ranges::find(task.args, arg.key, &ArgSpec::name) == task.args.end()) {
+    const auto spec = std::ranges::find(task.args, arg.key, &ArgSpec::name);
+    if (spec == task.args.end()) {
       return malformed("unknown argument " + arg.key);
     }
-    if (!isPlainId(arg.value)) {
-      return malformed("'" + arg.value + "' is not an id");
+    if (!isPlain(arg.value, spec->kind)) {
+      return malformed("'" + arg.value + "' is not a " + spec->kind);
     }
   }
   for (const auto & arg : task.args) {

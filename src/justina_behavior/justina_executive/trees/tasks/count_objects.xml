@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<!--
+  Goes to a place, counts the objects of one view of it and comes back to say how many
+  there are. None is also an answer.
+-->
+<root BTCPP_format="4">
+  <include path="../subtrees/go_to_place.xml"/>
+  <include path="../subtrees/look_at_furniture.xml"/>
+  <include path="../subtrees/report.xml"/>
+
+  <BehaviorTree ID="CountObjects">
+    <Sequence>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="detect_objects" state="active"/>
+        <SubTree ID="GoToPlace" place="{location}" display_name="{name}"/>
+      </Parallel>
+      <SubTree ID="LookAtFurniture" location="{location}"/>
+      <Script code="count := 0; code := 2"/>
+      <Fallback>
+        <RetryUntilSuccessful num_attempts="2">
+          <DetectObjects queries="{object}" count="{count}" code="{code}"/>
+        </RetryUntilSuccessful>
+        <!-- NOT_FOUND: she did look. -->
+        <ScriptCondition code="code == 1"/>
+        <ForceFailure>
+          <Say template_key="look.failed"/>
+        </ForceFailure>
+      </Fallback>
+      <ReleaseSkill skill="detect_objects"/>
+      <Script code="slots := 'what=' .. object .. ';location=' .. name .. ';count=' .. count"/>
+      <SubTree ID="Report" template_key="count.result" slots="{slots}"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

@@ -10,6 +10,12 @@
   plan:
     - {task: BringObject, object: drinks, source: fridge, destination: desk}
     - {task: GoTo, location: entrance}
+- say: find Alex at the entrance and guide them to the desk
+  plan:
+    - {task: GuidePerson, person: Alex, source: entrance, destination: desk}
+- say: find the person waving in the hallway and tell them what time it is
+  plan:
+    - {task: GiveInformation, information: what time it is, person: waving, location: hallway}
 - say: take the apple from the kitchen table to the bedroom
   plan:
     - {task: BringObject, object: apple, source: kitchen table, destination: bedroom}

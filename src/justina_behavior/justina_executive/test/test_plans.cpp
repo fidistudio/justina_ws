@@ -108,6 +108,17 @@ TEST_F(Plans, RejectsWhatIsNotInTheCatalog)
   EXPECT_EQ(errorOf(planOf({{"GoTo", {}}})), malformed);
   EXPECT_EQ(errorOf(planOf({{"GoTo", {{"location", "desk"}, {"speed", "fast"}}}})), malformed);
   EXPECT_EQ(errorOf(planOf({{"GoTo", {{"location", "desk\"/><Evil a=\""}}}})), malformed);
+  EXPECT_EQ(errorOf(planOf({{"GoTo", {{"location", "the desk"}}}})), malformed);
+  EXPECT_EQ(
+    errorOf(planOf({{"GiveInformation", {{"information", "it\"/><Evil a=\""}}}})), malformed);
+}
+
+TEST_F(Plans, ATextIsAnyWords)
+{
+  const auto plan = planOf({{"GiveInformation",
+        {{"information", "what's the time"}, {"person", "waving"}}}});
+  EXPECT_EQ(errorOf(plan), std::nullopt);
+  EXPECT_EQ(say(plan), "tell the person waving this, what's the time");
 }
 
 TEST_F(Plans, AnObjectIsTakenBeforeItIsLeft)
@@ -135,4 +146,7 @@ TEST_F(Plans, AreSaidInWords)
     say(planOf({{"BringObject",
       {{"object", "chips"}, {"source", "work_desk"}, {"destination", "desk"}}}})),
     "take the chips from the work desk to the desk");
+  EXPECT_EQ(
+    say(planOf({{"GuidePerson", {{"person", "wearing_red"}, {"destination", "entrance"}}}})),
+    "guide the person wearing red to the entrance");
 }

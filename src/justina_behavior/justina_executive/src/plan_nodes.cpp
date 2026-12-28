@@ -100,7 +100,8 @@ BT::NodeStatus RunPlan::onStart()
   if (!xml) {
     throw BT::RuntimeError{"RunPlan: ", xml.error()};
   }
-  m_tree = m_factory.createTreeFromText(*xml);
+  // Its parent is the mission, so {@operator} means the same in both.
+  m_tree = m_factory.createTreeFromText(*xml, BT::Blackboard::create(config().blackboard));
   return onRunning();
 }
 

@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<!--
+  Looks for a person, asks for the question and answers it. person="" is anybody, and
+  location="" where she already is.
+-->
+<root BTCPP_format="4">
+  <include path="../subtrees/answer.xml"/>
+  <include path="../subtrees/go_to_person.xml"/>
+
+  <BehaviorTree ID="AnswerQuestion">
+    <Sequence>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="interpret" state="active"/>
+        <SubTree ID="GoToPerson" person="{person}" location="{location}"
+                 person_id="{person_id}" position="{position}"/>
+      </Parallel>
+      <PrepareSkill skill="listen" state="active"/>
+      <Parallel success_count="1" failure_count="1">
+        <Sequence>
+          <SubTree ID="AskQuestion" question="{question}"/>
+          <SubTree ID="Answer" question="{question}"/>
+        </Sequence>
+        <SubTree ID="KeepLooking" person_id="{person_id}"/>
+      </Parallel>
+      <ReleaseSkill skill="perceive_people"/>
+      <ReleaseSkill skill="listen"/>
+      <ReleaseSkill skill="interpret"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="AskQuestion">
+    <Sequence>
+      <Say template_key="ask.question"/>
+      <RetryUntilSuccessful num_attempts="3">
+        <Fallback>
+          <Listen mode="free_text" min_silence_ms="1200" max_utterance_s="20"
+                  text="{question}"/>
+          <ForceFailure>
+            <Say template_key="ask.repeat"/>
+          </ForceFailure>
+        </Fallback>
+      </RetryUntilSuccessful>
+    </Sequence>
+  </BehaviorTree>
+</root>

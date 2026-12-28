@@ -39,10 +39,12 @@ InterpretAction::InterpretAction(
 BT::PortsList InterpretAction::providedPorts()
 {
   return providedBasicPorts({
+      BT::InputPort<std::string>("mode", "plan", "plan or answer"),
       BT::InputPort<std::string>("text", "What the person said"),
       BT::InputPort<std::string>(
-        "task_schema", "{@task_schema}", "The enabled Tasks, as TaskCatalog writes them"),
+        "task_schema", "{@task_schema}", "plan: the enabled Tasks, as TaskCatalog writes them"),
       BT::OutputPort<std::vector<PlannedTask>>("plan", "The Tasks to do, in order"),
+      BT::OutputPort<std::string>("answer", "answer: the sentences to say"),
       BT::OutputPort<std::string>("explanation", "What it could not do or does not know"),
       BT::OutputPort<std::uint8_t>(
         "code", "Interpret result code: 0 OK, 1 UNSUPPORTED, 2 UNKNOWN_ENTITY, 3 PARSE_ERROR"),
@@ -51,15 +53,23 @@ BT::PortsList InterpretAction::providedPorts()
 
 bool InterpretAction::setGoal(Goal & goal)
 {
+  const auto mode = getInput<std::string>("mode").value_or("");
   const auto text = getInput<std::string>("text");
+  if (!text || (mode != "plan" && mode != "answer")) {
+    RCLCPP_ERROR(logger(), "%s: it needs a text, and mode plan or answer", name().c_str());
+    return false;
+  }
+  goal.text = *text;
+  if (mode == "answer") {
+    goal.mode = Goal::ANSWER;
+    return true;
+  }
   const auto schema = getInput<std::string>("task_schema");
-  if (!text || !schema) {
-    RCLCPP_ERROR(
-      logger(), "%s: %s", name().c_str(), (!text ? text.error() : schema.error()).c_str());
+  if (!schema) {
+    RCLCPP_ERROR(logger(), "%s: %s", name().c_str(), schema.error().c_str());
     return false;
   }
   goal.mode = Goal::PLAN;
-  goal.text = *text;
   goal.task_schema_json = *schema;
   return true;
 }
@@ -68,6 +78,7 @@ BT::NodeStatus InterpretAction::onResultReceived(const WrappedResult & result)
 {
   const auto & answer = *result.result;
   setOutput("plan", answer.plan);
+  setOutput("answer", answer.answer);
   setOutput("explanation", answer.explanation);
   setOutput("code", answer.code);
   if (answer.code != Interpret::Result::OK) {

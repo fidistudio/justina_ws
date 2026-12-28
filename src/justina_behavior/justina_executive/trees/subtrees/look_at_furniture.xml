@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!--
+  Points the head at the surface of the furniture in front of her, where the objects are:
+
+    <include path="../subtrees/look_at_furniture.xml"/>
+    ...
+    <SubTree ID="LookAtFurniture" location="white_table"/>
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="LookAtFurniture">
+    <Fallback>
+      <Sequence>
+        <ResolveLocation spoken="{location}" surface="{surface}"/>
+        <Gaze mode="look_at_point" point="{surface}"/>
+      </Sequence>
+      <!-- Without a surface, or if the head does not get there: ahead and down. -->
+      <ForceSuccess>
+        <Gaze mode="fixed" pan="0.0" tilt="-0.4"/>
+      </ForceSuccess>
+    </Fallback>
+  </BehaviorTree>
+</root>

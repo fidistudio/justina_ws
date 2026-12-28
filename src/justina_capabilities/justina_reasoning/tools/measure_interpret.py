@@ -69,11 +69,13 @@ def main() -> None:
 
 
 def measure(backend, orders, tools, vocabulary, min_similarity) -> None:
+    texts = {arg for tool in tools for arg, spec in tool['parameters']['properties'].items()
+             if spec['kind'] == 'text'}  # any words will do
     planner = Planner(backend, _PACKAGE / 'prompts', min_similarity)
     print(f'{backend.description}, {len(orders)} orders')
     hits, seconds = 0, []
     for order in orders:
-        got = describe(planner.plan(order['say'], tools, vocabulary))
+        got = describe(planner.plan(order['say'], tools, vocabulary), texts)
         expected = describe_expected(order)
         seconds.append(planner.last_generation.seconds)
         hits += got == expected
@@ -85,9 +87,10 @@ def measure(backend, orders, tools, vocabulary, min_similarity) -> None:
     print(f'VRAM: {used_vram(backend.pid)}')
 
 
-def describe(result: Interpret.Result) -> str:
+def describe(result: Interpret.Result, texts: set[str]) -> str:
     if result.code == Interpret.Result.OK:
-        return '; '.join(' '.join([task.task, *(f'{arg.key}={arg.value}' for arg in task.args)])
+        return '; '.join(' '.join([task.task, *(f'{arg.key}={arg.value}' for arg in task.args
+                                                if arg.key not in texts)])
                          for task in result.plan)
     if result.code == Interpret.Result.UNKNOWN_ENTITY:
         return f'unknown {result.explanation}'
@@ -122,7 +125,9 @@ def read_vocabulary(arena_file: Path) -> dict[str, tuple[Entity, ...]]:
                      for item in arena[kind])
 
     categories = sorted({item['category'] for item in arena['objects']})
-    return {'location': entities('locations') + entities('rooms'),
+    people = tuple(Entity(name, (name,)) for name in arena['person_names'])
+    return {'person': people,
+            'location': entities('locations') + entities('rooms'),
             'object': entities('objects') + tuple(Entity(name, (name,)) for name in categories)}
 
 

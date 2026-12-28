@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!--
+  Answers a question out loud. interpret has to be active:
+
+    <include path="../subtrees/answer.xml"/>
+    ...
+    <SubTree ID="Answer" question="what day it is"/>
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="Answer">
+    <Fallback>
+      <Sequence>
+        <Interpret mode="answer" text="{question}" answer="{answer}"/>
+        <Say text="{answer}"/>
+      </Sequence>
+      <ForceFailure>
+        <Say template_key="answer.failed"/>
+      </ForceFailure>
+    </Fallback>
+  </BehaviorTree>
+</root>

@@ -16,18 +16,22 @@
 #include "justina_bt_nodes/register_nodes.hpp"
 
 #include <functional>
+#include <memory>
 
 #include "behaviortree_ros2/ros_node_params.hpp"
 #include "justina_bt_nodes/back_up_action.hpp"
 #include "justina_bt_nodes/detect_objects_action.hpp"
 #include "justina_bt_nodes/face_object.hpp"
+#include "justina_bt_nodes/face_point.hpp"
 #include "justina_bt_nodes/gaze_action.hpp"
+#include "justina_bt_nodes/get_robot_pose.hpp"
 #include "justina_bt_nodes/get_search_plan.hpp"
 #include "justina_bt_nodes/interpret_action.hpp"
 #include "justina_bt_nodes/is_holding.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/move_to_named_pose_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
+#include "justina_bt_nodes/next_person.hpp"
 #include "justina_bt_nodes/perceive_people_action.hpp"
 #include "justina_bt_nodes/perceive_placement_action.hpp"
 #include "justina_bt_nodes/pick_action.hpp"
@@ -38,9 +42,29 @@
 #include "justina_bt_nodes/resolve_location.hpp"
 #include "justina_bt_nodes/say_action.hpp"
 #include "justina_bt_nodes/update_object.hpp"
+#include "tf2_ros/buffer.hpp"
+#include "tf2_ros/transform_listener.hpp"
 
 namespace justina_bt_nodes
 {
+
+namespace
+{
+
+/// One buffer for every GetRobotPose; the listener fills it while the node spins.
+struct Tf
+{
+  explicit Tf(rclcpp::Node & node)
+  : buffer{node.get_clock()},
+    listener{buffer, tf2_ros::TransformListener::RequiredInterfaces{node}, false}
+  {
+  }
+
+  tf2_ros::Buffer buffer;
+  tf2_ros::TransformListener listener;
+};
+
+}  // namespace
 
 void registerNodes(
   BT::BehaviorTreeFactory & factory, const std::shared_ptr<rclcpp::Node> & node,
@@ -50,6 +74,11 @@ void registerNodes(
   // registry goes through std::ref. RosNodeParams names the default action;
   // a tree can change it with the action_name port.
   factory.registerNodeType<FaceObject>("FaceObject");
+  factory.registerNodeType<FacePoint>("FacePoint");
+  factory.registerNodeType<NextPerson>("NextPerson");
+  const auto tf = std::make_shared<Tf>(*node);
+  factory.registerNodeType<GetRobotPose>(
+    "GetRobotPose", std::shared_ptr<const tf2_ros::Buffer>{tf, &tf->buffer});
   factory.registerNodeType<PrepareSkill>("PrepareSkill", std::ref(registry));
   factory.registerNodeType<ReleaseSkill>("ReleaseSkill", std::ref(registry));
   factory.registerNodeType<SayAction>(

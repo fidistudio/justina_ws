@@ -17,11 +17,14 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <tuple>
 #include <variant>
+#include <vector>
 
 #include "behaviortree_cpp/bt_factory.h"
 #include "justina_bt_nodes/register_nodes.hpp"
@@ -29,6 +32,8 @@
 #include "justina_executive/plan_compiler.hpp"
 #include "justina_executive/plan_nodes.hpp"
 #include "justina_executive/task_catalog.hpp"
+#include "geometry_msgs/msg/pose_stamped.hpp"
+#include "justina_interfaces/msg/person.hpp"
 #include "nlohmann/json.hpp"
 #include "rclcpp/rclcpp.hpp"
 
@@ -88,7 +93,9 @@ TEST_F(Missions, EveryTaskBuilds)
         auto & arg = plan[0].args.emplace_back();
         arg.key = key;
         arg.value = value;
-        std::ranges::replace(arg.value, ' ', '_');
+        if (task["parameters"]["properties"][key]["kind"] != "text") {
+          std::ranges::replace(arg.value, ' ', '_');  // as an id
+        }
       }
       const auto compiled = m_compiler.compile(plan);
       const auto * trees = std::get_if<justina_executive::CompiledPlan>(&compiled);
@@ -112,6 +119,20 @@ TEST_F(Missions, RunPlanEndsLikeItsTree)
     };
   EXPECT_EQ(run("AlwaysSuccess"), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(run("AlwaysFailure"), BT::NodeStatus::FAILURE);
+}
+
+TEST_F(Missions, APlanSeesTheGlobalsOfTheMission)
+{
+  auto blackboard = BT::Blackboard::create();
+  blackboard->set("place", std::string{"entrance"});
+  blackboard->set(
+    "tree", std::string{"<root BTCPP_format=\"4\"><BehaviorTree ID=\"Plan\">"
+      "<ScriptCondition code=\"@place == 'entrance'\"/></BehaviorTree></root>"});
+  EXPECT_EQ(
+    m_factory.createTreeFromText(
+      "<root BTCPP_format=\"4\"><BehaviorTree ID=\"Main\">"
+      "<RunPlan tree=\"{tree}\"/></BehaviorTree></root>", blackboard).tickWhileRunning(),
+    BT::NodeStatus::SUCCESS);
 }
 
 /// ConfirmPlan with the answers given: "yes", "no" or "" (neither of them).
@@ -253,4 +274,151 @@ TEST_F(FindObject, OnlyLooksWhereThePersonSaid)
   m_location = "shelf";
   EXPECT_EQ(run(0), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(m_trips, 1);
+}
+
+/// The Tasks with people, without Skills. PerceivePeople answers what the test says and
+/// the rest works; the test reads what she says.
+class PeopleTasks : public Missions
+{
+protected:
+  using Person = justina_interfaces::msg::Person;
+
+  PeopleTasks()
+  {
+    m_blackboard->set("operator", geometry_msgs::msg::PoseStamped{});
+    for (const auto * node :
+      {"PrepareSkill", "ReleaseSkill", "Gaze", "MoveToNamedPose", "NavigateTo", "Sleep"})
+    {
+      m_factory.addSubstitutionRule("*" + std::string{node} + "*", BT::TestNodeConfig{});
+    }
+    BT::TestNodeConfig resolve;
+    resolve.success_script = "display_name := 'hallway'";
+    m_factory.addSubstitutionRule("*ResolveLocation*", resolve);
+
+    replace(
+      "GetRobotPose", {BT::OutputPort<geometry_msgs::msg::PoseStamped>("pose")},
+      [](BT::TreeNode & self) {
+        geometry_msgs::msg::PoseStamped pose;
+        pose.header.frame_id = "map";
+        self.setOutput("pose", pose);
+        return BT::NodeStatus::SUCCESS;
+      });
+    replace(
+      "PerceivePeople",
+      {BT::InputPort<std::string>("mode"), BT::InputPort<float>("timeout_s"),
+        BT::InputPort<bool>("want_attributes"), BT::OutputPort<std::string>("person_id"),
+        BT::OutputPort<std::vector<Person>>("people"), BT::OutputPort<std::uint8_t>("code")},
+      [this](BT::TreeNode & self) {
+        const auto people = m_see(m_looks++);
+        self.setOutput("people", people);
+        if (m_hasCamera) {
+          self.setOutput("code", static_cast<std::uint8_t>(people.empty() ? 1 : 0));
+        }
+        return people.empty() ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
+      });
+    replace(
+      "Say",
+      {BT::InputPort<std::string>("template_key"), BT::InputPort<std::string>("slots"),
+        BT::InputPort<std::string>("text")},
+      [this](BT::TreeNode & self) {
+        const auto key = self.getInput<std::string>("template_key").value_or("");
+        m_said.push_back(key + '|' + self.getInput<std::string>("slots").value_or(""));
+        return BT::NodeStatus::SUCCESS;
+      });
+    replace(
+      "Listen",
+      {BT::InputPort<std::string>("mode"), BT::OutputPort<std::string>("entity_id"),
+        BT::InputPort<int>("min_silence_ms"), BT::InputPort<float>("max_utterance_s"),
+        BT::OutputPort<std::string>("text")},
+      [this](BT::TreeNode & self) {
+        self.setOutput("entity_id", std::string{++m_questions == m_yesTo ? "yes" : "no"});
+        return BT::NodeStatus::SUCCESS;
+      });
+  }
+
+  static Person personAt(double x, std::uint8_t gesture = Person::GESTURE_NONE)
+  {
+    Person person;
+    person.pose.header.frame_id = "map";
+    person.pose.pose.position.x = x;
+    person.gesture = gesture;
+    return person;
+  }
+
+  BT::NodeStatus run(const std::string & task)
+  {
+    return m_factory.createTreeFromText(
+      "<root BTCPP_format=\"4\" main_tree_to_execute=\"Plan\"><include path=\"" +
+      (std::filesystem::path{MISSIONS_DIR} / "../tasks.xml").string() +
+      "\"/><BehaviorTree ID=\"Plan\"><SubTree " + task + "/></BehaviorTree></root>",
+      m_blackboard).tickWhileRunning();
+  }
+
+  std::function<std::vector<Person>(int)> m_see;  // what she sees in each look, from 0
+  bool m_hasCamera{true};
+  int m_yesTo{0};  // which question gets a yes; 0 is none
+  int m_questions{0};
+  std::vector<std::string> m_said;
+
+private:
+  void replace(
+    const std::string & name, const BT::PortsList & ports,
+    const BT::SimpleActionNode::TickFunctor & tick)
+  {
+    m_factory.unregisterBuilder(name);
+    m_factory.registerSimpleAction(name, tick, ports);
+  }
+
+  BT::Blackboard::Ptr m_blackboard{BT::Blackboard::create()};
+  int m_looks{0};
+};
+
+TEST_F(PeopleTasks, CountsEachPersonOnce)
+{
+  m_see = [](int look) {
+      return look < 6 ? std::vector{personAt(2.0), personAt(3.0)} :
+             std::vector{personAt(3.1), personAt(5.0)};
+    };
+  EXPECT_EQ(
+    run("ID=\"CountPeople\" description=\"\" location=\"hallway\""), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_said.back(), "count.result|what=people ;location=hallway;count=3");
+}
+
+TEST_F(PeopleTasks, CountsOnlyWhoFits)
+{
+  m_see = [](int) {return std::vector{personAt(2.0), personAt(3.0, Person::GESTURE_WAVING)};};
+  EXPECT_EQ(
+    run("ID=\"CountPeople\" description=\"waving\" location=\"hallway\""),
+    BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_said.back(), "count.result|what=people waving;location=hallway;count=1");
+}
+
+TEST_F(PeopleTasks, NobodyIsAnAnswerButNoCameraIsNot)
+{
+  const std::string count{"ID=\"CountPeople\" description=\"\" location=\"hallway\""};
+  m_see = [](int) {return std::vector<Person>{};};
+  EXPECT_EQ(run(count), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_said.back(), "count.result|what=people ;location=hallway;count=0");
+  m_hasCamera = false;
+  EXPECT_EQ(run(count), BT::NodeStatus::FAILURE);
+  EXPECT_EQ(m_said.back(), "look.failed|");
+}
+
+TEST_F(PeopleTasks, AsksEachPersonForTheName)
+{
+  m_see = [](int) {return std::vector{personAt(2.0), personAt(3.0)};};
+  m_yesTo = 2;
+  EXPECT_EQ(
+    run("ID=\"FindPerson\" person=\"Alex\" location=\"hallway\""), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_questions, 2);
+  EXPECT_EQ(m_said.back(), "person.found|");
+}
+
+TEST_F(PeopleTasks, ArrivesOnlyWithThePerson)
+{
+  const std::string guide{
+    "ID=\"GuidePerson\" person=\"\" source=\"\" destination=\"hallway\""};
+  m_see = [](int) {return std::vector{personAt(2.0)};};
+  EXPECT_EQ(run(guide), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_said.back(), "guide.arrived|location=hallway");
 }
