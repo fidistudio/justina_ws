@@ -35,7 +35,8 @@
             <SubTree ID="LookForPerson" person="{person}" seen="{seen}"
                      person_id="{person_id}" position="{position}"
                      needs_asking="{needs_asking}" _onFailure="is_anybody_left := false"/>
-            <SubTree ID="ApproachPerson" person_id="{person_id}" position="{position}"/>
+            <SubTree ID="ApproachPerson" position="{position}"/>
+            <SubTree ID="FindAgain" person_id="{person_id}" position="{position}"/>
             <SubTree ID="AskIfIsIt" _skipIf="!needs_asking" person="{person}"
                      person_id="{person_id}"/>
           </Sequence>
@@ -67,16 +68,43 @@
     </Parallel>
   </BehaviorTree>
 
-  <!-- To where they can talk. If there is no way, she talks from where she is. -->
+  <!-- To where they can talk. If there is no way, she turns to the person and talks from
+       where she is. On the way the head looks at the path, not at the face: the laser does
+       not see the top of a table. -->
   <BehaviorTree ID="ApproachPerson">
     <ForceSuccess>
       <Sequence>
         <GetRobotPose pose="{robot}"/>
         <FacePoint robot="{robot}" point="{position}" distance="1.2" pose="{goal}"/>
-        <Parallel success_count="1" failure_count="1">
-          <SubTree ID="Drive" goal="{goal}" distance="{distance}"/>
-          <SubTree ID="KeepLooking" person_id="{person_id}"/>
-        </Parallel>
+        <Fallback>
+          <SubTree ID="Navigate" goal="{goal}"/>
+          <Sequence>
+            <GetRobotPose pose="{robot}"/>
+            <FacePoint robot="{robot}" point="{position}" pose="{goal}"/>
+            <NavigateTo goal="{goal}"/>
+          </Sequence>
+        </Fallback>
+      </Sequence>
+    </ForceSuccess>
+  </BehaviorTree>
+
+  <!-- Whoever is where the person was is the person: the number of the track is another one
+       after losing sight for 3 s. It never fails. -->
+  <BehaviorTree ID="FindAgain">
+    <ForceSuccess>
+      <Sequence>
+        <ForceSuccess>
+          <Gaze mode="look_at_point" point="{position}"/>
+        </ForceSuccess>
+        <GetRobotPose pose="{robot}"/>
+        <FacePoint robot="{robot}" point="{position}" distance="0.0" pose="{there}"/>
+        <RetryUntilSuccessful num_attempts="3">
+          <Sequence>
+            <PerceivePeople mode="find" timeout_s="1" people="{people}"/>
+            <NextPerson people="{people}" near="{there}" max_distance="1.0"
+                        person_id="{person_id}"/>
+          </Sequence>
+        </RetryUntilSuccessful>
       </Sequence>
     </ForceSuccess>
   </BehaviorTree>

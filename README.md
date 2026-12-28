@@ -833,7 +833,9 @@ sequence of Tasks, and stops at the first one that fails. To add a Task, write i
 
 The Tasks with people use `GoToPerson` (`trees/subtrees/go_to_person.xml`): she goes to the place, looks
 around for somebody who fits, comes up to 1.2 m and, if the order has a name, asks "are you Alex?",
-because she does not know the faces of the people of an order. To try them with the `gpsr` mission, put a
+because she does not know the faces of the people of an order. On the way she looks at the path and not
+at the face, to see the tables; if she cannot get there, she turns to the person and talks from where she
+is. To try them with the `gpsr` mission, put a
 person where she sees it from the hallway:
 
 ```bash
