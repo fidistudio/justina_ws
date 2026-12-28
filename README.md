@@ -299,9 +299,15 @@ navigation poses `[x, y, yaw]` in the map. The poses of `biorobotics_lab` were
 picked on `maps/biorobotics_lab`; after a new map, check them in RViz and
 edit the YAML. In a competition this file is rewritten in the Setup Days.
 
+A room, such as the kitchen, has `search_poses`, where she stands to look at the whole room, and
+each place says in which `room` it is. A room may be `part_of` another. The lab is a single open
+room, so `biorobotics_lab.yaml` splits it into a kitchen, a living room, an office and a bedroom, as in
+the arena of the competition, and its furniture plays the one of a home. "Go to the lab" takes her to the
+search pose of the whole lab.
+
 To take or leave objects on a piece of furniture it also needs a `surface`: a point
 `[x, y, z]` on top of it, less than 35 cm from the edge and in front of the navigation pose
-(Publish Point in RViz). Today the white table and the two desks have one.
+(Publish Point in RViz). The tables and the desks have one; the shelves and the fridge do not.
 `usual_locations`, of a category or of one object, says where to look for it when nobody says
 where it is.
 

@@ -56,7 +56,8 @@ BT::NodeStatus ResolveLocation::onResponseReceived(const Response::SharedPtr & r
 {
   if (response->code != Response::OK || response->nav_poses.empty()) {
     RCLCPP_WARN(
-      logger(), "%s: the knowledge base does not know '%s'", name().c_str(),
+      logger(), "%s: the knowledge base has no %s called '%s'", name().c_str(),
+      getInput<std::string>("kind").value_or("location").c_str(),
       getInput<std::string>("spoken").value_or("").c_str());
     return BT::NodeStatus::FAILURE;
   }

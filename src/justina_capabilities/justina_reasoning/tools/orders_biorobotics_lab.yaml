@@ -21,6 +21,12 @@
   plan: [{task: GoTo, location: hallway}]
 - say: go back to the laboratory
   plan: [{task: GoTo, location: lab}]
+- say: go to the living room
+  plan: [{task: GoTo, location: living_room}]
+- say: could you go to the study
+  plan: [{task: GoTo, location: office}]
+- say: find the water on the nightstand
+  plan: [{task: FindObject, object: water, location: bedside_table}]
 - say: look for the coke on the white table
   plan: [{task: FindObject, object: coke, location: white_table}]
 - say: "is there any water in the fridge?"
@@ -65,6 +71,8 @@
   plan: [{task: BringObject, object: coke, source: desk, destination: shelf}]
 - say: place something to drink on the white table
   plan: [{task: BringObject, object: drinks, destination: white_table}]
+- say: bring the chips from the kitchen counter to the dining table
+  plan: [{task: BringObject, object: chips, source: work_desk, destination: dining_table}]
 
 # Several steps
 - say: go to the shelf and look for the coke

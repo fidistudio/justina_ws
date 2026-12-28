@@ -62,6 +62,13 @@ TEST(LoadArena, RejectsALocationInAnUnknownRoom)
   EXPECT_THROW(static_cast<void>(jk::loadArena("no_such_file.yaml")), std::runtime_error);
 }
 
+TEST(LoadArena, RejectsARoomThatIsPartOfItself)
+{
+  EXPECT_THROW(
+    static_cast<void>(jk::loadArena(std::filesystem::path{TEST_DIR} / "nested_room.yaml")),
+    std::runtime_error);
+}
+
 TEST(LoadArena, RejectsAnUnknownUsualLocation)
 {
   EXPECT_THROW(
@@ -86,6 +93,18 @@ TEST(WorldStateService, ResolvesARoomToItsSearchPoses)
   ASSERT_TRUE(room);
   EXPECT_EQ(room->entityId, "lab");
   EXPECT_FALSE(room->navPoses.empty());
+}
+
+// People say one name for a room or a place, and "location" is asked first.
+TEST(WorldStateService, ARoomAndALocationNeverShareAName)
+{
+  const auto world = labWorld();
+  for (const auto & room : world.vocabulary(jk::Kind::Rooms)) {
+    EXPECT_FALSE(world.resolve(jk::Kind::Locations, room.id)) << room.id;
+    for (const auto & alias : room.aliases) {
+      EXPECT_FALSE(world.resolve(jk::Kind::Locations, alias)) << alias;
+    }
+  }
 }
 
 TEST(WorldStateService, UnknownNamesAreNotFound)
@@ -116,17 +135,18 @@ TEST(WorldStateService, AnObjectIsWhereItsCategoryUnlessItHasItsOwnPlace)
   EXPECT_EQ(world.searchPlan("a drink", ""), std::nullopt);
   EXPECT_EQ(world.searchPlan("drink", "the lab"), (Places{"fridge", "white_table"}));
   EXPECT_EQ(world.searchPlan("banana", ""), std::nullopt);
-  EXPECT_EQ(world.searchPlan("coke", "kitchen"), std::nullopt);
+  EXPECT_EQ(world.searchPlan("coke", "bathroom"), std::nullopt);
 }
 
 TEST(WorldStateService, ASearchPlanStaysInTheRoom)
 {
   auto arena = jk::loadArena(std::filesystem::path{ARENAS_DIR} / "biorobotics_lab.yaml");
-  arena.rooms.emplace_back().id = "kitchen";
-  std::ranges::find(arena.locations, "fridge", &jk::Location::id)->roomId = "kitchen";
   arena.categories.at(0).usualLocationIds = {"white_table", "fridge"};
   const jk::WorldStateService world{std::move(arena)};
-  EXPECT_EQ(world.searchPlan("coke", "kitchen"), std::vector<std::string>{"fridge"});
+  using Places = std::vector<std::string>;
+  EXPECT_EQ(world.searchPlan("coke", "kitchen"), Places{"fridge"});
+  EXPECT_EQ(world.searchPlan("coke", "bedroom"), Places{});
+  EXPECT_EQ(world.searchPlan("coke", "lab"), (Places{"white_table", "fridge"}));
 }
 
 TEST(WorldStateService, DrinksAreTheObjectsOfTheDrinksCategory)

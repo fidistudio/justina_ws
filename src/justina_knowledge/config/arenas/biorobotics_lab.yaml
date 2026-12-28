@@ -9,6 +9,17 @@
 # surface is a point [x, y, z] on top of the furniture, where the robot takes and
 # leaves objects: less than 35 cm from the edge, in front of the nav_pose. A
 # place without it is only a place to go.
+#
+# The lab is one open room. To rehearse the tests of RoboCup@Home it plays a home
+# with the four rooms that the rulebook asks for (3.2.1), and its furniture the
+# one of a home; the comment of each piece says which one it is:
+#
+#   living_room | kitchen       roughly y > 0, from the door (x = -5) to the fridge
+#   ------------+-----------
+#   office      | bedroom       roughly y < 0
+#
+# search_poses are where to stand to look at the whole room. part_of is the room that
+# contains it: what is in the kitchen is also in the lab.
 frame_id: map
 
 rooms:
@@ -17,6 +28,28 @@ rooms:
     aliases: [laboratory, biorobotics lab, robotics lab]
     search_poses:
       - [-0.5, 0.0, 3.1416]
+  - id: kitchen
+    display_name: kitchen
+    part_of: lab
+    search_poses:
+      - [1.3, 1.45, 0.0]
+  - id: living_room
+    display_name: living room
+    aliases: [lounge, sitting room]
+    part_of: lab
+    search_poses:
+      - [-0.6, 1.2, 3.1416]
+  - id: office
+    display_name: office
+    aliases: [study, study room]
+    part_of: lab
+    search_poses:
+      - [-0.5, -1.2, 3.1416]
+  - id: bedroom
+    display_name: bedroom
+    part_of: lab
+    search_poses:
+      - [0.4, -1.2, 0.0]
 
 locations:
   - id: hallway
@@ -29,14 +62,45 @@ locations:
   - id: fridge
     display_name: fridge
     aliases: [refrigerator]
-    room: lab
+    room: kitchen
     class: appliance
     nav_poses:
       - [3.8, 1.7, 1.5708]
+  - id: dining_table # the table next to the low wall, on the side of the fridge
+    display_name: dining table
+    aliases: [kitchen table, dinner table]
+    room: kitchen
+    class: table
+    nav_poses:
+      - [2.05, 1.08, -1.5708]
+    surface: [2.05, 0.5, 0.75]
+  - id: cabinet # the long shelf next to the fridge
+    display_name: cabinet
+    aliases: [kitchen cabinet, pantry, cupboard]
+    room: kitchen
+    class: shelf
+    nav_poses:
+      - [2.24, 1.6, 1.5708]
+  - id: coffee_table # the table in the middle, on the side of the door
+    display_name: coffee table
+    aliases: [living room table]
+    room: living_room
+    class: table
+    nav_poses:
+      - [-2.02, 0.56, -1.5708]
+    surface: [-2.02, -0.02, 0.75]
+  - id: tv_stand # the table between the filing cabinet and the long shelf
+    display_name: TV stand
+    aliases: [television stand, tv table]
+    room: living_room
+    class: table
+    nav_poses:
+      - [0.04, 1.47, 1.5708]
+    surface: [0.04, 2.04, 0.75]
   - id: white_table
     display_name: white table
     aliases: [table]
-    room: lab
+    room: office
     class: table
     nav_poses:
       - [-0.63, -1.5, -1.5708]
@@ -44,23 +108,38 @@ locations:
   - id: desk
     display_name: computer desk
     aliases: [pc desk, computer]
-    room: lab
+    room: office
     class: table
     nav_poses:
       - [-1.77, -1.68, -1.5708]
     surface: [-1.77, -2.15, 0.75]
   - id: work_desk
     display_name: work desk
-    aliases: [drawer desk]
-    room: lab
+    aliases: [drawer desk, counter, kitchen counter]
+    room: kitchen
     class: table
     nav_poses:
       - [3.88, 0.27, 0.0] # 41 cm to the edge, for the chips to pass over it
     surface: [4.45, 0.27, 0.75]
+  - id: bedside_table # the desk between the white table and the shelf
+    display_name: bedside table
+    aliases: [nightstand, night table]
+    room: bedroom
+    class: table
+    nav_poses:
+      - [0.5, -1.48, -1.5708]
+    surface: [0.5, -2.05, 0.76]
+  - id: locker # the red locker
+    display_name: locker
+    aliases: [red locker, wardrobe, closet]
+    room: bedroom
+    class: shelf
+    nav_poses:
+      - [2.09, -1.4, -1.5708]
   - id: shelf
     display_name: shelf
     aliases: [bookshelf, shelves]
-    room: lab
+    room: bedroom
     class: shelf
     nav_poses:
       - [1.44, -1.4, -1.5708]

@@ -53,6 +53,13 @@ bool contains(const std::vector<std::string> & ids, const std::string & id)
   return std::ranges::find(ids, id) != ids.end();
 }
 
+// Whether a room is the other one or a part of it.
+bool isInside(const std::vector<Room> & rooms, const std::string & roomId, const Room & whole)
+{
+  const auto room = std::ranges::find(rooms, roomId, &Room::id);
+  return room->id == whole.id || room->partOfId == whole.id;
+}
+
 Resolution resolution(
   const Entity & entity, std::vector<Pose2D> navPoses = {},
   std::optional<Point3D> surface = std::nullopt)
@@ -190,8 +197,9 @@ std::optional<std::vector<std::string>> WorldStateService::searchPlan(
   std::vector<std::string> places;
   const auto add = [&](const std::string & id) {
       const auto location = std::ranges::find(m_arena.locations, id, &Location::id);
-      const bool isUseful = (onlyRoom == nullptr || location->roomId == onlyRoom->id) &&
-        (!needsSurface || location->surface);
+      const bool isInRoom =
+        onlyRoom == nullptr || isInside(m_arena.rooms, location->roomId, *onlyRoom);
+      const bool isUseful = isInRoom && (!needsSurface || location->surface);
       if (isUseful && !contains(places, id)) {
         places.push_back(id);
       }

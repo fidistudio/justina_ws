@@ -1,7 +1,7 @@
 # knowledge/search_plan: where to look for an object, best place first: where it was last
 # seen, and then where it usually is.
 string object_or_category
-string room                          # optional: only places in this room
+string room                          # optional: only places in this room and its parts
 bool needs_surface                   # only places where she can take it
 ---
 uint8 OK=0

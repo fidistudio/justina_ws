@@ -1,0 +1,4 @@
+# A room that is part of itself: loadArena must refuse it.
+rooms:
+  - id: lab
+    part_of: lab
