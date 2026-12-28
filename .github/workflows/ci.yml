@@ -44,7 +44,8 @@ jobs:
       - name: Test
         run: |
           source "$UNDERLAY/install/setup.bash"
-          colcon test --event-handlers console_cohesion+
+          # One package at a time: their nodes would hear each other.
+          colcon test --executor sequential --event-handlers console_cohesion+
           colcon test-result --verbose
 
       - name: Keep the test logs

@@ -3,18 +3,18 @@
   Takes what a gripper holds to a piece of furniture, and leaves it there in any
   free place that the arm reaches:
 
-    <include path="../subtrees/place_object.xml"/>
+    <include path="../subtrees/put_down.xml"/>
     ...
     <SubTree ID="CarryTo" goal="{place}"/>
-    <SubTree ID="PlaceObject" place="{place}" surface="-1.77;-2.15;0.75"
+    <SubTree ID="PutDown" place="{place}" surface="-1.77;-2.15;0.75"
              arm_used="{arm_used}"/>
 
   CarryTo is Navigate, with its same pose, but with less than 2 m left the torso
   goes up, even if it was still going down, and the arm holds the object against
-  the body (pose carry). On a way of less than 2 m the torso stays up. In front of the table there is
-  no room to do it: the object would meet the edge.
+  the body (pose carry). On a way of less than 2 m the torso stays up. In front
+  of the table there is no room to do it: the object would meet the edge.
 
-  PlaceObject looks for room in front of that arm once it has stopped, because from
+  PutDown looks for room in front of that arm once it has stopped, because from
   afar other furniture may look free. surface is where to look, a point x;y;z of the
   map, place is the pose of the furniture and arm_used the arm that holds the object,
   from Pick. perceive_placement has to be active.
@@ -28,7 +28,7 @@
 
   The arm goes and comes back close to the body. If it left the object and
   something is in the way of folding, the head looks at that side, and only then
-  the arm opens. If PlaceObject fails, the gripper usually still holds the object:
+  the arm opens. If PutDown fails, the gripper usually still holds the object:
   /manipulation/status says so.
 -->
 <root BTCPP_format="4">
@@ -51,7 +51,7 @@
     </Sequence>
   </BehaviorTree>
 
-  <BehaviorTree ID="PlaceObject">
+  <BehaviorTree ID="PutDown">
     <Fallback>
       <SubTree ID="LookAndPlace" _autoremap="true"/>
       <RetryUntilSuccessful num_attempts="2">

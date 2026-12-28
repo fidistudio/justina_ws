@@ -14,7 +14,6 @@
 
 #include "justina_bt_nodes/interpret_action.hpp"
 
-#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -30,22 +29,6 @@ using PlannedTask = justina_interfaces::msg::PlannedTask;
 
 }  // namespace
 
-std::string describePlan(const std::vector<PlannedTask> & plan)
-{
-  std::string text;
-  for (const auto & step : plan) {
-    if (!text.empty()) {
-      text += ", then ";
-    }
-    text += step.task;
-    for (const auto & arg : step.args) {
-      text += ", " + arg.key + " " + arg.value;
-    }
-  }
-  std::ranges::replace(text, '_', ' ');
-  return text;
-}
-
 InterpretAction::InterpretAction(
   const std::string & name, const BT::NodeConfig & config, const BT::RosNodeParams & params,
   SkillRegistry & registry)
@@ -60,7 +43,6 @@ BT::PortsList InterpretAction::providedPorts()
       BT::InputPort<std::string>(
         "task_schema", "{@task_schema}", "The enabled Tasks, as TaskCatalog writes them"),
       BT::OutputPort<std::vector<PlannedTask>>("plan", "The Tasks to do, in order"),
-      BT::OutputPort<std::string>("summary", "The plan in one line, for Say"),
       BT::OutputPort<std::string>("explanation", "What it could not do or does not know"),
       BT::OutputPort<std::uint8_t>(
         "code", "Interpret result code: 0 OK, 1 UNSUPPORTED, 2 UNKNOWN_ENTITY, 3 PARSE_ERROR"),
@@ -85,9 +67,7 @@ bool InterpretAction::setGoal(Goal & goal)
 BT::NodeStatus InterpretAction::onResultReceived(const WrappedResult & result)
 {
   const auto & answer = *result.result;
-  const auto summary = describePlan(answer.plan);
   setOutput("plan", answer.plan);
-  setOutput("summary", summary);
   setOutput("explanation", answer.explanation);
   setOutput("code", answer.code);
   if (answer.code != Interpret::Result::OK) {
@@ -96,7 +76,6 @@ BT::NodeStatus InterpretAction::onResultReceived(const WrappedResult & result)
       answer.explanation.c_str());
     return BT::NodeStatus::FAILURE;
   }
-  RCLCPP_INFO(logger(), "%s: %s", name().c_str(), summary.c_str());
   return BT::NodeStatus::SUCCESS;
 }
 

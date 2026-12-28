@@ -105,9 +105,10 @@ ExecutiveNode::ExecutiveNode(const rclcpp::NodeOptions & options)
   m_registry{*this, declareSkills(*this),
     static_cast<int>(declare_parameter<int>("vram_budget_mb", 7000)),
     std::chrono::seconds{declare_parameter<int>("transition_timeout_s", 60)}},
-  m_runner{*this, m_registry, declareTaskCatalog(*this).toJsonSchema(),
+  m_missionsDir{declareMissionsDir(*this)},
+  m_runner{*this, m_registry, declareTaskCatalog(*this), m_missionsDir.parent_path() / "tasks.xml",
     static_cast<unsigned>(declare_parameter<int>("groot_port", 1667))},
-  m_missionServer{*this, m_runner, declareMissionsDir(*this)},
+  m_missionServer{*this, m_runner, m_missionsDir},
   m_timer{create_wall_timer(
       std::chrono::milliseconds {declare_parameter<int>("tick_period_ms", 50)},
       [this] {

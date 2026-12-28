@@ -17,24 +17,17 @@
 
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include "justina_bt_nodes/skill_action_node.hpp"
 #include "justina_interfaces/action/interpret.hpp"
-#include "justina_interfaces/msg/planned_task.hpp"
 
 namespace justina_bt_nodes
 {
 
-/// The plan in one line, to log it or to say it:
-/// "BringObject, object coke, destination white table, then GoTo, location desk".
-[[nodiscard]] std::string describePlan(
-  const std::vector<justina_interfaces::msg::PlannedTask> & plan);
-
 /// Turns what a person said into a plan with the Interpret Skill
 /// (/reasoning/interpret, mode PLAN).
 ///
-///   <Interpret text="{command}" plan="{plan}" summary="{summary}"/>
+///   <Interpret text="{command}" plan="{plan}"/>
 ///
 /// task_schema defaults to {@task_schema}, which the executive fills with the
 /// enabled Tasks of its catalog. SUCCESS only when Interpret answers OK;

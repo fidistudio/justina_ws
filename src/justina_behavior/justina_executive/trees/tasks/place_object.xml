@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!--
+  Leaves on a table an object that she already holds.
+-->
+<root BTCPP_format="4">
+  <include path="../subtrees/leave_object.xml"/>
+
+  <BehaviorTree ID="PlaceObject">
+    <Sequence>
+      <Fallback>
+        <IsHolding object="{object}" arm_used="{arm_used}"/>
+        <ForceFailure>
+          <Sequence>
+            <Script code="slots := 'object=' .. object"/>
+            <Say template_key="object.not_held" slots="{slots}"/>
+          </Sequence>
+        </ForceFailure>
+      </Fallback>
+      <SubTree ID="LeaveObject" object="{object}" to="{destination}" arm_used="{arm_used}"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

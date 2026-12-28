@@ -18,16 +18,18 @@
 #include <utility>
 
 #include "justina_bt_nodes/register_nodes.hpp"
+#include "justina_executive/plan_nodes.hpp"
 
 namespace justina_executive
 {
 
 MissionRunner::MissionRunner(
-  rclcpp::Node & node, justina_bt_nodes::SkillRegistry & registry, std::string taskSchema,
-  unsigned grootPort)
+  rclcpp::Node & node, justina_bt_nodes::SkillRegistry & registry, TaskCatalog catalog,
+  std::filesystem::path tasksTree, unsigned grootPort)
 : m_node{node},
   m_registry{registry},
-  m_taskSchema{std::move(taskSchema)},
+  m_catalog{std::move(catalog)},
+  m_compiler{m_catalog, std::move(tasksTree)},
   m_grootPort{grootPort}
 {
 }
@@ -38,13 +40,14 @@ void MissionRunner::load(const std::filesystem::path & treeFile)
   // the node is fully built; so the nodes are registered with the first tree.
   if (!m_hasRegisteredNodes) {
     justina_bt_nodes::registerNodes(m_factory, m_node.shared_from_this(), m_registry);
+    registerPlanNodes(m_factory, m_compiler);
     m_hasRegisteredNodes = true;
   }
 
   auto tree = m_trees.find(treeFile);
   if (tree == m_trees.end()) {
     tree = m_trees.emplace(treeFile, m_factory.createTreeFromFile(treeFile)).first;
-    tree->second.rootBlackboard()->set("task_schema", m_taskSchema);
+    tree->second.rootBlackboard()->set("task_schema", m_catalog.toJsonSchema());
   }
 
   m_groot.reset();

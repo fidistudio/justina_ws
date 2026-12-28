@@ -24,6 +24,7 @@
 #include "justina_bt_nodes/gaze_action.hpp"
 #include "justina_bt_nodes/get_search_plan.hpp"
 #include "justina_bt_nodes/interpret_action.hpp"
+#include "justina_bt_nodes/is_holding.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/move_to_named_pose_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
@@ -70,6 +71,8 @@ void registerNodes(
     std::ref(registry));
   factory.registerNodeType<PickAction>(
     "Pick", BT::RosNodeParams{node, "/manipulation/pick"}, std::ref(registry));
+  factory.registerNodeType<IsHolding>(
+    "IsHolding", BT::RosNodeParams{node, "/manipulation/status"});
   factory.registerNodeType<PlaceAction>(
     "Place", BT::RosNodeParams{node, "/manipulation/place"}, std::ref(registry));
   factory.registerNodeType<NavigateToAction>(

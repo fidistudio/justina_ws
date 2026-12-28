@@ -33,6 +33,7 @@ TaskSpec bring()
   return {
     .name = "BringObject",
     .description = "Take an object to another place.",
+    .narration = "take the {object}[ from the {source}] to the {destination}",
     .args = {{"object", "object"}, {"source", "location", true}, {"destination", "location"}},
     .examples = {{"take the coke to the desk", {{"object", "coke"}, {"destination", "desk"}}}}};
 }
@@ -86,6 +87,10 @@ TEST(TaskCatalog, RejectsMistakes)
   auto extraArg = bring();
   extraArg.examples[0].args["color"] = "red";
   EXPECT_THROW(TaskCatalog{{extraArg}}, std::invalid_argument);
+
+  auto unknownInNarration = bring();
+  unknownInNarration.narration = "take the {thing}";
+  EXPECT_THROW(TaskCatalog{{unknownInNarration}}, std::invalid_argument);
 
   EXPECT_THROW(std::ignore = TaskCatalog::fromYaml("missing.yaml"), std::invalid_argument);
 }
