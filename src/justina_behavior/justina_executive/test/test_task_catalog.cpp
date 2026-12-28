@@ -88,6 +88,11 @@ TEST(TaskCatalog, RejectsMistakes)
   extraArg.examples[0].args["color"] = "red";
   EXPECT_THROW(TaskCatalog{{extraArg}}, std::invalid_argument);
 
+  TaskSpec surfaceForNothing{
+    .name = "GoTo", .narration = "go to the {location}", .args = {{"location", "location"}}};
+  surfaceForNothing.args[0].needsSurface = true;
+  EXPECT_THROW(TaskCatalog{{surfaceForNothing}}, std::invalid_argument);
+
   auto unknownInNarration = bring();
   unknownInNarration.narration = "take the {thing}";
   EXPECT_THROW(TaskCatalog{{unknownInNarration}}, std::invalid_argument);

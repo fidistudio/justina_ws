@@ -28,8 +28,11 @@ namespace justina_executive
 /// summary, for Say.
 ///
 ///   <Interpret text="{order}" plan="{plan}"/>
-///   <CompilePlan plan="{plan}" tree="{tree}" summary="{summary}"/>
+///   <CompilePlan plan="{plan}" checks="{checks}" tree="{tree}" summary="{summary}"/>
+///   <RunPlan tree="{checks}"/>
 ///
+/// checks is another tree for RunPlan: it does not move, and fails, saying why, if
+/// the knowledge base knows that the plan cannot be done.
 /// FAILURE if the plan cannot be done; code and explanation mean the same as in
 /// Interpret: UNSUPPORTED with what she cannot do, or PARSE_ERROR.
 class CompilePlan : public BT::SyncActionNode

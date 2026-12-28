@@ -40,7 +40,8 @@ constexpr std::array<std::string_view, 2> kArgKinds{"location", "object"};
   for (const auto & arg : node["args"]) {
     task.args.push_back({
           arg.first.as<std::string>(), arg.second["kind"].as<std::string>(),
-          arg.second["optional"].as<bool>(false)});
+          arg.second["optional"].as<bool>(false),
+          arg.second["needs_surface"].as<bool>(false)});
   }
   for (const auto & example : node["examples"]) {
     task.examples.push_back({
@@ -55,6 +56,10 @@ void check(const TaskSpec & task)
   for (const auto & arg : task.args) {
     if (std::ranges::find(kArgKinds, arg.kind) == kArgKinds.end()) {
       throw std::invalid_argument{task.name + "." + arg.name + ": unknown kind " + arg.kind};
+    }
+    const auto object = std::ranges::find(task.args, "object", &ArgSpec::name);
+    if (arg.needsSurface && (object == task.args.end() || object->isOptional)) {
+      throw std::invalid_argument{task.name + "." + arg.name + ": a surface for what object?"};
     }
   }
   auto narration = task.narration;

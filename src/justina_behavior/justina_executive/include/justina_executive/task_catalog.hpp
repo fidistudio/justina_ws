@@ -31,6 +31,7 @@ struct ArgSpec
   std::string name;
   std::string kind;
   bool isOptional{false};
+  bool needsSurface{false};  // a place where the Task takes or leaves the object
 };
 
 /// What a person says and the arguments that Interpret should answer.

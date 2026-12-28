@@ -49,6 +49,7 @@ BT::PortsList CompilePlan::providedPorts()
 {
   return {
     BT::InputPort<Plan>("plan", "From Interpret"),
+    BT::OutputPort<std::string>("checks", "For RunPlan, before asking if the plan is right"),
     BT::OutputPort<std::string>("tree", "For RunPlan"),
     BT::OutputPort<std::string>("summary", "The plan in words, for Say"),
     BT::OutputPort<std::uint8_t>("code", "Interpret result code: 1 UNSUPPORTED, 3 PARSE_ERROR"),
@@ -74,7 +75,9 @@ BT::NodeStatus CompilePlan::tick()
   }
   const auto summary = narratePlan(*plan, m_compiler.catalog());
   RCLCPP_INFO(logger(), "plan: %s", summary.c_str());
-  setOutput("tree", std::get<std::string>(compiled));
+  const auto & trees = std::get<CompiledPlan>(compiled);
+  setOutput("checks", trees.checks);
+  setOutput("tree", trees.plan);
   setOutput("summary", summary);
   return BT::NodeStatus::SUCCESS;
 }

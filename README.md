@@ -758,8 +758,8 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan` and `RunPlan`:
 | `Say template_key slots text interrupt` | calls the Say Skill; activates it first if nobody did |
 | `Listen mode vocabulary timeout_s` | calls the Listen Skill; outputs `text`, `entity_id`, `code` |
 | `Interpret text task_schema` | calls the Interpret Skill in mode `PLAN`; outputs `plan`, `code` and `explanation`. `task_schema` is the TaskCatalog unless told otherwise |
-| `CompilePlan plan` | checks the plan of `Interpret`; outputs its `tree`, for `RunPlan`, and its `summary`, for `Say`, or `code` and `explanation` if it cannot be done |
-| `RunPlan tree` | runs the tree of `CompilePlan` and ends like it |
+| `CompilePlan plan` | checks the plan of `Interpret`; outputs `checks` and `tree`, both for `RunPlan`, and its `summary`, for `Say`, or `code` and `explanation` if it cannot be done |
+| `RunPlan tree` | runs a tree of `CompilePlan` and ends like it; `checks` only asks the knowledge base if the plan can be done |
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `object`, for `Pick`, `position` and `object_id` |
 | `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register` or `match`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, and `face_embedding` |
 | `PerceivePlacement mode category size location arm_used` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category` or `free_seat`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
@@ -789,7 +789,8 @@ one for `Interpret`, with the words to say it (`narration`), and `trees/tasks/` 
 the same name and the arguments as ports:
 `<SubTree ID="BringObject" object="coke" source="" destination="desk"/>`. The names are those of the
 knowledge base, and an empty argument is one that nobody said: here, the usual place of the
-object. If the destination has no `surface`, she says so and does not move. A plan is a
+object. An argument with `needs_surface` is a place where she takes or leaves the object: if
+it has none, she says so before asking whether the plan is right. A plan is a
 sequence of Tasks, and stops at the first one that fails. To add a Task, write its entry in
 `tasks.yaml` and its tree, and include the tree in `trees/tasks.xml`.
 
