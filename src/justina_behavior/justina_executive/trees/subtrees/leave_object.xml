@@ -6,8 +6,9 @@
     ...
     <SubTree ID="LeaveObject" object="coke" to="desk" arm_used="{arm_used}"/>
 
-  to is a place of the knowledge base with a surface, and arm_used comes from
-  TakeObject or IsHolding. If there is no way, she keeps the object.
+  object is an id, not a category, so that the knowledge base remembers where it is. to
+  is a place of the knowledge base with a surface, and arm_used comes from TakeObject or
+  IsHolding. If there is no way, she keeps the object.
 -->
 <root BTCPP_format="4">
   <include path="put_down.xml"/>
@@ -33,6 +34,7 @@
           <Say template_key="object.not_placed" slots="{placed_slots}"/>
         </ForceFailure>
       </Fallback>
+      <UpdateObject object="{object}" state="at_location" owner="{to}"/>
       <Say template_key="object.placed" slots="{placed_slots}"/>
       <ReleaseSkill skill="perceive_placement"/>
       <ReleaseSkill skill="say"/>

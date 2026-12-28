@@ -5,35 +5,38 @@
 
     <include path="../subtrees/take_object.xml"/>
     ...
-    <SubTree ID="TakeObject" object="coke" from="white_table" arm_used="{arm_used}"/>
+    <SubTree ID="TakeObject" object="coke" from="white_table" arm_used="{arm_used}"
+             object_id="{object_id}"/>
 
-  object is what DetectObjects looks for and what Justina says. from is a place of
-  the knowledge base with a surface; from="" is the usual place of the object. If she
-  cannot take it, she steps back, stands in front of it again and tries once more: the
-  first try may have moved it, or a hand may touch the table. Pick only reaches what
-  is less than 35 cm from the edge of the table.
+  object is what DetectObjects looks for and what Justina says, and object_id what she
+  took: the coke, if object was the drinks. from is a place of the knowledge base with a
+  surface; with from="" she goes where the object was last seen and then to its usual
+  places, until she sees it. If she cannot take it, she steps back, stands in front of it
+  again and tries once more: the first try may have moved it, or a hand may touch the
+  table. Pick only reaches what is less than 35 cm from the edge of the table.
 -->
 <root BTCPP_format="4">
   <include path="approach_object.xml"/>
   <include path="pick_looking.xml"/>
   <include path="resolve_table.xml"/>
-  <include path="usual_place.xml"/>
+  <include path="search_places.xml"/>
 
   <BehaviorTree ID="TakeObject">
     <Sequence>
-      <SubTree ID="UsualPlace" _skipIf="from != ''" object="{object}" place="{from}"/>
-      <SubTree ID="ResolveTable" spoken="{from}" pose="{place}" surface="{surface}"
-               display_name="{from_name}"/>
-      <Script code="goto_slots := 'location=' .. from_name; object_slots := 'object=' .. object"/>
+      <SubTree ID="SearchPlaces" object="{object}" place="{from}" needs_surface="true"
+               places="{places}"/>
+      <Script code="object_slots := 'object=' .. object"/>
       <PrepareSkill skill="say" state="active"/>
       <Fallback>
         <Sequence>
-          <Parallel success_count="-1" failure_count="1">
-            <PrepareSkill skill="detect_objects" state="active"/>
-            <Say template_key="plan.goto" slots="{goto_slots}"/>
-            <SubTree ID="ApproachObject" place="{place}" surface="{surface}"
-                     query="{object}" position="{position}"/>
-          </Parallel>
+          <Inverter>
+            <LoopString queue="{places}" value="{next}">
+              <Inverter>
+                <SubTree ID="GoToObject" object="{object}" location="{next}" place="{place}"
+                         surface="{surface}" position="{position}"/>
+              </Inverter>
+            </LoopString>
+          </Inverter>
           <Fallback>
             <SubTree ID="LookAndTake" _autoremap="true"/>
             <Sequence>
@@ -59,6 +62,20 @@
     </Sequence>
   </BehaviorTree>
 
+  <BehaviorTree ID="GoToObject">
+    <Sequence>
+      <SubTree ID="ResolveTable" spoken="{location}" pose="{place}" surface="{surface}"
+               display_name="{name}"/>
+      <Script code="slots := 'location=' .. name"/>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="detect_objects" state="active"/>
+        <Say template_key="plan.goto" slots="{slots}"/>
+        <SubTree ID="ApproachObject" location="{location}" place="{place}" surface="{surface}"
+                 query="{object}" position="{position}"/>
+      </Parallel>
+    </Sequence>
+  </BehaviorTree>
+
   <BehaviorTree ID="LookAndTake">
     <Sequence>
       <!-- It was seen on the move, so it may not be right there: then look at the table. -->
@@ -68,6 +85,7 @@
       </Fallback>
       <SubTree ID="PickLooking" object="{detected}" position="{position}" place="{place}"
                arm_used="{arm_used}"/>
+      <UpdateObject object="{object_id}" state="held_by_robot" owner="{arm_used}"/>
     </Sequence>
   </BehaviorTree>
 
@@ -77,7 +95,8 @@
       <ForceSuccess>
         <Gaze mode="look_at_point" point="{point}"/>
       </ForceSuccess>
-      <DetectObjects queries="{object}" object="{detected}" position="{position}"/>
+      <DetectObjects queries="{object}" object="{detected}" object_id="{object_id}"
+                     position="{position}"/>
     </Sequence>
   </BehaviorTree>
 </root>

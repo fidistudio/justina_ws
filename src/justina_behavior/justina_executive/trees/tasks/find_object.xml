@@ -1,21 +1,47 @@
 <?xml version="1.0"?>
 <!--
-  Goes to a place, looks for an object there and says whether it is there. location=""
-  is the usual place of the object. "It is not here" is also an answer, so then the
-  Task ends well.
+  Goes to a place, looks for an object there and says whether it is there. With
+  location="" she goes where she last saw it and then to its usual places, until she sees
+  it. "It is not here" is also an answer, so then the Task ends well.
 -->
 <root BTCPP_format="4">
   <include path="../subtrees/go_to_place.xml"/>
-  <include path="../subtrees/usual_place.xml"/>
+  <include path="../subtrees/search_places.xml"/>
 
   <BehaviorTree ID="FindObject">
     <Sequence>
-      <SubTree ID="UsualPlace" _skipIf="location != ''" object="{object}" place="{location}"/>
+      <SubTree ID="SearchPlaces" object="{object}" place="{location}" needs_surface="false"
+               places="{places}"/>
+      <Script code="slots := 'object=' .. object; has_looked := false"/>
+      <Fallback>
+        <Sequence>
+          <Inverter>
+            <LoopString queue="{places}" value="{next}">
+              <Inverter>
+                <SubTree ID="LookAtPlace" object="{object}" location="{next}"
+                         has_looked="{has_looked}"/>
+              </Inverter>
+            </LoopString>
+          </Inverter>
+          <Say template_key="object.found" slots="{slots}"/>
+        </Sequence>
+        <Sequence>
+          <!-- If she could not get anywhere, she does not know. -->
+          <ScriptCondition code="has_looked"/>
+          <Say template_key="object.not_found" slots="{slots}"/>
+        </Sequence>
+      </Fallback>
+      <ReleaseSkill skill="detect_objects"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- It ends with the head on the object. -->
+  <BehaviorTree ID="LookAtPlace">
+    <Sequence>
       <Parallel success_count="-1" failure_count="1">
         <PrepareSkill skill="detect_objects" state="active"/>
         <SubTree ID="GoToPlace" place="{location}" display_name="{name}"/>
       </Parallel>
-      <Script code="slots := 'object=' .. object"/>
       <Fallback>
         <Sequence>
           <ResolveLocation spoken="{location}" surface="{surface}"/>
@@ -26,19 +52,22 @@
           <Gaze mode="fixed" pan="0.0" tilt="-0.4"/>
         </ForceSuccess>
       </Fallback>
+      <Script code="has_looked := true; code := 0"/>
       <Fallback>
-        <Sequence>
-          <RetryUntilSuccessful num_attempts="2">
-            <DetectObjects queries="{object}" position="{position}"/>
-          </RetryUntilSuccessful>
-          <ForceSuccess>
-            <Gaze mode="look_at_point" point="{position}"/>
-          </ForceSuccess>
-          <Say template_key="object.found" slots="{slots}"/>
-        </Sequence>
-        <Say template_key="object.not_found" slots="{slots}"/>
+        <RetryUntilSuccessful num_attempts="2">
+          <DetectObjects queries="{object}" position="{position}" object_id="{object_id}"
+                         code="{code}"/>
+        </RetryUntilSuccessful>
+        <ForceFailure>
+          <!-- NOT_FOUND: she did look. -->
+          <UpdateObject _skipIf="code != 1" object="{object}" state="missing"
+                        owner="{location}"/>
+        </ForceFailure>
       </Fallback>
-      <ReleaseSkill skill="detect_objects"/>
+      <UpdateObject object="{object_id}" state="at_location" owner="{location}"/>
+      <ForceSuccess>
+        <Gaze mode="look_at_point" point="{position}"/>
+      </ForceSuccess>
     </Sequence>
   </BehaviorTree>
 </root>

@@ -23,9 +23,11 @@
 #include "justina_interfaces/msg/knowledge_changed.hpp"
 #include "justina_interfaces/srv/get_vocabulary.hpp"
 #include "justina_interfaces/srv/match_person.hpp"
+#include "justina_interfaces/srv/query_objects.hpp"
 #include "justina_interfaces/srv/remember_person.hpp"
 #include "justina_interfaces/srv/resolve.hpp"
 #include "justina_interfaces/srv/search_plan.hpp"
+#include "justina_interfaces/srv/update_object.hpp"
 #include "justina_knowledge/person_registry.hpp"
 #include "justina_knowledge/world_state_service.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -46,7 +48,8 @@ namespace justina_knowledge
 ///     "{kind: location, spoken: fridge}"   (one line)
 ///
 /// It also keeps the people the robot meets (remember_person, match_person),
-/// only in memory: ~/forget_people and cleanup forget them.
+/// only in memory: ~/forget_people and cleanup forget them. And where the objects
+/// were last seen (update_object, query_objects): activate forgets it.
 class KnowledgeManagerNode : public rclcpp_lifecycle::LifecycleNode
 {
 public:
@@ -62,6 +65,8 @@ private:
   using Resolve = justina_interfaces::srv::Resolve;
   using GetVocabulary = justina_interfaces::srv::GetVocabulary;
   using SearchPlan = justina_interfaces::srv::SearchPlan;
+  using UpdateObject = justina_interfaces::srv::UpdateObject;
+  using QueryObjects = justina_interfaces::srv::QueryObjects;
   using RememberPerson = justina_interfaces::srv::RememberPerson;
   using MatchPerson = justina_interfaces::srv::MatchPerson;
   using Trigger = std_srvs::srv::Trigger;
@@ -76,6 +81,12 @@ private:
   void onSearchPlan(
     const std::shared_ptr<SearchPlan::Request> request,
     std::shared_ptr<SearchPlan::Response> response) const;
+  void onUpdateObject(
+    const std::shared_ptr<UpdateObject::Request> request,
+    std::shared_ptr<UpdateObject::Response> response);
+  void onQueryObjects(
+    const std::shared_ptr<QueryObjects::Request> request,
+    std::shared_ptr<QueryObjects::Response> response) const;
   void onRememberPerson(
     const std::shared_ptr<RememberPerson::Request> request,
     std::shared_ptr<RememberPerson::Response> response);
@@ -94,6 +105,8 @@ private:
   rclcpp::Service<Resolve>::SharedPtr m_resolveService;
   rclcpp::Service<GetVocabulary>::SharedPtr m_vocabularyService;
   rclcpp::Service<SearchPlan>::SharedPtr m_searchPlanService;
+  rclcpp::Service<UpdateObject>::SharedPtr m_updateObjectService;
+  rclcpp::Service<QueryObjects>::SharedPtr m_queryObjectsService;
   rclcpp::Service<RememberPerson>::SharedPtr m_rememberService;
   rclcpp::Service<MatchPerson>::SharedPtr m_matchService;
   rclcpp::Service<Trigger>::SharedPtr m_forgetService;

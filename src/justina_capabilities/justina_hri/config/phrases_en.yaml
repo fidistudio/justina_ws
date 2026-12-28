@@ -37,8 +37,8 @@ object.not_found:
   - "Sorry, I cannot see the {object}."
   - "I looked for the {object}, but I did not find it."
 
-object.no_usual_place:
-  - "Sorry, I do not know where the {object} is."
+object.no_known_place:
+  - "Sorry, I do not know where to get the {object}."
 
 object.not_held:
   - "Sorry, I am not holding the {object}."

@@ -15,9 +15,12 @@
 
 #include "justina_knowledge/knowledge_manager_node.hpp"
 
+#include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -58,6 +61,39 @@ void addFrames(
   }
 }
 
+using SightingMsg = justina_interfaces::msg::ObjectSighting;
+
+std::optional<Ownership> toOwnership(std::uint8_t ownership)
+{
+  switch (ownership) {
+    case SightingMsg::OWNERSHIP_UNKNOWN:
+      return Ownership::Unknown;
+    case SightingMsg::OWNERSHIP_AT_LOCATION:
+      return Ownership::AtLocation;
+    case SightingMsg::OWNERSHIP_HELD_BY_PERSON:
+      return Ownership::HeldByPerson;
+    case SightingMsg::OWNERSHIP_HELD_BY_ROBOT:
+      return Ownership::HeldByRobot;
+    default:
+      return std::nullopt;
+  }
+}
+
+std::uint8_t toMsg(Ownership ownership)
+{
+  switch (ownership) {
+    case Ownership::AtLocation:
+      return SightingMsg::OWNERSHIP_AT_LOCATION;
+    case Ownership::HeldByPerson:
+      return SightingMsg::OWNERSHIP_HELD_BY_PERSON;
+    case Ownership::HeldByRobot:
+      return SightingMsg::OWNERSHIP_HELD_BY_ROBOT;
+    case Ownership::Unknown:
+      break;
+  }
+  return SightingMsg::OWNERSHIP_UNKNOWN;
+}
+
 }  // namespace
 
 KnowledgeManagerNode::KnowledgeManagerNode(const rclcpp::NodeOptions & options)
@@ -93,6 +129,7 @@ KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_activate(
   const rclcpp_lifecycle::State & state)
 {
   LifecycleNode::on_activate(state);  // activates the publisher
+  m_world->forgetObjects();  // a new attempt: somebody may have moved them
   m_resolveService = create_service<Resolve>(
     "~/resolve", [this](
       const std::shared_ptr<Resolve::Request> request,
@@ -105,6 +142,14 @@ KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_activate(
     "~/search_plan", [this](
       const std::shared_ptr<SearchPlan::Request> request,
       std::shared_ptr<SearchPlan::Response> response) {onSearchPlan(request, response);});
+  m_updateObjectService = create_service<UpdateObject>(
+    "~/update_object", [this](
+      const std::shared_ptr<UpdateObject::Request> request,
+      std::shared_ptr<UpdateObject::Response> response) {onUpdateObject(request, response);});
+  m_queryObjectsService = create_service<QueryObjects>(
+    "~/query_objects", [this](
+      const std::shared_ptr<QueryObjects::Request> request,
+      std::shared_ptr<QueryObjects::Response> response) {onQueryObjects(request, response);});
   m_rememberService = create_service<RememberPerson>(
     "~/remember_person", [this](
       const std::shared_ptr<RememberPerson::Request> request,
@@ -178,6 +223,8 @@ void KnowledgeManagerNode::closeServices()
   m_resolveService.reset();
   m_vocabularyService.reset();
   m_searchPlanService.reset();
+  m_updateObjectService.reset();
+  m_queryObjectsService.reset();
   m_rememberService.reset();
   m_matchService.reset();
   m_forgetService.reset();
@@ -242,13 +289,61 @@ void KnowledgeManagerNode::onSearchPlan(
   const std::shared_ptr<SearchPlan::Request> request,
   std::shared_ptr<SearchPlan::Response> response) const
 {
-  const auto places = m_world->searchPlan(request->object_or_category, request->room);
+  const auto places = m_world->searchPlan(
+    request->object_or_category, request->room, request->needs_surface);
   if (!places || places->empty()) {
     response->code = SearchPlan::Response::NOT_FOUND;
     return;
   }
   response->code = SearchPlan::Response::OK;
   response->location_ids = *places;
+}
+
+void KnowledgeManagerNode::onUpdateObject(
+  const std::shared_ptr<UpdateObject::Request> request,
+  std::shared_ptr<UpdateObject::Response> response)
+{
+  const auto & sighting = request->sighting;
+  const auto ownership = toOwnership(sighting.ownership);
+  if (!ownership) {
+    response->code = UpdateObject::Response::INVALID;
+    response->message = "no such ownership";
+    return;
+  }
+  const std::chrono::nanoseconds stamp{now().nanoseconds()};
+  switch (m_world->updateObject({sighting.type_id, *ownership, sighting.owner_id, stamp})) {
+    case UpdateResult::Ok:
+      response->code = UpdateObject::Response::OK;
+      RCLCPP_INFO(
+        get_logger(), "%s: %s '%s'", sighting.type_id.c_str(),
+        *ownership == Ownership::Unknown ? "not at" : "now with", sighting.owner_id.c_str());
+      break;
+    case UpdateResult::UnknownObject:
+      response->code = UpdateObject::Response::UNKNOWN_TYPE;
+      response->message = "unknown object '" + sighting.type_id + "'";
+      break;
+    case UpdateResult::UnknownLocation:
+      response->code = UpdateObject::Response::UNKNOWN_LOCATION;
+      response->message = "unknown location '" + sighting.owner_id + "'";
+      break;
+  }
+}
+
+void KnowledgeManagerNode::onQueryObjects(
+  const std::shared_ptr<QueryObjects::Request> request,
+  std::shared_ptr<QueryObjects::Response> response) const
+{
+  if (!request->attribute.empty()) {
+    RCLCPP_WARN(get_logger(), "query_objects: the attributes are not kept yet");
+    return;
+  }
+  for (const auto & seen : m_world->sightings(request->category, request->location_id)) {
+    auto & sighting = response->sightings.emplace_back();
+    sighting.type_id = seen.typeId;
+    sighting.ownership = toMsg(seen.ownership);
+    sighting.owner_id = seen.ownerId;
+    sighting.stamp = rclcpp::Time{seen.stamp.count()};
+  }
 }
 
 void KnowledgeManagerNode::onRememberPerson(

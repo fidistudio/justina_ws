@@ -37,6 +37,7 @@
 #include "justina_bt_nodes/remember_person.hpp"
 #include "justina_bt_nodes/resolve_location.hpp"
 #include "justina_bt_nodes/say_action.hpp"
+#include "justina_bt_nodes/update_object.hpp"
 
 namespace justina_bt_nodes
 {
@@ -82,6 +83,8 @@ void registerNodes(
     "ResolveLocation", BT::RosNodeParams{node, "/knowledge/resolve"});
   factory.registerNodeType<GetSearchPlan>(
     "GetSearchPlan", BT::RosNodeParams{node, "/knowledge/search_plan"});
+  factory.registerNodeType<UpdateObject>(
+    "UpdateObject", BT::RosNodeParams{node, "/knowledge/update_object"});
   factory.registerNodeType<RememberPerson>(
     "RememberPerson", BT::RosNodeParams{node, "/knowledge/remember_person"});
 }

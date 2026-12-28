@@ -291,7 +291,7 @@ ros2 service call /knowledge/resolve justina_interfaces/srv/Resolve \
 ros2 service call /knowledge/get_vocabulary justina_interfaces/srv/GetVocabulary \
     "{kind: locations}"
 ros2 service call /knowledge/search_plan justina_interfaces/srv/SearchPlan \
-    "{object_or_category: coke}"   # where it usually is
+    "{object_or_category: coke}"   # where to look for it, best place first
 ```
 
 Places have aliases ("refrigerator" is the fridge) and one or more
@@ -304,6 +304,21 @@ To take or leave objects on a piece of furniture it also needs a `surface`: a po
 (Publish Point in RViz). Today the white table and the two desks have one.
 `usual_locations`, of a category or of one object, says where to look for it when nobody says
 where it is.
+
+It remembers where each object was last seen. The Tasks tell it with
+`/knowledge/update_object` when they see an object, take it or leave it, and
+`/knowledge/search_plan` gives that place first and then the usual ones. It is a hint and
+not a certainty, because somebody may move the objects: if the object is not there, she
+forgets it and goes to the next place. There is one place per object, so two cokes count as
+one, and the place is the one where she was looking: if two tables are close, the object
+may be on the other one. To see what she remembers:
+
+```bash
+ros2 service call /knowledge/query_objects justina_interfaces/srv/QueryObjects "{}"
+```
+
+It is only in memory, and she forgets it each time the node becomes active. To do it before a
+new test, `ros2 lifecycle set /knowledge deactivate` and then `activate`.
 
 It also remembers the people that Justina meets: `/knowledge/remember_person` keeps a
 name and a face (and the role, drink and description, if given), and
@@ -767,7 +782,8 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan` and `RunPlan`:
 | `PerceivePlacement mode category size location arm_used` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category` or `free_seat`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
 | `RememberPerson person_name face_embedding role favorite_drink description` | tells the knowledge base whose face it is |
 | `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` and, for furniture, `surface` |
-| `GetSearchPlan object room` | asks the knowledge base where an object usually is; outputs `location` |
+| `GetSearchPlan object room needs_surface` | asks the knowledge base where to look for an object; outputs `locations`, best place first, for `LoopString` |
+| `UpdateObject object state owner` | tells the knowledge base where an object is now: `at_location`, `held_by_robot`, `held_by_person` or `missing`; never fails |
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
 | `MoveToNamedPose pose arm` | takes the arms and the torso to a pose with the Manipulation Skill; outputs `code` |
 | `Pick object arm may_open_arm leave_arm_out` | takes what `DetectObjects` found with the Manipulation Skill; outputs `arm_used`, `code` |
@@ -790,8 +806,8 @@ What a person can ask for is a Task. `justina_executive/config/tasks.yaml` descr
 one for `Interpret`, with the words to say it (`narration`), and `trees/tasks/` has its tree, with
 the same name and the arguments as ports:
 `<SubTree ID="BringObject" object="coke" source="" destination="desk"/>`. The names are those of the
-knowledge base, and an empty argument is one that nobody said: here, the usual place of the
-object. An argument with `needs_surface` is a place where she takes or leaves the object: if
+knowledge base, and an empty argument is one that nobody said: here, where she
+last saw the object, or its usual places. An argument with `needs_surface` is a place where she takes or leaves the object: if
 it has none, she says so before asking whether the plan is right. A plan is a
 sequence of Tasks, and stops at the first one that fails. To add a Task, write its entry in
 `tasks.yaml` and its tree, and include the tree in `trees/tasks.xml`.

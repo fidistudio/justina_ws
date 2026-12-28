@@ -7,7 +7,7 @@
     <SubTree ID="BringObject" object="coke" source="" destination="desk"/>
 
   source and destination are places of the knowledge base with a surface; source=""
-  is the usual place of the object. She does not move if one of them has none, and
+  is where she last saw the object, or its usual places. She does not move if one of them has none, and
   does not go for an object that she already holds.
 -->
 <root BTCPP_format="4">
@@ -20,10 +20,11 @@
       <SubTree ID="ResolveTable" spoken="{destination}" pose="{place}" surface="{surface}"
                display_name="{name}"/>
       <Fallback>
-        <IsHolding object="{object}" arm_used="{arm_used}"/>
-        <SubTree ID="TakeObject" object="{object}" from="{source}" arm_used="{arm_used}"/>
+        <IsHolding object="{object}" arm_used="{arm_used}" _onSuccess="object_id := object"/>
+        <SubTree ID="TakeObject" object="{object}" from="{source}" arm_used="{arm_used}"
+                 object_id="{object_id}"/>
       </Fallback>
-      <SubTree ID="LeaveObject" object="{object}" to="{destination}" arm_used="{arm_used}"/>
+      <SubTree ID="LeaveObject" object="{object_id}" to="{destination}" arm_used="{arm_used}"/>
     </Sequence>
   </BehaviorTree>
 </root>
