@@ -146,16 +146,16 @@
   unknown: peter
 - say: how many people in the lab are wearing a hat
   unknown: wearing a hat
-- say: go to the kitchen
-  unknown: kitchen
+- say: go to the garage
+  unknown: garage
 - say: take the water to the bathroom
   unknown: bathroom
 - say: bring the banana from the shelf to the desk
   unknown: banana
 - say: find the milk in the fridge
   unknown: milk
-- say: take the coke from the kitchen table to the desk
-  unknown: kitchen table
+- say: take the coke from the workbench to the desk
+  unknown: workbench
 - say: go to the fridge and then to the balcony
   unknown: balcony
 

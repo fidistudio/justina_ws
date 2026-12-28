@@ -21,7 +21,7 @@
         <Sequence>
           <Script code="code := 3; explanation := ''"/>
           <Say template_key="ask.order"/>
-          <Listen mode="free_text" vocabulary="objects locations persons" min_silence_ms="1200"
+          <Listen mode="free_text" vocabulary="objects locations rooms persons" min_silence_ms="1200"
                   max_utterance_s="30" text="{order}"/>
           <Interpret text="{order}" plan="{plan}" code="{code}" explanation="{explanation}"/>
           <CompilePlan plan="{plan}" checks="{checks}" tree="{tree}" summary="{summary}"
