@@ -37,7 +37,8 @@ import yaml
 
 _PACKAGE = Path(__file__).resolve().parents[1]
 _SRC = _PACKAGE.parents[1]
-_CODES = {Interpret.Result.UNSUPPORTED: 'unsupported', Interpret.Result.PARSE_ERROR: 'no plan'}
+_CODES = {Interpret.Result.UNSUPPORTED: 'unsupported', Interpret.Result.PARSE_ERROR: 'no plan',
+          Interpret.Result.FINISHED: 'finished'}
 
 
 def main() -> None:
@@ -102,7 +103,9 @@ def describe_expected(order: dict) -> str:
         return '; '.join(' '.join([step['task'], *(f'{arg}={value}' for arg, value in step.items()
                                                    if arg != 'task')])
                          for step in order['plan'])
-    return f"unknown {order['unknown']}" if 'unknown' in order else 'unsupported'
+    if 'unknown' in order:
+        return f"unknown {order['unknown']}"
+    return 'finished' if 'finished' in order else 'unsupported'
 
 
 def read_tools(tasks_file: Path) -> list[dict]:

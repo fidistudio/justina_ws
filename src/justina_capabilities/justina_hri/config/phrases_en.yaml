@@ -127,6 +127,13 @@ plan.failed:
   - "Sorry, I could not finish what you asked me."
   - "I am sorry, I could not do everything you asked me."
 
+plan.skipped:
+  - "Sorry, I could not understand that order. Let us go on."
+
+orders.done:
+  - "I have finished. Thank you."
+  - "That is all. Thank you for your help."
+
 plan.confirm:
   - "I will {plan}. Is that right?"
 
@@ -149,6 +156,15 @@ plan.unknown:
 ask.order:
   - "What can I do for you?"
   - "How can I help you?"
+
+ask.one_by_one:
+  - "Hello, I am Justina. Please tell me what to do, one order at a time."
+
+ask.other_operator:
+  - "I am sorry, I have trouble understanding. Could another person give me the order, please?"
+
+ask.finished:
+  - "Do you mean that you need nothing else? Please say yes or no."
 
 ask.question:
   - "Hello, I am Justina. What is your question?"
@@ -179,6 +195,9 @@ ask.yes_or_no:
 
 ask.confirm:
   - "Did you say {answer}? Please say yes or no."
+
+door.waiting:
+  - "I am ready. I will start when the door is open."
 
 door.open:
   - "Please open the door for me."

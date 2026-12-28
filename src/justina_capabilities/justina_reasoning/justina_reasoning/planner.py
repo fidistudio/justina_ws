@@ -22,7 +22,8 @@ from diagnostic_msgs.msg import KeyValue
 from justina_interfaces.action import Interpret
 from justina_interfaces.msg import PlannedTask
 from justina_reasoning.llm_backend import Generation, LlmBackend
-from justina_reasoning.prompt_builder import plan_schema, PromptBuilder, Tool, UNSUPPORTED
+from justina_reasoning.prompt_builder import (
+    FINISH, plan_schema, PromptBuilder, Tool, UNSUPPORTED)
 from justina_reasoning.vocabulary import (
     describe_person, find_description, find_entity, normalize, plain_words, Vocabulary)
 
@@ -51,6 +52,9 @@ class Planner:
     def _check(self, steps: Sequence[dict[str, str | None]], tools: dict[str, Tool],
                vocabulary: Vocabulary) -> Interpret.Result:
         """Turn names into ids; one step that cannot be done spoils the whole plan."""
+        steps = [step for step in steps if step['task'] != FINISH]
+        if not steps:
+            return Interpret.Result(code=Interpret.Result.FINISHED)
         plan = []
         for step in steps:
             if step['task'] == UNSUPPORTED:

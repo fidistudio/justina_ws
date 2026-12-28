@@ -4,7 +4,8 @@
 #
 # Each one says the plan it should give, with the ids of the knowledge base;
 # or unknown, the name that Justina should say she does not know; or
-# unsupported, for what she cannot do yet. The words of a text argument do not count.
+# unsupported, for what she cannot do yet; or finished, if the person wants nothing
+# else. The words of a text argument do not count.
 
 # One step
 - say: go to the fridge
@@ -166,6 +167,14 @@
   unsupported: true
 - say: bring me the water from the fridge
   unsupported: true
+
+# When the person needs nothing else
+- say: "nothing, thank you"
+  finished: true
+- say: I do not need anything else
+  finished: true
+- say: "you are done, Justina"
+  finished: true
 
 # What Listen may hear instead of what was said
 - say: go to the frige

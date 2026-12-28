@@ -43,6 +43,7 @@
 #include "justina_bt_nodes/resolve_location.hpp"
 #include "justina_bt_nodes/say_action.hpp"
 #include "justina_bt_nodes/update_object.hpp"
+#include "justina_bt_nodes/wait_for_door.hpp"
 #include "tf2_ros/buffer.hpp"
 #include "tf2_ros/transform_listener.hpp"
 
@@ -81,6 +82,7 @@ void registerNodes(
   const auto tf = std::make_shared<Tf>(*node);
   factory.registerNodeType<GetRobotPose>(
     "GetRobotPose", std::shared_ptr<const tf2_ros::Buffer>{tf, &tf->buffer});
+  factory.registerNodeType<WaitForDoor>("WaitForDoor", BT::RosNodeParams{node, "/base/scan"});
   factory.registerNodeType<PrepareSkill>("PrepareSkill", std::ref(registry));
   factory.registerNodeType<ReleaseSkill>("ReleaseSkill", std::ref(registry));
   factory.registerNodeType<SayAction>(

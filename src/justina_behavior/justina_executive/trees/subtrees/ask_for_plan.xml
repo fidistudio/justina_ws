@@ -5,10 +5,12 @@
 
     <include path="../subtrees/ask_for_plan.xml"/>
     ...
-    <SubTree ID="AskForPlan" tree="{tree}"/>
-    <RunPlan tree="{tree}"/>
+    <SubTree ID="AskForPlan" tree="{tree}" finished="{finished}"/>
+    <RunPlan _skipIf="finished" tree="{tree}"/>
 
-  Orders are longer than a place or a name, so Listen waits longer for a pause and for
+  finished is true, and there is no plan, if the person needs nothing else.
+
+  The person may need a while to start: Listen waits a minute. Orders are longer than a place or a name, so Listen waits longer for a pause and for
   the end. The names of the knowledge base help the recognizer: without them, "coke"
   easily becomes "code".
 -->
@@ -19,10 +21,10 @@
     <RetryUntilSuccessful num_attempts="3">
       <Fallback>
         <Sequence>
-          <Script code="code := 3; explanation := ''"/>
+          <Script code="code := 3; explanation := ''; finished := false"/>
           <Say template_key="ask.order"/>
           <Listen mode="free_text" vocabulary="objects locations rooms persons" min_silence_ms="1200"
-                  max_utterance_s="30" text="{order}"/>
+                  max_utterance_s="30" timeout_s="60" text="{order}"/>
           <Interpret text="{order}" plan="{plan}" code="{code}" explanation="{explanation}"/>
           <CompilePlan plan="{plan}" checks="{checks}" tree="{tree}" summary="{summary}"
                        code="{code}" explanation="{explanation}"/>
@@ -30,11 +32,22 @@
           <RunPlan tree="{checks}" _onFailure="code := 4"/>
           <SubTree ID="ConfirmPlan" summary="{summary}"/>
         </Sequence>
+        <SubTree ID="ConfirmFinished" _failureIf="code != 5" finished="{finished}"/>
         <ForceFailure>
           <SubTree ID="ExplainFailure" code="{code}" explanation="{explanation}"/>
         </ForceFailure>
       </Fallback>
     </RetryUntilSuccessful>
+  </BehaviorTree>
+
+  <!-- Without a yes she asks for the order again: she may have misheard. -->
+  <BehaviorTree ID="ConfirmFinished">
+    <Sequence>
+      <Say template_key="ask.finished"/>
+      <Listen name="FinishedAnswer" mode="yes_no" entity_id="{answer}"/>
+      <ScriptCondition code="answer == 'yes'"/>
+      <Script code="finished := true"/>
+    </Sequence>
   </BehaviorTree>
 
   <!-- code is the one of Interpret or CompilePlan, 0 if the plan was not what the

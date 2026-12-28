@@ -1,43 +1,23 @@
 <?xml version="1.0"?>
 <!--
-  Does an order: she asks what to do, says the plan and, once the person says that it
-  is right, does it.
+  General Purpose Service Robot: she goes to the instruction point and does up to three
+  orders. For each one she asks what to do, says the plan and, once the person says that it
+  is right, does it and comes back.
 
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: gpsr}"
 
   Try "take the coke to the desk", or "go to the fridge and then find a person in the
-  hallway", or "tell me how many drinks are on the white table". If a Task fails, she says why and leaves the rest of the plan. The
-  language model takes a few seconds to load; with profile:=gpsr it is always ready.
+  hallway", or "tell me how many drinks are on the white table". To end before the third
+  one, say "nothing, thank you". The language model takes a few seconds to load; with
+  profile:=gpsr it is always ready.
+
+  gpsr_from_door is the same from outside the arena, as in the competition.
 -->
 <root BTCPP_format="4" main_tree_to_execute="Gpsr">
-  <include path="../subtrees/ask_for_plan.xml"/>
+  <include path="../subtrees/take_orders.xml"/>
 
   <BehaviorTree ID="Gpsr">
-    <Sequence>
-      <Parallel success_count="-1" failure_count="1">
-        <PrepareSkill skill="say" state="active"/>
-        <PrepareSkill skill="listen" state="active"/>
-        <PrepareSkill skill="interpret" state="active"/>
-      </Parallel>
-      <!-- To come back with what she was asked to count. -->
-      <ForceSuccess>
-        <GetRobotPose pose="{@operator}"/>
-      </ForceSuccess>
-      <SubTree ID="AskForPlan" tree="{tree}"/>
-      <Say template_key="plan.confirmed"/>
-      <Parallel success_count="-1" failure_count="1">
-        <ReleaseSkill skill="interpret"/>
-        <ReleaseSkill skill="listen"/>
-      </Parallel>
-      <Fallback>
-        <RunPlan tree="{tree}"/>
-        <ForceFailure>
-          <Say template_key="plan.failed"/>
-        </ForceFailure>
-      </Fallback>
-      <Say template_key="plan.done"/>
-      <ReleaseSkill skill="say"/>
-    </Sequence>
+    <SubTree ID="TakeOrders"/>
   </BehaviorTree>
 </root>

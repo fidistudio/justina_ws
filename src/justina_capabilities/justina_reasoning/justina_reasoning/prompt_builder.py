@@ -23,7 +23,10 @@ from justina_reasoning.llm_backend import Message
 from justina_reasoning.vocabulary import DESCRIPTIONS, Entity, Vocabulary
 import yaml
 
-UNSUPPORTED = 'Unsupported'  # not in the catalog: how the model says it cannot do it
+# Not in the catalog: how the model says that it cannot do it, or that the person wants
+# nothing else.
+UNSUPPORTED = 'Unsupported'
+FINISH = 'Finish'
 _MAX_TASKS = 12
 _MAX_NAME_CHARS = 60
 
@@ -63,7 +66,9 @@ class PromptBuilder:
         for tool in tools:
             for example in tool['examples']:
                 yield example['say'], [_step(tool, example['args'])]
-        by_name = {tool['name']: tool for tool in tools}
+        by_name = {
+            FINISH: {'name': FINISH, 'parameters': {'properties': {}}},
+            **{tool['name']: tool for tool in tools}}
         for example in self._plan_examples:
             steps = example['plan']
             if all(step['task'] in (UNSUPPORTED, *by_name) for step in steps):
@@ -81,7 +86,7 @@ def plan_schema(tools: Sequence[Tool]) -> dict[str, Any]:
     a known one, and nobody would notice.
     """
     name = {'type': 'string', 'maxLength': _MAX_NAME_CHARS}
-    tasks = [_task_schema(UNSUPPORTED, {'reason': name})]
+    tasks = [_task_schema(UNSUPPORTED, {'reason': name}), _task_schema(FINISH, {})]
     for tool in tools:
         required = tool['parameters']['required']
         tasks.append(_task_schema(tool['name'], {

@@ -37,3 +37,6 @@
 - say: bring me the chips from the shelf
   plan:
     - {task: Unsupported, reason: give an object to a person}
+- say: no thanks, that is all
+  plan:
+    - {task: Finish}

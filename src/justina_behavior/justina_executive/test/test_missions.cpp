@@ -379,7 +379,6 @@ protected:
   int m_questions{0};
   std::vector<std::string> m_said;
 
-private:
   void replace(
     const std::string & name, const BT::PortsList & ports,
     const BT::SimpleActionNode::TickFunctor & tick)
@@ -389,6 +388,8 @@ private:
   }
 
   BT::Blackboard::Ptr m_blackboard{BT::Blackboard::create()};
+
+private:
   int m_looks{0};
 };
 
@@ -457,4 +458,130 @@ TEST_F(PeopleTasks, ArrivesOnlyWithThePerson)
   m_see = [](int) {return std::vector{personAt(2.0)};};
   EXPECT_EQ(run(guide), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(m_said.back(), "guide.arrived|location=hallway");
+}
+
+/// The gpsr mission without Skills. The test says which code Interpret gives to each order
+/// (0 a plan, 1 something that she cannot do, 5 that the person needs nothing else) and
+/// what the person answers.
+class Gpsr : public PeopleTasks
+{
+protected:
+  Gpsr()
+  {
+    replace(
+      "Interpret",
+      {BT::InputPort<std::string>("text"), BT::OutputPort<std::string>("plan"),
+        BT::OutputPort<std::uint8_t>("code"), BT::OutputPort<std::string>("explanation")},
+      [this](BT::TreeNode & self) {
+        const auto code = m_orders < m_codes.size() ? m_codes[m_orders] : std::uint8_t{0};
+        ++m_orders;
+        self.setOutput("code", code);
+        return code == 0 ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+      });
+    replace(
+      "CompilePlan",
+      {BT::InputPort<std::string>("plan"), BT::OutputPort<std::string>("checks"),
+        BT::OutputPort<std::string>("tree"), BT::OutputPort<std::string>("summary"),
+        BT::OutputPort<std::uint8_t>("code"), BT::OutputPort<std::string>("explanation")},
+      [](BT::TreeNode & self) {
+        self.setOutput("checks", std::string{"checks"});
+        self.setOutput("tree", std::string{"plan"});
+        return BT::NodeStatus::SUCCESS;
+      });
+    m_factory.addSubstitutionRule("*ConfirmPlan*", BT::TestNodeConfig{});
+    replace(
+      "RunPlan", {BT::InputPort<std::string>("tree")}, [this](BT::TreeNode & self) {
+        if (self.getInput<std::string>("tree").value() == "checks") {
+          return BT::NodeStatus::SUCCESS;
+        }
+        ++m_plans;
+        return m_plans == m_failedPlan ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
+      });
+    replace(
+      "Listen",
+      {BT::InputPort<std::string>("mode"), BT::InputPort<std::string>("vocabulary"),
+        BT::InputPort<int>("min_silence_ms"), BT::InputPort<float>("max_utterance_s"),
+        BT::InputPort<float>("timeout_s"), BT::OutputPort<std::string>("text"),
+        BT::OutputPort<std::string>("entity_id")},
+      [this](BT::TreeNode & self) {
+        self.setOutput("text", std::string{"an order"});
+        self.setOutput("entity_id", m_answer);
+        return BT::NodeStatus::SUCCESS;
+      });
+    m_tree = m_factory.createTreeFromFile(
+      std::filesystem::path{MISSIONS_DIR} / "gpsr.xml", m_blackboard);
+  }
+
+  /// Runs the same tree as the executive does: built once.
+  BT::NodeStatus runMission()
+  {
+    m_orders = 0;
+    m_plans = 0;
+    m_said.clear();
+    return m_tree.tickWhileRunning();
+  }
+
+  [[nodiscard]] auto times(const std::string & key) const
+  {
+    return std::ranges::count_if(
+      m_said, [&key](const auto & said) {return said.starts_with(key + '|');});
+  }
+
+  std::vector<std::uint8_t> m_codes;
+  std::string m_answer{"yes"};
+  int m_failedPlan{0};  // from 1; 0 is none
+  std::size_t m_orders{0};
+  int m_plans{0};
+
+private:
+  BT::Tree m_tree;
+};
+
+TEST_F(Gpsr, DoesThreeOrdersAndComesBack)
+{
+  for (int i = 0; i < 2; ++i) {
+    EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(m_plans, 3);
+    EXPECT_EQ(times("plan.done"), 3);
+    EXPECT_EQ(times("plan.goto"), 4);  // to the instruction point
+    EXPECT_EQ(m_said.back(), "orders.done|");
+  }
+}
+
+TEST_F(Gpsr, EndsIfThePersonNeedsNothingElse)
+{
+  m_codes = {0, 5};
+  for (int i = 0; i < 2; ++i) {
+    EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(m_plans, 1);
+    EXPECT_EQ(times("ask.order"), 2);
+    EXPECT_EQ(m_said.back(), "orders.done|");
+  }
+}
+
+TEST_F(Gpsr, GoesOnIfItWasNotTheEnd)
+{
+  m_codes = {5};
+  m_answer = "no";
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(times("ask.finished"), 1);
+  EXPECT_EQ(m_plans, 3);
+}
+
+TEST_F(Gpsr, AFailedPlanDoesNotStopTheOthers)
+{
+  m_failedPlan = 1;
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(times("plan.failed"), 1);
+  EXPECT_EQ(times("plan.done"), 2);
+  EXPECT_EQ(times("plan.goto"), 4);
+}
+
+TEST_F(Gpsr, AsksForAnotherOperatorAndThenSkipsTheOrder)
+{
+  m_codes = {1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0};
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(times("ask.other_operator"), 2);
+  EXPECT_EQ(times("plan.skipped"), 1);
+  EXPECT_EQ(m_plans, 2);
 }

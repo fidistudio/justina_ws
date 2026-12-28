@@ -255,7 +255,8 @@ is in `justina_reasoning/prompts`.
 The model writes the names as it heard them, and `llm_server` looks for them in the
 knowledge base. So an unknown place is an answer, `UNKNOWN_ENTITY` with the name in
 `explanation`, and not a trip to some other place. What she cannot do is
-`UNSUPPORTED`: giving an object to a person ("bring me...") is not supported yet.
+`UNSUPPORTED`: giving an object to a person ("bring me...") is not supported yet. "Nothing,
+thank you" is `FINISHED`.
 
 A person is a name of the knowledge base or one of the `DESCRIPTIONS` of
 `justina_reasoning/vocabulary.py`: what PerceivePeople can tell of somebody (a gesture, a
@@ -802,6 +803,7 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan` and `RunPlan`:
 | `IsHolding object` | succeeds if a gripper holds the object; outputs `arm_used` |
 | `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm, or of `arm_used`, and with `distance` (m) until the object is that far ahead; outputs `pose`, and `beside`, a point next to the object on the side of that arm, for `Gaze` |
 | `GetRobotPose` | outputs in `pose` where the robot is, for example to come back |
+| `WaitForDoor distance timeout_s` | waits until the laser sees nothing wide closer than `distance` (m) in front of the robot |
 | `FacePoint robot point distance` | outputs in `pose` where to stand to look at a point from `distance` (m); without it, the robot only turns |
 | `BackUp distance` | takes the base straight back with Nav2; fails if there is something behind |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
@@ -846,6 +848,15 @@ ros2 run ros_gz_sim create -name person -file model://person_standing -x -4.4 -y
 For the last one, drag the person to the robot when she arrives, less than 2.5 m away; she waits for 40 s. While she
 drives she cannot see who walks behind her (the head turns 90 degrees), so she only makes sure at the
 end. When she counts, she does not see who is behind her either.
+
+`gpsr` goes to `instruction_point`, a place of the arena file, and does up to three orders one by one
+(`TakeOrders`, in `trees/subtrees/take_orders.xml`); after each one she comes back. If a plan fails she says so and goes on. She waits a minute for each
+order. After three tries without a plan she asks for another operator, as the rulebook allows, and after three more
+she skips the order. "Nothing, thank you" ends the mission, once the person says yes to "do you need nothing else?".
+
+In the competition she starts outside, facing the closed door. `gpsr_from_door` first waits for the
+laser to see it open, and then does the same. To try it in Gazebo, run it where the robot appears, 60 cm from the
+side of a table that plays the door: she says that she is waiting. Then right-click that table, Remove, and she starts.
 
 Which lifecycle node is each Skill, and the VRAM its model takes, comes from
 `skills.<name>` in `justina_executive/config/executive.yaml`. The same file
@@ -896,6 +907,8 @@ ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: understand}"
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: gpsr}"
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: gpsr_from_door}"
 ros2 topic echo /executive/status
 ```
 
