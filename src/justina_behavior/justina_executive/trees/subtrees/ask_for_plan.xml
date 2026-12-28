@@ -24,8 +24,10 @@
           <Listen mode="free_text" vocabulary="objects locations" min_silence_ms="1200"
                   max_utterance_s="30" text="{order}"/>
           <Interpret text="{order}" plan="{plan}" code="{code}" explanation="{explanation}"/>
-          <CompilePlan plan="{plan}" tree="{tree}" summary="{summary}"
+          <CompilePlan plan="{plan}" checks="{checks}" tree="{tree}" summary="{summary}"
                        code="{code}" explanation="{explanation}"/>
+          <!-- It says why it fails, so there is nothing left to explain. -->
+          <RunPlan tree="{checks}" _onFailure="code := 4"/>
           <SubTree ID="ConfirmPlan" summary="{summary}"/>
         </Sequence>
         <ForceFailure>
@@ -35,8 +37,8 @@
     </RetryUntilSuccessful>
   </BehaviorTree>
 
-  <!-- code is the one of Interpret or CompilePlan, 0 if the plan was not what the person wanted,
-       or 3 (did not understand) if nobody spoke. -->
+  <!-- code is the one of Interpret or CompilePlan, 0 if the plan was not what the
+       person wanted, 3 (did not understand) if nobody spoke, or 4 if the checks failed. -->
   <BehaviorTree ID="ExplainFailure">
     <Sequence>
       <Script code="slots := 'what=' .. explanation"/>

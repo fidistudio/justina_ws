@@ -91,9 +91,10 @@ TEST_F(Missions, EveryTaskBuilds)
         std::ranges::replace(arg.value, ' ', '_');
       }
       const auto compiled = m_compiler.compile(plan);
-      ASSERT_TRUE(std::holds_alternative<std::string>(compiled));
-      EXPECT_NO_THROW(
-        std::ignore = m_factory.createTreeFromText(std::get<std::string>(compiled)));
+      const auto * trees = std::get_if<justina_executive::CompiledPlan>(&compiled);
+      ASSERT_NE(trees, nullptr);
+      EXPECT_NO_THROW(std::ignore = m_factory.createTreeFromText(trees->checks));
+      EXPECT_NO_THROW(std::ignore = m_factory.createTreeFromText(trees->plan));
     }
   }
 }

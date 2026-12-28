@@ -13,6 +13,9 @@
 # To add a Task, write its tree in trees/tasks/, with the arguments as ports, and
 # include it in trees/tasks.xml.
 #
+# needs_surface marks a place where the Task takes or leaves its object: before
+# asking whether the plan is right, she checks that it can be done there.
+#
 # An example says the arguments as the person does; leave out the optional
 # ones that the person does not mention.
 
@@ -42,7 +45,7 @@ PickObject:
   narration: "pick up the {object}[ from the {source}]"
   args:
     object: {kind: object}
-    source: {kind: location, optional: true}  # empty: its usual place
+    source: {kind: location, optional: true, needs_surface: true}  # empty: its usual place
   examples:
     - {say: pick up the water from the desk, args: {object: water, source: desk}}
 
@@ -52,7 +55,7 @@ PlaceObject:
   narration: "leave the {object} on the {destination}"
   args:
     object: {kind: object}
-    destination: {kind: location}
+    destination: {kind: location, needs_surface: true}
   examples:
     - {say: put the coke you are holding on the white table, args: {object: coke, destination: white table}}
 
@@ -62,8 +65,8 @@ BringObject:
   narration: "take the {object}[ from the {source}] to the {destination}"
   args:
     object: {kind: object}
-    source: {kind: location, optional: true}  # empty: its usual place
-    destination: {kind: location}
+    source: {kind: location, optional: true, needs_surface: true}  # empty: its usual place
+    destination: {kind: location, needs_surface: true}
   examples:
     - {say: take the coke to the desk, args: {object: coke, destination: desk}}
     - {say: bring the water from the shelf to the entrance, args: {object: water, source: shelf, destination: entrance}}

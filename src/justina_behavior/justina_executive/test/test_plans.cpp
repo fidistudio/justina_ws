@@ -26,6 +26,7 @@
 #include "justina_executive/plan_narrator.hpp"
 #include "justina_executive/task_catalog.hpp"
 
+using justina_executive::CompiledPlan;
 using justina_executive::narratePlan;
 using justina_executive::Plan;
 using justina_executive::PlanCompiler;
@@ -76,14 +77,27 @@ TEST_F(Plans, EachTaskIsASubTreeWithItsArguments)
   const auto compiled = m_compiler.compile(
     planOf({{"BringObject", {{"object", "coke"}, {"destination", "desk"}}},
       {"GoTo", {{"location", "entrance"}}}}));
-  ASSERT_TRUE(std::holds_alternative<std::string>(compiled));
-  const auto & xml = std::get<std::string>(compiled);
+  ASSERT_TRUE(std::holds_alternative<CompiledPlan>(compiled));
+  const auto & xml = std::get<CompiledPlan>(compiled).plan;
   EXPECT_NE(xml.find("<include path=\"/trees/tasks.xml\"/>"), std::string::npos);
   const auto bring =
     xml.find("<SubTree ID=\"BringObject\" object=\"coke\" source=\"\" destination=\"desk\"/>");
   const auto go = xml.find("<SubTree ID=\"GoTo\" location=\"entrance\"/>");
   ASSERT_NE(go, std::string::npos);
   EXPECT_LT(bring, go);
+}
+
+TEST_F(Plans, ThePlacesOfTheObjectsAreChecked)
+{
+  const auto compiled = m_compiler.compile(
+    planOf({{"BringObject", {{"object", "coke"}, {"destination", "fridge"}}},
+      {"GoTo", {{"location", "entrance"}}}}));
+  ASSERT_TRUE(std::holds_alternative<CompiledPlan>(compiled));
+  const auto & xml = std::get<CompiledPlan>(compiled).checks;
+  EXPECT_NE(xml.find("<SubTree ID=\"CheckTable\" object=\"coke\" place=\"\"/>"), std::string::npos);
+  EXPECT_NE(
+    xml.find("<SubTree ID=\"CheckTable\" object=\"coke\" place=\"fridge\"/>"), std::string::npos);
+  EXPECT_EQ(xml.find("entrance"), std::string::npos) << "GoTo needs no surface";
 }
 
 TEST_F(Plans, RejectsWhatIsNotInTheCatalog)

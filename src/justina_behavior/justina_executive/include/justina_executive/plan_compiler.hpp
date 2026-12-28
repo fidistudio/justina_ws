@@ -41,8 +41,16 @@ struct PlanError
   std::string reason;  // for Impossible, what she cannot do, for Say
 };
 
-/// Turns a plan into the XML of a behavior tree: a Sequence with one SubTree
-/// per Task, named as the Task and with its arguments as ports.
+/// The trees of a plan, in XML. checks asks the knowledge base, without moving,
+/// whether the plan can be done, and says why not. plan does it.
+struct CompiledPlan
+{
+  std::string checks;
+  std::string plan;
+};
+
+/// Turns a plan into behavior trees. Its own is a Sequence with one SubTree per
+/// Task, named as the Task and with its arguments as ports.
 class PlanCompiler
 {
 public:
@@ -52,7 +60,7 @@ public:
 
   /// Checks every Task and argument against the catalog, and that no object is
   /// left before it is taken.
-  [[nodiscard]] std::variant<std::string, PlanError> compile(const Plan & plan) const;
+  [[nodiscard]] std::variant<CompiledPlan, PlanError> compile(const Plan & plan) const;
 
   [[nodiscard]] const TaskCatalog & catalog() const noexcept {return m_catalog;}
 

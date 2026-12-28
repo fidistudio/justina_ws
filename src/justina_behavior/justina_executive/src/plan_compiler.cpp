@@ -96,6 +96,29 @@ using justina_interfaces::msg::PlannedTask;
   return xml + "/>\n";
 }
 
+/// One CheckTable per place where the Task takes or leaves its object.
+[[nodiscard]] std::string checksOf(const PlannedTask & step, const TaskSpec & task)
+{
+  std::string xml;
+  for (const auto & arg : task.args) {
+    if (arg.needsSurface) {
+      const auto * place = findArg(step, arg.name);
+      xml += "      <SubTree ID=\"CheckTable\" object=\"" + *findArg(step, "object") +
+        "\" place=\"" + (place == nullptr ? "" : *place) + "\"/>\n";
+    }
+  }
+  return xml;
+}
+
+[[nodiscard]] std::string treeOf(
+  const std::filesystem::path & tasksTree, const std::string & steps)
+{
+  return "<root BTCPP_format=\"4\" main_tree_to_execute=\"Plan\">\n"
+         "  <include path=\"" + tasksTree.string() + "\"/>\n"
+         "  <BehaviorTree ID=\"Plan\">\n    <Sequence>\n" + steps +
+         "    </Sequence>\n  </BehaviorTree>\n</root>\n";
+}
+
 }  // namespace
 
 PlanCompiler::PlanCompiler(const TaskCatalog & catalog, std::filesystem::path tasksTree)
@@ -104,11 +127,12 @@ PlanCompiler::PlanCompiler(const TaskCatalog & catalog, std::filesystem::path ta
 {
 }
 
-std::variant<std::string, PlanError> PlanCompiler::compile(const Plan & plan) const
+std::variant<CompiledPlan, PlanError> PlanCompiler::compile(const Plan & plan) const
 {
   if (plan.empty()) {
     return PlanError{PlanError::Kind::Malformed, "no Tasks"};
   }
+  std::string checks{"      <AlwaysSuccess/>\n"};  // a Sequence cannot be empty
   std::string steps;
   for (const auto & step : plan) {
     const auto * task = m_catalog.find(step.task);
@@ -118,15 +142,13 @@ std::variant<std::string, PlanError> PlanCompiler::compile(const Plan & plan) co
     if (auto error = checkArgs(step, *task)) {
       return *std::move(error);
     }
+    checks += checksOf(step, *task);
     steps += toXml(step, *task);
   }
   if (auto error = checkOrder(plan)) {
     return *std::move(error);
   }
-  return "<root BTCPP_format=\"4\" main_tree_to_execute=\"Plan\">\n"
-         "  <include path=\"" + m_tasksTree.string() + "\"/>\n"
-         "  <BehaviorTree ID=\"Plan\">\n    <Sequence>\n" + steps +
-         "    </Sequence>\n  </BehaviorTree>\n</root>\n";
+  return CompiledPlan{treeOf(m_tasksTree, checks), treeOf(m_tasksTree, steps)};
 }
 
 }  // namespace justina_executive
