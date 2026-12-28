@@ -90,13 +90,15 @@ TEST(WaitForDoor, WaitsUntilItIsOpen)
         "<root BTCPP_format=\"4\"><BehaviorTree ID=\"Main\"><WaitForDoor " + ports +
         "/></BehaviorTree></root>");
     };
+  rclcpp::executors::SingleThreadedExecutor executor;
+  executor.add_node(node);
   // Ticks at 100 Hz, with a scan each time, until it ends or a second passes.
-  const auto run = [&node, &laser](BT::Tree & waiting, const sensor_msgs::msg::LaserScan & scan) {
+  const auto run = [&](BT::Tree & waiting, const sensor_msgs::msg::LaserScan & scan) {
       auto status = waiting.tickOnce();
       for (int i = 0; i < 100 && status == BT::NodeStatus::RUNNING; ++i) {
         laser->publish(scan);
         rclcpp::sleep_for(std::chrono::milliseconds{10});
-        rclcpp::spin_some(node);
+        executor.spin_some();
         status = waiting.tickOnce();
       }
       return status;
