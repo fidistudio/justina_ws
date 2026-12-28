@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<!--
+  Where to look for an object, best place first: where it was last seen, and then where
+  it usually is. Says so if nobody knows:
+
+    <include path="../subtrees/search_places.xml"/>
+    ...
+    <SubTree ID="SearchPlaces" object="coke" place="" needs_surface="true"
+             places="{places}"/>
+    <Inverter>
+      <LoopString queue="{places}" value="{next}">
+        <Inverter>
+          (look for it at {next})
+        </Inverter>
+      </LoopString>
+    </Inverter>
+
+  place is where the person said that it is, and then there is no other. needs_surface
+  leaves only the places where she can take it. LoopString goes on while its child
+  succeeds; with both Inverters it goes on until it succeeds, and fails if no place is
+  left.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="SearchPlaces">
+    <Fallback>
+      <Script _skipIf="place == ''" code="places := place"/>
+      <GetSearchPlan object="{object}" needs_surface="{needs_surface}" locations="{places}"/>
+      <ForceFailure>
+        <Sequence>
+          <Script code="slots := 'object=' .. object"/>
+          <Say template_key="object.no_known_place" slots="{slots}"/>
+        </Sequence>
+      </ForceFailure>
+    </Fallback>
+  </BehaviorTree>
+</root>

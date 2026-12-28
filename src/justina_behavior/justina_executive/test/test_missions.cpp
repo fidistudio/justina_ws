@@ -176,3 +176,81 @@ TEST_F(Missions, WaitToArriveWaitsUntilTheRobotIsNear)
   blackboard->set("distance", 1.9);
   EXPECT_EQ(tree.tickWhileRunning(), BT::NodeStatus::SUCCESS);
 }
+
+/// FindObject with two places to look, the desk and then the white table, and without
+/// Skills. It counts what she does.
+class FindObject : public Missions
+{
+protected:
+  /// She sees the object in the look number seenAt; 0 is never.
+  BT::NodeStatus run(int seenAt)
+  {
+    m_factory.registerBehaviorTreeFromFile(
+      std::filesystem::path{MISSIONS_DIR} / "../tasks/find_object.xml");
+    for (const auto * node : {"PrepareSkill", "ReleaseSkill", "Gaze", "MoveToNamedPose", "Say"}) {
+      m_factory.addSubstitutionRule("*" + std::string{node} + "*", BT::TestNodeConfig{});
+    }
+    BT::TestNodeConfig resolve;
+    resolve.success_script = "display_name := 'a place'";
+    m_factory.addSubstitutionRule("*ResolveLocation*", resolve);
+    BT::TestNodeConfig search;
+    search.success_script = "places := 'desk;white_table'";
+    m_factory.addSubstitutionRule("*GetSearchPlan*", search);
+    m_factory.addSubstitutionRule("*NavigateTo*", counting(m_trips));
+    m_factory.addSubstitutionRule("*UpdateObject*", counting(m_updates));
+    BT::TestNodeConfig detect;
+    detect.complete_func = [this, seenAt] {
+        return ++m_looks == seenAt ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+      };
+    detect.failure_script = "code := 1";
+    m_factory.addSubstitutionRule("*DetectObjects*", detect);
+    auto blackboard = BT::Blackboard::create();
+    blackboard->set("object", std::string{"coke"});
+    blackboard->set("location", m_location);
+    return m_factory.createTree("FindObject", blackboard).tickWhileRunning();
+  }
+
+  std::string m_location;
+  int m_trips{0};
+  int m_looks{0};
+  int m_updates{0};
+
+private:
+  static BT::TestNodeConfig counting(int & count)
+  {
+    BT::TestNodeConfig config;
+    config.complete_func = [&count] {
+        ++count;
+        return BT::NodeStatus::SUCCESS;
+      };
+    return config;
+  }
+};
+
+TEST_F(FindObject, StopsWhereSheSeesIt)
+{
+  EXPECT_EQ(run(1), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_trips, 1);
+  EXPECT_EQ(m_updates, 1);
+}
+
+TEST_F(FindObject, GoesToTheNextPlaceIfItIsNotThere)
+{
+  EXPECT_EQ(run(3), BT::NodeStatus::SUCCESS);  // she looks twice at each place
+  EXPECT_EQ(m_trips, 2);
+  EXPECT_EQ(m_updates, 2);  // missing from the first one, seen at the second one
+}
+
+TEST_F(FindObject, NotFindingItIsAnAnswer)
+{
+  EXPECT_EQ(run(0), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_trips, 2);
+  EXPECT_EQ(m_looks, 4);
+}
+
+TEST_F(FindObject, OnlyLooksWhereThePersonSaid)
+{
+  m_location = "shelf";
+  EXPECT_EQ(run(0), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_trips, 1);
+}

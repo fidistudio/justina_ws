@@ -23,12 +23,15 @@
 namespace justina_bt_nodes
 {
 
-/// Asks the knowledge base (/knowledge/search_plan) where an object usually is.
+/// Asks the knowledge base (/knowledge/search_plan) where to look for an object.
 ///
-///   <GetSearchPlan object="coke" location="{from}"/>
+///   <GetSearchPlan object="coke" locations="{places}"/>
+///   <LoopString queue="{places}" value="{place}"> ...
 ///
-/// object may also be a category ("drinks"), and room limits the search to a
-/// room. location is the id of the best place; FAILURE if there is none.
+/// object may also be a category ("drinks"), room limits the search to a room and
+/// needs_surface to the places where she can take it. locations are ids, best place
+/// first: where it was last seen, and then where it usually is. FAILURE if there is
+/// none.
 class GetSearchPlan : public BT::RosServiceNode<justina_interfaces::srv::SearchPlan>
 {
 public:

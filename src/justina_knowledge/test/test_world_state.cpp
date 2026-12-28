@@ -147,3 +147,118 @@ TEST(WorldStateService, PersonNamesComeFromPlainStrings)
   EXPECT_EQ(world.resolve(jk::Kind::Persons, "alex")->displayName, "Alex");
   EXPECT_EQ(world.vocabulary(jk::Kind::Persons).size(), 12u);
 }
+
+namespace
+{
+
+using Places = std::vector<std::string>;
+
+// The drinks are usually on the white table (biorobotics_lab).
+class ObjectMemory : public testing::Test
+{
+protected:
+  [[nodiscard]] jk::UpdateResult update(
+    const std::string & object, jk::Ownership ownership, const std::string & owner)
+  {
+    return m_world.updateObject({object, ownership, owner, {}});
+  }
+
+  void see(const std::string & object, const std::string & location)
+  {
+    EXPECT_EQ(update(object, jk::Ownership::AtLocation, location), jk::UpdateResult::Ok);
+  }
+
+  void miss(const std::string & object, const std::string & location)
+  {
+    EXPECT_EQ(update(object, jk::Ownership::Unknown, location), jk::UpdateResult::Ok);
+  }
+
+  jk::WorldStateService m_world{labWorld()};
+};
+
+}  // namespace
+
+TEST_F(ObjectMemory, TheLastPlaceComesBeforeTheUsualOnes)
+{
+  see("coca cola", "the computer desk");
+  EXPECT_EQ(m_world.searchPlan("coke", ""), (Places{"desk", "white_table"}));
+  EXPECT_EQ(m_world.searchPlan("water", ""), Places{"white_table"});
+  see("coke", "work_desk");
+  EXPECT_EQ(m_world.searchPlan("coke", ""), (Places{"work_desk", "white_table"}));
+  see("coke", "white_table");
+  EXPECT_EQ(m_world.searchPlan("coke", ""), Places{"white_table"});
+}
+
+TEST_F(ObjectMemory, ACategoryIsWhereItsObjectsWereSeen)
+{
+  see("coke", "desk");
+  see("chips", "shelf");
+  see("water", "work_desk");
+  EXPECT_EQ(m_world.searchPlan("drinks", ""), (Places{"work_desk", "desk", "white_table"}));
+}
+
+TEST_F(ObjectMemory, AnObjectInAHandIsAtNoPlace)
+{
+  see("coke", "desk");
+  EXPECT_EQ(update("coke", jk::Ownership::HeldByRobot, "left_arm"), jk::UpdateResult::Ok);
+  EXPECT_EQ(m_world.searchPlan("coke", ""), Places{"white_table"});
+  const auto sightings = m_world.sightings("coke", "");
+  ASSERT_EQ(sightings.size(), 1u);
+  EXPECT_EQ(sightings[0].ownerId, "left_arm");
+}
+
+TEST_F(ObjectMemory, OnlyForgetsAnObjectThatIsNotWhereItWasLastSeen)
+{
+  see("coke", "desk");
+  miss("coke", "white_table");
+  EXPECT_EQ(m_world.searchPlan("coke", ""), (Places{"desk", "white_table"}));
+  miss("coke", "desk");
+  EXPECT_EQ(m_world.searchPlan("coke", ""), Places{"white_table"});
+}
+
+TEST_F(ObjectMemory, WithoutACategoryAtAPlaceNoneOfItsObjectsIsThere)
+{
+  see("coke", "desk");
+  see("chips", "desk");
+  miss("drinks", "desk");
+  const auto sightings = m_world.sightings("", "desk");
+  ASSERT_EQ(sightings.size(), 1u);
+  EXPECT_EQ(sightings[0].typeId, "chips");
+}
+
+TEST_F(ObjectMemory, ToTakeAnObjectThePlaceNeedsASurface)
+{
+  see("coke", "shelf");
+  EXPECT_EQ(m_world.searchPlan("coke", ""), (Places{"shelf", "white_table"}));
+  EXPECT_EQ(m_world.searchPlan("coke", "", true), Places{"white_table"});
+}
+
+TEST_F(ObjectMemory, FiltersTheSightings)
+{
+  see("coke", "desk");
+  see("water", "white_table");
+  see("chips", "desk");
+  EXPECT_EQ(m_world.sightings("", "").size(), 3u);
+  EXPECT_EQ(m_world.sightings("", "").front().typeId, "chips");  // the last one
+  EXPECT_EQ(m_world.sightings("drinks", "").size(), 2u);
+  EXPECT_EQ(m_world.sightings("drinks", "desk").size(), 1u);
+  EXPECT_TRUE(m_world.sightings("banana", "").empty());
+  EXPECT_TRUE(m_world.sightings("", "kitchen").empty());
+}
+
+TEST_F(ObjectMemory, RejectsUnknownNames)
+{
+  using enum jk::Ownership;
+  EXPECT_EQ(update("banana", AtLocation, "desk"), jk::UpdateResult::UnknownObject);
+  EXPECT_EQ(update("drinks", AtLocation, "desk"), jk::UpdateResult::UnknownObject);
+  EXPECT_EQ(update("coke", AtLocation, "kitchen"), jk::UpdateResult::UnknownLocation);
+  EXPECT_EQ(update("coke", Unknown, ""), jk::UpdateResult::UnknownLocation);
+  EXPECT_TRUE(m_world.sightings("", "").empty());
+}
+
+TEST_F(ObjectMemory, ForgetsEverything)
+{
+  see("coke", "desk");
+  m_world.forgetObjects();
+  EXPECT_EQ(m_world.searchPlan("coke", ""), Places{"white_table"});
+}

@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
@@ -45,6 +46,11 @@ const T * findByName(const std::vector<T> & entities, const std::string & spoken
   const auto found = std::ranges::find_if(
     entities, [&spoken](const T & entity) {return matches(entity, spoken);});
   return found == entities.end() ? nullptr : &*found;
+}
+
+bool contains(const std::vector<std::string> & ids, const std::string & id)
+{
+  return std::ranges::find(ids, id) != ids.end();
 }
 
 Resolution resolution(
@@ -170,26 +176,106 @@ std::vector<Entity> WorldStateService::vocabulary(Kind kind) const
 }
 
 std::optional<std::vector<std::string>> WorldStateService::searchPlan(
-  std::string_view objectOrCategory, std::string_view room) const
+  std::string_view objectOrCategory, std::string_view room, bool needsSurface) const
 {
-  const auto * type = findByName(m_arena.objects, normalizeName(objectOrCategory));
-  if (type == nullptr) {
-    type = findByName(m_arena.categories, normalizeName(objectOrCategory));
-  } else if (type->usualLocationIds.empty()) {
-    type = findByName(m_arena.categories, normalizeName(type->categoryId));
-  }
+  const std::string name = normalizeName(objectOrCategory);
+  const auto * object = findByName(m_arena.objects, name);
+  const auto * category = findByName(
+    m_arena.categories, object == nullptr ? name : normalizeName(object->categoryId));
   const auto * onlyRoom = findByName(m_arena.rooms, normalizeName(room));
-  if (type == nullptr || (onlyRoom == nullptr && !room.empty())) {
+  if (category == nullptr || (onlyRoom == nullptr && !room.empty())) {
     return std::nullopt;
   }
-  auto places = type->usualLocationIds;
-  if (onlyRoom != nullptr) {
-    std::erase_if(
-      places, [this, onlyRoom](const std::string & id) {
-        return std::ranges::find(m_arena.locations, id, &Location::id)->roomId != onlyRoom->id;
-      });
+
+  std::vector<std::string> places;
+  const auto add = [&](const std::string & id) {
+      const auto location = std::ranges::find(m_arena.locations, id, &Location::id);
+      const bool isUseful = (onlyRoom == nullptr || location->roomId == onlyRoom->id) &&
+        (!needsSurface || location->surface);
+      if (isUseful && !contains(places, id)) {
+        places.push_back(id);
+      }
+    };
+  for (const auto & sighting : sightings(objectOrCategory, "")) {
+    if (sighting.ownership == Ownership::AtLocation) {
+      add(sighting.ownerId);
+    }
   }
+  const bool hasOwnPlaces = object != nullptr && !object->usualLocationIds.empty();
+  std::ranges::for_each((hasOwnPlaces ? object : category)->usualLocationIds, add);
   return places;
+}
+
+UpdateResult WorldStateService::updateObject(ObjectSighting sighting)
+{
+  const auto types = typeIds(sighting.typeId);
+  if (types.empty()) {
+    return UpdateResult::UnknownObject;
+  }
+  const bool isMissing = sighting.ownership == Ownership::Unknown;
+  if (isMissing || sighting.ownership == Ownership::AtLocation) {
+    const auto * location = findByName(m_arena.locations, normalizeName(sighting.ownerId));
+    if (location == nullptr) {
+      return UpdateResult::UnknownLocation;
+    }
+    sighting.ownerId = location->id;
+  }
+  if (isMissing) {
+    std::erase_if(
+      m_sightings, [&](const ObjectSighting & seen) {
+        return seen.ownership == Ownership::AtLocation && seen.ownerId == sighting.ownerId &&
+               contains(types, seen.typeId);
+      });
+    return UpdateResult::Ok;
+  }
+  const auto * object = findByName(m_arena.objects, normalizeName(sighting.typeId));
+  if (object == nullptr) {  // a category is nowhere: its objects are
+    return UpdateResult::UnknownObject;
+  }
+  sighting.typeId = object->id;
+  std::erase_if(
+    m_sightings, [object](const ObjectSighting & seen) {return seen.typeId == object->id;});
+  m_sightings.push_back(std::move(sighting));
+  return UpdateResult::Ok;
+}
+
+std::vector<ObjectSighting> WorldStateService::sightings(
+  std::string_view objectOrCategory, std::string_view location) const
+{
+  const auto types = typeIds(objectOrCategory);
+  const auto * place = findByName(m_arena.locations, normalizeName(location));
+  std::vector<ObjectSighting> found;
+  std::copy_if(
+    m_sightings.rbegin(), m_sightings.rend(), std::back_inserter(found),
+    [&](const ObjectSighting & seen) {
+      const bool isThere = place != nullptr && seen.ownership == Ownership::AtLocation &&
+      seen.ownerId == place->id;
+      return (objectOrCategory.empty() || contains(types, seen.typeId)) &&
+             (location.empty() || isThere);
+    });
+  return found;
+}
+
+void WorldStateService::forgetObjects() noexcept
+{
+  m_sightings.clear();
+}
+
+std::vector<std::string> WorldStateService::typeIds(std::string_view objectOrCategory) const
+{
+  const std::string name = normalizeName(objectOrCategory);
+  if (const auto * object = findByName(m_arena.objects, name)) {
+    return {object->id};
+  }
+  std::vector<std::string> ids;
+  if (const auto * category = findByName(m_arena.categories, name)) {
+    for (const auto & object : m_arena.objects) {
+      if (object.categoryId == category->id) {
+        ids.push_back(object.id);
+      }
+    }
+  }
+  return ids;
 }
 
 }  // namespace justina_knowledge

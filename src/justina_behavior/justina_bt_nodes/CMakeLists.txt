@@ -38,6 +38,7 @@ add_library(${PROJECT_NAME} SHARED
   src/say_action.cpp
   src/skill_lifecycle_client.cpp
   src/skill_registry.cpp
+  src/update_object.cpp
 )
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_20)
 target_compile_options(${PROJECT_NAME} PRIVATE ${warnings})

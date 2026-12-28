@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!--
-  Takes an object and keeps it in the hand, against the body. source="" is its usual
-  place. If she already holds it, there is nothing to do.
+  Takes an object and keeps it in the hand, against the body. source="" is
+  where she last saw it, or its usual places. If she already holds it, there is nothing to do.
 -->
 <root BTCPP_format="4">
   <include path="../subtrees/take_object.xml"/>

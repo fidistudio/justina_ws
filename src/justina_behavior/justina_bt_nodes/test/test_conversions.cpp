@@ -28,6 +28,7 @@
 #include "justina_bt_nodes/perceive_placement_action.hpp"
 #include "justina_bt_nodes/pick_action.hpp"
 #include "justina_bt_nodes/say_action.hpp"
+#include "justina_bt_nodes/update_object.hpp"
 
 using justina_bt_nodes::gazeModeFromString;
 using justina_bt_nodes::listenModeFromString;
@@ -233,6 +234,17 @@ TEST(PlacementModeFromString, ReadsTheModesOfTheSkill)
     justina_bt_nodes::placementModeFromString("next_to_category"), Goal::NEXT_TO_CATEGORY);
   EXPECT_EQ(justina_bt_nodes::placementModeFromString("free_seat"), Goal::FREE_SEAT);
   EXPECT_FALSE(justina_bt_nodes::placementModeFromString("stack"));
+}
+
+TEST(OwnershipFromString, ReadsTheStates)
+{
+  using justina_interfaces::msg::ObjectSighting;
+  using justina_bt_nodes::ownershipFromString;
+  EXPECT_EQ(ownershipFromString("at_location"), ObjectSighting::OWNERSHIP_AT_LOCATION);
+  EXPECT_EQ(ownershipFromString("held_by_robot"), ObjectSighting::OWNERSHIP_HELD_BY_ROBOT);
+  EXPECT_EQ(ownershipFromString("held_by_person"), ObjectSighting::OWNERSHIP_HELD_BY_PERSON);
+  EXPECT_EQ(ownershipFromString("missing"), ObjectSighting::OWNERSHIP_UNKNOWN);
+  EXPECT_FALSE(ownershipFromString("lost"));
 }
 
 TEST(IdOf, PrefersTheKnowledgeBase)

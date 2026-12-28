@@ -1,19 +1,20 @@
 <?xml version="1.0"?>
 <!--
   Checks in the knowledge base that she can take or leave an object at a place, and
-  if not, says why. It does not move. place="" is the usual place of the object:
+  if not, says why. It does not move. place="" is wherever she would look for the object:
 
     <SubTree ID="CheckTable" object="coke" place="desk"/>
 -->
 <root BTCPP_format="4">
   <include path="resolve_table.xml"/>
-  <include path="usual_place.xml"/>
+  <include path="search_places.xml"/>
 
   <BehaviorTree ID="CheckTable">
     <Sequence>
-      <SubTree ID="UsualPlace" _skipIf="place != ''" object="{object}" place="{place}"/>
-      <SubTree ID="ResolveTable" spoken="{place}" pose="{pose}" surface="{surface}"
-               display_name="{name}"/>
+      <SubTree ID="SearchPlaces" object="{object}" place="{place}" needs_surface="true"
+               places="{places}"/>
+      <SubTree ID="ResolveTable" _skipIf="place == ''" spoken="{place}" pose="{pose}"
+               surface="{surface}" display_name="{name}"/>
     </Sequence>
   </BehaviorTree>
 </root>

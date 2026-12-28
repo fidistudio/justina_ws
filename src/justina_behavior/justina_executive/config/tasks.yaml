@@ -45,7 +45,7 @@ PickObject:
   narration: "pick up the {object}[ from the {source}]"
   args:
     object: {kind: object}
-    source: {kind: location, optional: true, needs_surface: true}  # empty: its usual place
+    source: {kind: location, optional: true, needs_surface: true}  # empty: where she last saw it, or its usual places
   examples:
     - {say: pick up the water from the desk, args: {object: water, source: desk}}
 
@@ -65,7 +65,7 @@ BringObject:
   narration: "take the {object}[ from the {source}] to the {destination}"
   args:
     object: {kind: object}
-    source: {kind: location, optional: true, needs_surface: true}  # empty: its usual place
+    source: {kind: location, optional: true, needs_surface: true}  # empty: where she last saw it, or its usual places
     destination: {kind: location, needs_surface: true}
   examples:
     - {say: take the coke to the desk, args: {object: coke, destination: desk}}

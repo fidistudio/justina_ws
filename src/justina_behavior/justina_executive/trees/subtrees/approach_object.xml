@@ -6,8 +6,8 @@
 
     <include path="../subtrees/approach_object.xml"/>
     ...
-    <SubTree ID="ApproachObject" place="{place}" surface="-0.6;-2.05;0.8"
-             query="coke" position="{position}"/>
+    <SubTree ID="ApproachObject" location="white_table" place="{place}"
+             surface="-0.6;-2.05;0.8" query="coke" position="{position}"/>
 
   With less than 2 m left the head stops watching the path and looks at surface,
   a point x;y;z of the map, while the torso goes up, because it is slow. As soon
@@ -18,13 +18,15 @@
   they would be at the height of the table and close to its edge.
 
   position is where it was seen from afar: look again before taking it.
+
+  The knowledge base remembers that the object is at location, or that it is not.
 -->
 <root BTCPP_format="4">
   <include path="navigate.xml"/>
 
   <BehaviorTree ID="ApproachObject">
     <Sequence>
-      <Script code="distance := 1000.0; is_seen := false"/>
+      <Script code="distance := 1000.0; is_seen := false; code := 0"/>
       <!-- Until it arrives or sees the object. -->
       <Parallel success_count="1" failure_count="1">
         <NavigateTo goal="{place}" distance="{distance}"/>
@@ -49,7 +51,12 @@
         <RetryUntilSuccessful num_attempts="2">
           <SubTree ID="LookFor" _autoremap="true"/>
         </RetryUntilSuccessful>
+        <ForceFailure>
+          <!-- NOT_FOUND: she did look. -->
+          <UpdateObject _skipIf="code != 1" object="{query}" state="missing" owner="{location}"/>
+        </ForceFailure>
       </Fallback>
+      <UpdateObject object="{object_id}" state="at_location" owner="{location}"/>
       <SubTree ID="StandInFront" place="{place}" position="{position}"/>
     </Sequence>
   </BehaviorTree>
@@ -74,7 +81,8 @@
       <ForceSuccess>
         <Gaze mode="look_at_point" point="{surface}"/>
       </ForceSuccess>
-      <DetectObjects queries="{query}" position="{position}" _onSuccess="is_seen := true"/>
+      <DetectObjects queries="{query}" position="{position}" object_id="{object_id}"
+                     code="{code}" _onSuccess="is_seen := true"/>
     </Sequence>
   </BehaviorTree>
 

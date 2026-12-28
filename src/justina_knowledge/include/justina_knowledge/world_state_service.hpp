@@ -16,6 +16,7 @@
 #ifndef JUSTINA_KNOWLEDGE__WORLD_STATE_SERVICE_HPP_
 #define JUSTINA_KNOWLEDGE__WORLD_STATE_SERVICE_HPP_
 
+#include <chrono>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -47,9 +48,23 @@ struct Resolution
   std::optional<Point3D> surface;
 };
 
+/// Who has an object: only one of them at a time.
+enum class Ownership { Unknown, AtLocation, HeldByPerson, HeldByRobot };
+
+/// Where an object was last seen.
+struct ObjectSighting
+{
+  std::string typeId;
+  Ownership ownership{Ownership::Unknown};
+  std::string ownerId;  // location, person or arm, depending on ownership
+  std::chrono::nanoseconds stamp{};
+};
+
+enum class UpdateResult { Ok, UnknownObject, UnknownLocation };
+
 /// Facade over the knowledge base: the questions the rest of the robot asks.
-/// Plain C++, so it is tested without ROS. For now it holds only the arena
-/// layer, read once at configure.
+/// Plain C++, so it is tested without ROS. It holds the arena layer, read once
+/// at configure, and where the objects were seen, only in memory.
 class WorldStateService
 {
 public:
@@ -64,13 +79,31 @@ public:
   /// Every entity of a kind with its aliases, for Listen and Interpret.
   [[nodiscard]] std::vector<Entity> vocabulary(Kind kind) const;
 
-  /// Where to look for an object or a category of objects, best place first,
-  /// only in one room unless room is empty. std::nullopt if a name is unknown.
+  /// Where to look for an object or a category of objects, best place first:
+  /// where it was last seen, and then where it usually is. Only in one room
+  /// unless room is empty, and only on furniture with a surface if needsSurface.
+  /// std::nullopt if a name is unknown.
   [[nodiscard]] std::optional<std::vector<std::string>> searchPlan(
-    std::string_view objectOrCategory, std::string_view room) const;
+    std::string_view objectOrCategory, std::string_view room, bool needsSurface = false) const;
+
+  /// Records where an object is now, instead of where it was. Ownership::Unknown
+  /// says that the object, or no object of the category, is at the location
+  /// ownerId: it forgets those last seen there, and only those.
+  [[nodiscard]] UpdateResult updateObject(ObjectSighting sighting);
+
+  /// The objects seen, the last one first. An empty argument does not filter.
+  [[nodiscard]] std::vector<ObjectSighting> sightings(
+    std::string_view objectOrCategory, std::string_view location) const;
+
+  /// Forgets where every object was seen.
+  void forgetObjects() noexcept;
 
 private:
+  /// The id of an object, or those of a category; none if the name is unknown.
+  [[nodiscard]] std::vector<std::string> typeIds(std::string_view objectOrCategory) const;
+
   Arena m_arena;
+  std::vector<ObjectSighting> m_sightings;  // one per object at most, the last one at the end
 };
 
 }  // namespace justina_knowledge

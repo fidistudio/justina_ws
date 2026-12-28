@@ -15,6 +15,7 @@
 #include "justina_bt_nodes/get_search_plan.hpp"
 
 #include <string>
+#include <vector>
 
 namespace justina_bt_nodes
 {
@@ -30,7 +31,8 @@ BT::PortsList GetSearchPlan::providedPorts()
   return providedBasicPorts({
       BT::InputPort<std::string>("object", "Id, name or alias of an object or a category"),
       BT::InputPort<std::string>("room", "", "Only places of this room; empty = any"),
-      BT::OutputPort<std::string>("location", "Knowledge id of the best place to look"),
+      BT::InputPort<bool>("needs_surface", false, "Only places where she can take it"),
+      BT::OutputPort<std::vector<std::string>>("locations", "Knowledge ids, best place first"),
   });
 }
 
@@ -43,6 +45,7 @@ bool GetSearchPlan::setRequest(Request::SharedPtr & request)
   }
   request->object_or_category = *object;
   request->room = getInput<std::string>("room").value_or("");
+  request->needs_surface = getInput<bool>("needs_surface").value_or(false);
   return true;
 }
 
@@ -50,11 +53,11 @@ BT::NodeStatus GetSearchPlan::onResponseReceived(const Response::SharedPtr & res
 {
   if (response->code != Response::OK || response->location_ids.empty()) {
     RCLCPP_WARN(
-      logger(), "%s: the knowledge base does not know where '%s' usually is", name().c_str(),
+      logger(), "%s: the knowledge base does not know where to look for '%s'", name().c_str(),
       getInput<std::string>("object").value_or("").c_str());
     return BT::NodeStatus::FAILURE;
   }
-  setOutput("location", response->location_ids.front());
+  setOutput("locations", response->location_ids);
   return BT::NodeStatus::SUCCESS;
 }
 
