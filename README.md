@@ -853,7 +853,7 @@ docker compose build
 docker compose run --rm dev
 # inside the container
 colcon build --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo
-colcon test && colcon test-result --verbose
+colcon test --executor sequential && colcon test-result --verbose
 ```
 
 The image installs the dependencies of every `package.xml` with rosdep; the
