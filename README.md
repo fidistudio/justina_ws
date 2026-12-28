@@ -589,7 +589,9 @@ ros2 action send_goal --feedback /gaze justina_interfaces/action/Gaze \
 
 Manipulation (`/manipulation`, C++) is the only node that moves the arms, the grippers
 and the torso. It serves two Actions, one Goal at a time (a second one ends with
-`ARM_BUSY`), and canceling a Goal stops the arms where they are.
+`ARM_BUSY`), and canceling a Goal stops the arms where they are. The next
+Goal waits until they are still, up to 1 s: MoveIt does not execute a plan that begins
+where the arm no longer is.
 [MoveIt](https://moveit.ai) plans the motions around the robot itself and around what
 the head camera sees, so look at the place before moving an arm there: MoveIt takes what
 the camera has not seen as free.

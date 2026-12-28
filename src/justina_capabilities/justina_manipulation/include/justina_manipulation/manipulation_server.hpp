@@ -102,6 +102,9 @@ private:
     const geometry_msgs::msg::PoseStamped & pose, const geometry_msgs::msg::Vector3 & size) const;
   [[nodiscard]] std::optional<RobotPosture> readPosture() const;
 
+  /// After a cancellation the arms still take a moment to stop, and MoveIt rejects a
+  /// plan that does not begin where they are.
+  void waitUntilStill(const ShouldStop & shouldStop) const;
   void checkGrippers();
   void publishStatus();
   void stopWorker();

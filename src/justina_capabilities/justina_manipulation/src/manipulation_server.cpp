@@ -19,6 +19,7 @@
 #include <chrono>
 #include <exception>
 #include <stdexcept>
+#include <thread>
 #include <vector>
 
 #include "rclcpp_components/register_node_macro.hpp"
@@ -38,6 +39,9 @@ using namespace std::chrono_literals;
 constexpr std::array kSides{Side::Left, Side::Right};
 constexpr auto kStatusPeriod = 200ms;
 constexpr auto kTransformTimeout = 1s;
+constexpr auto kStillPeriod = 20ms;
+constexpr auto kStillTime = 100ms;  // MoveIt sees the joints a little later
+constexpr auto kStillTimeout = 1s;  // what the controllers take to settle
 
 [[nodiscard]] double getPositive(
   const rclcpp_lifecycle::LifecycleNode & node, const std::string & name)
@@ -206,6 +210,7 @@ typename rclcpp_action::Server<ActionT>::SharedPtr ManipulationServer::serve(
           publishStatus();
           const auto shouldStop =
           [&goal, &stop] {return stop.stop_requested() || goal->is_canceling();};
+          waitUntilStill(shouldStop);
           finish<ActionT>(goal, (this->*work)(goal, shouldStop), stop);
         }};
     });
@@ -438,6 +443,14 @@ std::optional<RobotPosture> ManipulationServer::readPosture() const
     return std::nullopt;
   }
   return posture;
+}
+
+void ManipulationServer::waitUntilStill(const ShouldStop & shouldStop) const
+{
+  const auto deadline = now() + rclcpp::Duration{kStillTimeout};
+  while (!m_joints->areArmsStill(kStillTime) && !shouldStop() && now() < deadline) {
+    std::this_thread::sleep_for(kStillPeriod);
+  }
 }
 
 void ManipulationServer::checkGrippers()
