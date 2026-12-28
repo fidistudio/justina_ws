@@ -10,6 +10,7 @@ find_package(justina_interfaces REQUIRED)
 find_package(lifecycle_msgs REQUIRED)
 find_package(nav2_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(sensor_msgs REQUIRED)
 find_package(tf2_ros REQUIRED)
 
 set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
@@ -44,6 +45,7 @@ add_library(${PROJECT_NAME} SHARED
   src/skill_lifecycle_client.cpp
   src/skill_registry.cpp
   src/update_object.cpp
+  src/wait_for_door.cpp
 )
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_20)
 target_compile_options(${PROJECT_NAME} PRIVATE ${warnings})
@@ -61,6 +63,7 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
   ${justina_interfaces_TARGETS}
   ${lifecycle_msgs_TARGETS}
   ${nav2_msgs_TARGETS}
+  ${sensor_msgs_TARGETS}
 )
 
 install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
@@ -80,6 +83,7 @@ ament_export_dependencies(
   lifecycle_msgs
   nav2_msgs
   rclcpp
+  sensor_msgs
   tf2_ros
 )
 
@@ -104,6 +108,9 @@ if(BUILD_TESTING)
 
   ament_add_gtest(test_skill_policy test/test_skill_policy.cpp)
   target_link_libraries(test_skill_policy ${PROJECT_NAME} rclcpp_lifecycle::rclcpp_lifecycle)
+
+  ament_add_gtest(test_wait_for_door test/test_wait_for_door.cpp)
+  target_link_libraries(test_wait_for_door ${PROJECT_NAME})
 endif()
 
 ament_package()

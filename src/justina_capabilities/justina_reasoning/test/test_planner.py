@@ -63,6 +63,14 @@ def test_unsupported_spoils_the_plan(planner, llm, tools, vocabulary):
     assert not result.plan
 
 
+def test_finish_is_only_an_answer_alone(planner, llm, tools, vocabulary):
+    llm.will_plan({'task': 'Finish'})
+    assert planner.plan('no, thanks', tools, vocabulary).code == Interpret.Result.FINISHED
+    llm.will_plan({'task': 'GoTo', 'location': 'fridge'}, {'task': 'Finish'})
+    result = planner.plan('go to the fridge and that is all', tools, vocabulary)
+    assert [task.task for task in result.plan] == ['GoTo']
+
+
 @pytest.mark.parametrize('answer', [
     '{"plan": [{"task": "GoTo", "loca',  # cut
     '{"plan": [{"task": "GoTo", "location": "null"}]}'])
@@ -98,7 +106,7 @@ def test_examples_of_disabled_tasks_are_skipped(tools, vocabulary):
 
 def test_schema_asks_for_every_argument(tools):
     items = plan_schema(tools)['properties']['plan']['items']['anyOf']
-    unsupported, goto, bring = items
+    unsupported, _, goto, bring = items
     assert unsupported['properties']['task'] == {'const': 'Unsupported'}
     assert goto['required'] == ['task', 'location']
     assert bring['required'] == ['task', 'object', 'destination', 'source']

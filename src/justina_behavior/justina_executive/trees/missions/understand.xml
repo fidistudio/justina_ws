@@ -21,8 +21,8 @@
         <PrepareSkill skill="listen" state="active"/>
         <PrepareSkill skill="interpret" state="active"/>
       </Parallel>
-      <SubTree ID="AskForPlan" tree="{tree}"/>
-      <Say template_key="plan.confirmed"/>
+      <SubTree ID="AskForPlan" tree="{tree}" finished="{finished}"/>
+      <Say _skipIf="finished" template_key="plan.confirmed"/>
       <Parallel success_count="-1" failure_count="1">
         <ReleaseSkill skill="interpret"/>
         <ReleaseSkill skill="listen"/>

@@ -1,0 +1,102 @@
+<?xml version="1.0"?>
+<!--
+  Goes to the instruction point, does up to three orders one by one, and comes back
+  after each one. It ends before if the person needs nothing else:
+
+    <include path="../subtrees/take_orders.xml"/>
+    ...
+    <SubTree ID="TakeOrders"/>
+
+  instruction_point is a place of the knowledge base. If it does not exist, or she cannot
+  get there, she takes the orders where she is.
+
+  An order that fails does not end the test: she says so and goes on with the next one.
+-->
+<root BTCPP_format="4">
+  <include path="ask_for_plan.xml"/>
+  <include path="go_to_place.xml"/>
+
+  <BehaviorTree ID="TakeOrders">
+    <Sequence>
+      <Script code="finished := false"/>
+      <SubTree ID="GoToInstructionPoint"/>
+      <Say template_key="ask.one_by_one"/>
+      <Repeat num_cycles="3">
+        <ForceSuccess _successIf="finished">
+          <SubTree ID="OneOrder" finished="{finished}"/>
+        </ForceSuccess>
+      </Repeat>
+      <Say template_key="orders.done"/>
+      <Parallel success_count="-1" failure_count="1">
+        <ReleaseSkill skill="interpret"/>
+        <ReleaseSkill skill="listen"/>
+        <ReleaseSkill skill="say"/>
+      </Parallel>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- On the way it loads what she needs to listen, and keeps where the operator is, to
+       come back with what she was asked to count. -->
+  <BehaviorTree ID="GoToInstructionPoint">
+    <Sequence>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="say" state="active"/>
+        <PrepareSkill skill="listen" state="active"/>
+        <PrepareSkill skill="interpret" state="active"/>
+        <ForceSuccess>
+          <SubTree ID="GoToPlace" place="instruction_point" display_name="{name}"/>
+        </ForceSuccess>
+      </Parallel>
+      <ForceSuccess>
+        <GetRobotPose pose="{@operator}"/>
+      </ForceSuccess>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="OneOrder">
+    <Sequence>
+      <Fallback>
+        <SubTree ID="AskForPlan" tree="{tree}" finished="{finished}"/>
+        <!-- The rulebook allows another operator after three tries. -->
+        <Sequence>
+          <Say template_key="ask.other_operator"/>
+          <SubTree ID="AskForPlan" tree="{tree}" finished="{finished}"/>
+        </Sequence>
+        <ForceFailure>
+          <Say template_key="plan.skipped"/>
+        </ForceFailure>
+      </Fallback>
+      <SubTree ID="DoOrder" _skipIf="finished" tree="{tree}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="DoOrder">
+    <Sequence>
+      <Say template_key="plan.confirmed"/>
+      <Parallel success_count="-1" failure_count="1">
+        <ReleaseSkill skill="interpret"/>
+        <ReleaseSkill skill="listen"/>
+      </Parallel>
+      <Fallback>
+        <Sequence>
+          <RunPlan tree="{tree}"/>
+          <Say template_key="plan.done"/>
+        </Sequence>
+        <Sequence>
+          <Say template_key="plan.failed"/>
+          <SubTree ID="ReleaseVision"/>
+        </Sequence>
+      </Fallback>
+      <SubTree ID="GoToInstructionPoint"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- A Task that fails leaves its Skills loaded, and the next order needs the memory. -->
+  <BehaviorTree ID="ReleaseVision">
+    <Parallel success_count="-1" failure_count="1">
+      <ReleaseSkill skill="detect_objects"/>
+      <ReleaseSkill skill="perceive_people"/>
+      <ReleaseSkill skill="perceive_placement"/>
+    </Parallel>
+  </BehaviorTree>
+</root>
