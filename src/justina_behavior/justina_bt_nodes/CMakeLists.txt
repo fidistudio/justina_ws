@@ -10,22 +10,27 @@ find_package(justina_interfaces REQUIRED)
 find_package(lifecycle_msgs REQUIRED)
 find_package(nav2_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(tf2_ros REQUIRED)
 
 set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
 
 # One library with every BT node and the pieces that prepare Skills. The
 # executive links it and calls registerNodes(); no plugin loading at run time.
 add_library(${PROJECT_NAME} SHARED
+  src/add_objects.cpp
   src/back_up_action.cpp
   src/detect_objects_action.cpp
   src/face_object.cpp
+  src/face_point.cpp
   src/gaze_action.cpp
+  src/get_robot_pose.cpp
   src/get_search_plan.cpp
   src/interpret_action.cpp
   src/is_holding.cpp
   src/listen_action.cpp
   src/move_to_named_pose_action.cpp
   src/navigate_to_action.cpp
+  src/next_person.cpp
   src/perceive_people_action.cpp
   src/perceive_placement_action.cpp
   src/pick_action.cpp
@@ -50,6 +55,7 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
   behaviortree_cpp::behaviortree_cpp
   behaviortree_ros2::behaviortree_ros2
   rclcpp::rclcpp
+  tf2_ros::tf2_ros
   ${diagnostic_msgs_TARGETS}
   ${geometry_msgs_TARGETS}
   ${justina_interfaces_TARGETS}
@@ -74,6 +80,7 @@ ament_export_dependencies(
   lifecycle_msgs
   nav2_msgs
   rclcpp
+  tf2_ros
 )
 
 if(BUILD_TESTING)
@@ -83,8 +90,14 @@ if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   find_package(rclcpp_lifecycle REQUIRED)
 
+  ament_add_gtest(test_add_objects test/test_add_objects.cpp)
+  target_link_libraries(test_add_objects ${PROJECT_NAME})
+
   ament_add_gtest(test_conversions test/test_conversions.cpp)
   target_link_libraries(test_conversions ${PROJECT_NAME})
+
+  ament_add_gtest(test_next_person test/test_next_person.cpp)
+  target_link_libraries(test_next_person ${PROJECT_NAME})
 
   ament_add_gtest(test_prepare_skill test/test_prepare_skill.cpp)
   target_link_libraries(test_prepare_skill ${PROJECT_NAME} rclcpp_lifecycle::rclcpp_lifecycle)

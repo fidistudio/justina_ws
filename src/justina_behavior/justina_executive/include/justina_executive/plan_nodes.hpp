@@ -52,6 +52,8 @@ private:
 /// Runs the tree of CompilePlan until it ends, and ends like it.
 ///
 ///   <RunPlan tree="{tree}"/>
+///
+/// The plan sees the global entries of the mission, those with @: {@operator}.
 class RunPlan : public BT::StatefulActionNode
 {
 public:

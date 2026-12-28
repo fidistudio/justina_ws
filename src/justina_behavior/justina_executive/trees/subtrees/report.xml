@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!--
+  Goes back to who gave the order and says something:
+
+    <include path="../subtrees/report.xml"/>
+    ...
+    <SubTree ID="Report" template_key="count.result" slots="{slots}"/>
+
+  The mission keeps where that was in {@operator}. If she cannot get there, she says it
+  where she is.
+-->
+<root BTCPP_format="4">
+  <include path="navigate.xml"/>
+
+  <BehaviorTree ID="Report">
+    <Sequence>
+      <ForceSuccess>
+        <SubTree ID="Navigate" goal="{@operator}"/>
+      </ForceSuccess>
+      <Say template_key="{template_key}" slots="{slots}"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

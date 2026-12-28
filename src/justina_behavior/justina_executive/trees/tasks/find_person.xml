@@ -1,29 +1,18 @@
 <?xml version="1.0"?>
 <!--
-  Goes to a place, looks around until she sees somebody and says so. location="" is
-  where she already is.
+  Goes to a place, looks for a person there, comes closer and says that she found the
+  person. person="" is anybody, and location="" where she already is.
 -->
 <root BTCPP_format="4">
-  <include path="../subtrees/go_to_place.xml"/>
-  <include path="../subtrees/look_around.xml"/>
+  <include path="../subtrees/go_to_person.xml"/>
 
   <BehaviorTree ID="FindPerson">
     <Sequence>
-      <Parallel success_count="-1" failure_count="1">
-        <PrepareSkill skill="perceive_people" state="active"/>
-        <SubTree ID="GoToPlace" _skipIf="location == ''" place="{location}"
-                 display_name="{name}"/>
-      </Parallel>
-      <Fallback>
-        <SubTree ID="LookAround" mode="find" person="{person}"/>
-        <ForceFailure>
-          <Say template_key="person.not_found"/>
-        </ForceFailure>
-      </Fallback>
-      <!-- Until she has said it. -->
-      <Parallel success_count="1" failure_count="2">
+      <SubTree ID="GoToPerson" person="{person}" location="{location}"
+               person_id="{person_id}" position="{position}"/>
+      <Parallel success_count="1" failure_count="1">
         <Say template_key="person.found"/>
-        <Gaze mode="track_person" person_id="{person}" priority="2"/>
+        <SubTree ID="KeepLooking" person_id="{person_id}"/>
       </Parallel>
       <ReleaseSkill skill="perceive_people"/>
     </Sequence>

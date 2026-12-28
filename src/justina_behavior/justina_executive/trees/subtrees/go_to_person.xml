@@ -1,0 +1,114 @@
+<?xml version="1.0"?>
+<!--
+  Goes to a place, looks for a person there and stands in front of that person. If there
+  is nobody like that, she says so and it fails:
+
+    <include path="../subtrees/go_to_person.xml"/>
+    ...
+    <SubTree ID="GoToPerson" person="waving" location="hallway" person_id="{person_id}"
+             position="{position}"/>
+    ...
+    <SubTree ID="KeepLooking" person_id="{person_id}"/>
+    ...
+    <ReleaseSkill skill="perceive_people"/>
+
+  person is a description or a name; "" is anybody. She does not know the faces of the
+  people of an order, so with a name she asks each person. location="" is where she
+  already is.
+-->
+<root BTCPP_format="4">
+  <include path="go_to_place.xml"/>
+  <include path="look_around.xml"/>
+
+  <BehaviorTree ID="GoToPerson">
+    <Sequence>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="perceive_people" state="active"/>
+        <SubTree ID="GoToPlace" _skipIf="location == ''" place="{location}"
+                 display_name="{name}"/>
+      </Parallel>
+      <Script code="is_anybody_left := true"/>
+      <Fallback>
+        <RetryUntilSuccessful num_attempts="5">
+          <Sequence>
+            <ScriptCondition code="is_anybody_left"/>
+            <SubTree ID="LookForPerson" person="{person}" seen="{seen}"
+                     person_id="{person_id}" position="{position}"
+                     needs_asking="{needs_asking}" _onFailure="is_anybody_left := false"/>
+            <SubTree ID="ApproachPerson" person_id="{person_id}" position="{position}"/>
+            <SubTree ID="AskIfIsIt" _skipIf="!needs_asking" person="{person}"
+                     person_id="{person_id}"/>
+          </Sequence>
+        </RetryUntilSuccessful>
+        <ForceFailure>
+          <Say template_key="person.not_found"/>
+        </ForceFailure>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Sweeps with the head until somebody who fits and is not in seen appears, 20 seconds
+       at most. With near, a pose, only who is close to it counts. -->
+  <BehaviorTree ID="LookForPerson">
+    <Parallel success_count="1" failure_count="1">
+      <Timeout msec="20000">
+        <RetryUntilSuccessful num_attempts="-1">
+          <Sequence>
+            <Sleep msec="200"/>
+            <PerceivePeople mode="find" timeout_s="1" want_attributes="true"
+                            people="{people}"/>
+            <NextPerson people="{people}" wanted="{person}" near="{near}" seen="{seen}"
+                        person_id="{person_id}" position="{position}"
+                        needs_asking="{needs_asking}"/>
+          </Sequence>
+        </RetryUntilSuccessful>
+      </Timeout>
+      <SubTree ID="ScanAround"/>
+    </Parallel>
+  </BehaviorTree>
+
+  <!-- To where they can talk. If there is no way, she talks from where she is. -->
+  <BehaviorTree ID="ApproachPerson">
+    <ForceSuccess>
+      <Sequence>
+        <GetRobotPose pose="{robot}"/>
+        <FacePoint robot="{robot}" point="{position}" distance="1.2" pose="{goal}"/>
+        <Parallel success_count="1" failure_count="1">
+          <SubTree ID="Drive" goal="{goal}" distance="{distance}"/>
+          <SubTree ID="KeepLooking" person_id="{person_id}"/>
+        </Parallel>
+      </Sequence>
+    </ForceSuccess>
+  </BehaviorTree>
+
+  <!-- Only a yes counts. -->
+  <BehaviorTree ID="AskIfIsIt">
+    <Sequence>
+      <PrepareSkill skill="listen" state="active"/>
+      <Script code="slots := 'name=' .. person; answer := 'no'"/>
+      <Parallel success_count="1" failure_count="1">
+        <Sequence>
+          <Say template_key="person.is_it_you" slots="{slots}"/>
+          <ForceSuccess>
+            <Listen mode="yes_no" entity_id="{answer}"/>
+          </ForceSuccess>
+        </Sequence>
+        <SubTree ID="KeepLooking" person_id="{person_id}"/>
+      </Parallel>
+      <ReleaseSkill skill="listen"/>
+      <ScriptCondition code="answer == 'yes'"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Looks at the face until it is halted, also if the person goes away for a moment. -->
+  <BehaviorTree ID="KeepLooking">
+    <KeepRunningUntilFailure>
+      <Sequence>
+        <ForceSuccess>
+          <Gaze mode="track_person" person_id="{person_id}" priority="2"/>
+        </ForceSuccess>
+        <Sleep msec="1000"/>
+      </Sequence>
+    </KeepRunningUntilFailure>
+  </BehaviorTree>
+</root>

@@ -21,7 +21,7 @@ from justina_reasoning.vocabulary import Entity
 import pytest
 
 
-def tool(name, required=(), optional=(), examples=()):
+def make_tool(name, required=(), optional=(), examples=()):
     """One Task as TaskCatalog::toJsonSchema() writes it; 'object' is the only object."""
     args = [*required, *optional]
     return {
@@ -29,7 +29,13 @@ def tool(name, required=(), optional=(), examples=()):
         'parameters': {
             'type': 'object', 'required': list(required),
             'properties': {arg: {'type': 'string', 'kind': 'object' if arg == 'object'
+                                 else 'person' if arg == 'person' else 'text' if arg == 'question'
                                  else 'location'} for arg in args}}}
+
+
+@pytest.fixture
+def tool():
+    return make_tool
 
 
 class ScriptedLlm:
@@ -59,11 +65,13 @@ class ScriptedLlm:
 @pytest.fixture
 def tools():
     return [
-        tool('GoTo', required=['location'],
-             examples=[{'say': 'go to the entrance', 'args': {'location': 'entrance'}}]),
-        tool('BringObject', required=['object', 'destination'], optional=['source'],
-             examples=[{'say': 'take the coke to the desk',
-                        'args': {'object': 'coke', 'destination': 'desk'}}])]
+        make_tool(
+            'GoTo', required=['location'],
+            examples=[{'say': 'go to the entrance', 'args': {'location': 'entrance'}}]),
+        make_tool(
+            'BringObject', required=['object', 'destination'], optional=['source'],
+            examples=[{'say': 'take the coke to the desk',
+                       'args': {'object': 'coke', 'destination': 'desk'}}])]
 
 
 @pytest.fixture
@@ -72,7 +80,8 @@ def vocabulary():
         'location': (Entity('fridge', ('fridge', 'refrigerator')),
                      Entity('white_table', ('white table', 'table')),
                      Entity('desk', ('computer desk',))),
-        'object': (Entity('coke', ('coke', 'coca cola')), Entity('drinks', ('drinks',)))}
+        'object': (Entity('coke', ('coke', 'coca cola')), Entity('drinks', ('drinks',))),
+        'person': (Entity('Alex', ('Alex',)), Entity('Jane', ('Jane',)))}
 
 
 @pytest.fixture

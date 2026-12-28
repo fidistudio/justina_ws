@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!--
+  Looks for a person and tells that person something. Without person and location it is
+  for who gave the order, and she does not move. The language model writes it when she is
+  already there, so the time is right.
+-->
+<root BTCPP_format="4">
+  <include path="../subtrees/answer.xml"/>
+  <include path="../subtrees/go_to_person.xml"/>
+
+  <BehaviorTree ID="GiveInformation">
+    <Sequence>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="interpret" state="active"/>
+        <SubTree ID="GoToPerson" _skipIf="person == '' &amp;&amp; location == ''"
+                 person="{person}" location="{location}" person_id="{person_id}"
+                 position="{position}"/>
+      </Parallel>
+      <Parallel success_count="1" failure_count="1">
+        <SubTree ID="Answer" question="{information}"/>
+        <SubTree ID="KeepLooking" _skipIf="person == '' &amp;&amp; location == ''"
+                 person_id="{person_id}"/>
+      </Parallel>
+      <ReleaseSkill skill="perceive_people"/>
+      <ReleaseSkill skill="interpret"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

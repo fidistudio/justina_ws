@@ -23,7 +23,8 @@ from justina_interfaces.action import Interpret
 from justina_interfaces.msg import PlannedTask
 from justina_reasoning.llm_backend import Generation, LlmBackend
 from justina_reasoning.prompt_builder import plan_schema, PromptBuilder, Tool, UNSUPPORTED
-from justina_reasoning.vocabulary import find_entity, normalize, Vocabulary
+from justina_reasoning.vocabulary import (
+    describe_person, find_description, find_entity, normalize, plain_words, Vocabulary)
 
 _MAX_TOKENS = 500  # a Task takes 15 to 30
 
@@ -56,16 +57,35 @@ class Planner:
                 return _failure(Interpret.Result.UNSUPPORTED, step['reason'])
             args = []
             for arg, spec in tools[step['task']]['parameters']['properties'].items():
-                if step[arg] in (None, '', 'null'):
+                said = step[arg]
+                if not _tells_something(said, spec['kind']):
                     if arg in tools[step['task']]['parameters']['required']:
                         return Interpret.Result(code=Interpret.Result.PARSE_ERROR)
                     continue
-                entity_id = find_entity(step[arg], vocabulary[spec['kind']], self._min_similarity)
-                if entity_id is None:
-                    return _failure(Interpret.Result.UNKNOWN_ENTITY, step[arg])
-                args.append(KeyValue(key=arg, value=entity_id))
+                value = self._find(said, spec['kind'], vocabulary)
+                if value is None:
+                    return _failure(Interpret.Result.UNKNOWN_ENTITY, said)
+                args.append(KeyValue(key=arg, value=value))
             plan.append(PlannedTask(task=step['task'], args=args))
         return Interpret.Result(code=Interpret.Result.OK, plan=plan)
+
+    def _find(self, said: str, kind: str, vocabulary: Vocabulary) -> str | None:
+        """Return the value of an argument of that kind, or None if nobody knows it."""
+        if kind == 'text':
+            return plain_words(said)
+        if kind == 'description':
+            return find_description(said)
+        if kind == 'person':
+            return find_description(said) or find_entity(
+                describe_person(said), vocabulary['person'], self._min_similarity)
+        return find_entity(said, vocabulary[kind], self._min_similarity)
+
+
+def _tells_something(said: str | None, kind: str) -> bool:
+    """Tell null from an answer; 'a person' is not one either: it is anybody."""
+    if said in (None, 'null'):
+        return False
+    return bool(describe_person(said) if kind in ('person', 'description') else plain_words(said))
 
 
 def _failure(code: int, what: str) -> Interpret.Result:

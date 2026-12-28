@@ -14,6 +14,7 @@
 
 """The Interpret Skill through its lifecycle, with a scripted model."""
 
+from datetime import datetime
 import json
 import threading
 import time
@@ -35,7 +36,8 @@ from rclpy.qos import DurabilityPolicy, QoSProfile
 ENTRIES = {
     'locations': [VocabularyEntry(id='white_table', display_name='white table')],
     'rooms': [VocabularyEntry(id='lab', display_name='lab', aliases=['laboratory'])],
-    'objects': [VocabularyEntry(id='coke', display_name='coke', category='drinks')]}
+    'objects': [VocabularyEntry(id='coke', display_name='coke', category='drinks')],
+    'persons': [VocabularyEntry(id='Alex', display_name='Alex')]}
 
 
 def done(future):
@@ -140,7 +142,16 @@ def test_model_errors_abort(harness, llm, monkeypatch):
     assert answer.result.code == Interpret.Result.UNAVAILABLE
 
 
-def test_only_plan_is_implemented(harness):
+def test_answer_knows_the_date(harness, llm):
+    llm.answer = '{"answer": "Today is Monday."}'
+    answer = harness.ask('what day it is', mode=Interpret.Goal.ANSWER)
+    assert answer.status == GoalStatus.STATUS_SUCCEEDED
+    assert answer.result.answer == 'Today is Monday.'
+    messages, _schema = llm.requests[0]
+    assert str(datetime.now().year) in messages[0]['content']
+
+
+def test_only_plan_and_answer_are_implemented(harness):
     answer = harness.ask(mode=Interpret.Goal.AMEND)
     assert answer.status == GoalStatus.STATUS_ABORTED
     assert answer.result.code == Interpret.Result.UNAVAILABLE

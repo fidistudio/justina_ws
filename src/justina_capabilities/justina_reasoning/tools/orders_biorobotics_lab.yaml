@@ -4,7 +4,7 @@
 #
 # Each one says the plan it should give, with the ids of the knowledge base;
 # or unknown, the name that Justina should say she does not know; or
-# unsupported, for what she cannot do yet.
+# unsupported, for what she cannot do yet. The words of a text argument do not count.
 
 # One step
 - say: go to the fridge
@@ -105,17 +105,65 @@
     - {task: BringObject, object: chips, source: shelf, destination: desk}
     - {task: BringObject, object: coke, source: fridge, destination: white_table}
 
+# Give information
+- say: tell me a joke
+  plan: [{task: GiveInformation}]
+- say: "what time is it?"
+  plan: [{task: GiveInformation}]
+- say: find the person in the lab and tell them what day it is
+  plan: [{task: GiveInformation, location: lab}]
+- say: tell something about yourself to the person raising their right arm in the hallway
+  plan: [{task: GiveInformation, person: raising_the_right_arm, location: hallway}]
+- say: go to the entrance and tell the person wearing a blue jacket what day is tomorrow
+  plan:
+    - {task: GoTo, location: entrance}
+    - {task: GiveInformation, person: wearing_blue, location: entrance}
+- say: answer the question of the person who is lying down in the lab
+  plan: [{task: AnswerQuestion, person: lying_down, location: lab}]
+- say: "meet Morgan in the hallway and answer a question"
+  plan: [{task: AnswerQuestion, person: Morgan, location: hallway}]
+
+# Count
+- say: tell me how many drinks are on the white table
+  plan: [{task: CountObjects, object: drinks, location: white_table}]
+- say: count the crisps on the drawer desk
+  plan: [{task: CountObjects, object: chips, location: work_desk}]
+- say: tell me how many people in the lab are wearing white shirts
+  plan: [{task: CountPeople, description: wearing_white, location: lab}]
+- say: tell me how many people are pointing to the left at the entrance
+  plan: [{task: CountPeople, description: pointing_to_the_left, location: entrance}]
+- say: how many persons are there in the corridor
+  plan: [{task: CountPeople, location: hallway}]
+
+# Look for people and guide them
+- say: find the person sitting in the lab
+  plan: [{task: FindPerson, person: sitting, location: lab}]
+- say: look for Charlie at the entrance
+  plan: [{task: FindPerson, person: Charlie, location: entrance}]
+- say: find Sophie in the lab and guide them to the entrance
+  plan: [{task: GuidePerson, person: Sophie, source: lab, destination: entrance}]
+- say: escort the waving person from the hallway to the computer desk
+  plan: [{task: GuidePerson, person: waving, source: hallway, destination: desk}]
+- say: guide me to the fridge
+  plan: [{task: GuidePerson, destination: fridge}]
+- say: lead the person wearing a black t-shirt from the shelf to the door
+  plan: [{task: GuidePerson, person: wearing_black, source: shelf, destination: entrance}]
+
 # Names that the knowledge base does not have
-- say: go to the kitchen
-  unknown: kitchen
+- say: guide Peter to the entrance
+  unknown: peter
+- say: how many people in the lab are wearing a hat
+  unknown: wearing a hat
+- say: go to the garage
+  unknown: garage
 - say: take the water to the bathroom
   unknown: bathroom
 - say: bring the banana from the shelf to the desk
   unknown: banana
 - say: find the milk in the fridge
   unknown: milk
-- say: take the coke from the kitchen table to the desk
-  unknown: kitchen table
+- say: take the coke from the workbench to the desk
+  unknown: workbench
 - say: go to the fridge and then to the balcony
   unknown: balcony
 
@@ -125,8 +173,6 @@
 - say: make me a sandwich
   unsupported: true
 - say: bring me the water from the fridge
-  unsupported: true
-- say: tell me a joke
   unsupported: true
 
 # What Listen may hear instead of what was said

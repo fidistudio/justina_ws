@@ -14,6 +14,7 @@
 
 """The llm_server node: Interpret, answered by the local language model."""
 
+from datetime import datetime
 import json
 from pathlib import Path
 import time
@@ -22,6 +23,7 @@ from ament_index_python.packages import get_package_share_directory
 from justina_interfaces.action import Interpret
 from justina_interfaces.msg import KnowledgeChanged
 from justina_interfaces.srv import GetVocabulary
+from justina_reasoning.answerer import Answerer
 from justina_reasoning.llm_backend import LlmBackend, LlmError
 from justina_reasoning.planner import Planner
 from justina_reasoning.vocabulary import Entity, Vocabulary
@@ -56,6 +58,7 @@ class LlmServer(LifecycleNode):
         self.declare_parameter('min_similarity', 0.85)
         self._backend: LlmBackend | None = None
         self._planner: Planner | None = None
+        self._answerer: Answerer | None = None
         self._vocabulary: Vocabulary | None = None
         self._server: LifecycleGatedActionServer | None = None
         self._vocabulary_client = None
@@ -71,6 +74,7 @@ class LlmServer(LifecycleNode):
                 **{name: self._param(name) for name in _BACKEND_PARAMETERS}})
             prompts_dir = Path(get_package_share_directory('justina_reasoning')) / 'prompts'
             self._planner = Planner(self._backend, prompts_dir, self._param('min_similarity'))
+            self._answerer = Answerer(self._backend, prompts_dir)
         except Exception as error:  # a missing model or program; anything goes
             self.get_logger().error(f'configure failed: {error}')
             self._release()
@@ -115,8 +119,8 @@ class LlmServer(LifecycleNode):
             self.destroy_client(self._vocabulary_client)
         if self._backend is not None:
             self._backend.unload()
-        self._backend = self._planner = self._vocabulary = self._server = None
-        self._vocabulary_client = self._changed_sub = None
+        self._backend = self._planner = self._answerer = self._vocabulary = None
+        self._server = self._vocabulary_client = self._changed_sub = None
 
     # Action ------------------------------------------------------------------
 
@@ -138,11 +142,18 @@ class LlmServer(LifecycleNode):
         return result
 
     def _interpret(self, goal: Interpret.Goal) -> Interpret.Result:
-        if goal.mode != Interpret.Goal.PLAN:
-            raise ValueError(f'mode {goal.mode} is not implemented yet, only PLAN')
-        result = self._planner.plan(
-            goal.text, json.loads(goal.task_schema_json), self._load_vocabulary())
-        generation = self._planner.last_generation
+        match goal.mode:
+            case Interpret.Goal.PLAN:
+                result = self._planner.plan(
+                    goal.text, json.loads(goal.task_schema_json), self._load_vocabulary())
+                generation = self._planner.last_generation
+            case Interpret.Goal.ANSWER:
+                result = Interpret.Result(
+                    code=Interpret.Result.OK,
+                    answer=self._answerer.answer(goal.text, datetime.now()))
+                generation = self._answerer.last_generation
+            case _:
+                raise ValueError(f'mode {goal.mode} is not implemented yet, only PLAN and ANSWER')
         self.get_logger().info(
             f'{goal.text!r} -> code {result.code} {result.explanation!r} {generation.text} '
             f'({generation.seconds:.2f} s, {generation.prompt_tokens} + {generation.tokens} '
@@ -164,6 +175,7 @@ class LlmServer(LifecycleNode):
                 'location': _entities(self._get_entries('locations') + self._get_entries('rooms')),
                 'object': _entities(objects) + tuple(
                     Entity(category, (category,)) for category in categories),
+                'person': _entities(self._get_entries('persons')),
             }
             self._vocabulary = vocabulary
         return vocabulary

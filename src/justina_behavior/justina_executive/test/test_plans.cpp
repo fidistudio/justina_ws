@@ -32,6 +32,7 @@ using justina_executive::Plan;
 using justina_executive::PlanCompiler;
 using justina_executive::PlanError;
 using justina_executive::TaskCatalog;
+using justina_executive::withoutRepeatedSearches;
 
 namespace
 {
@@ -108,6 +109,17 @@ TEST_F(Plans, RejectsWhatIsNotInTheCatalog)
   EXPECT_EQ(errorOf(planOf({{"GoTo", {}}})), malformed);
   EXPECT_EQ(errorOf(planOf({{"GoTo", {{"location", "desk"}, {"speed", "fast"}}}})), malformed);
   EXPECT_EQ(errorOf(planOf({{"GoTo", {{"location", "desk\"/><Evil a=\""}}}})), malformed);
+  EXPECT_EQ(errorOf(planOf({{"GoTo", {{"location", "the desk"}}}})), malformed);
+  EXPECT_EQ(
+    errorOf(planOf({{"GiveInformation", {{"information", "it\"/><Evil a=\""}}}})), malformed);
+}
+
+TEST_F(Plans, ATextIsAnyWords)
+{
+  const auto plan = planOf({{"GiveInformation",
+        {{"information", "what's the time"}, {"person", "waving"}}}});
+  EXPECT_EQ(errorOf(plan), std::nullopt);
+  EXPECT_EQ(say(plan), "tell the person waving this, what's the time");
 }
 
 TEST_F(Plans, AnObjectIsTakenBeforeItIsLeft)
@@ -125,6 +137,33 @@ TEST_F(Plans, AnObjectIsTakenBeforeItIsLeft)
     errorOf(planOf({pick, place("coke"), place("coke")})), PlanError::Kind::Impossible);
 }
 
+TEST_F(Plans, LookForAPersonOnce)
+{
+  const auto shorter = [this](const Plan & plan) {
+      return say(withoutRepeatedSearches(plan, m_catalog));
+    };
+  const std::pair find{
+    std::string{"FindPerson"}, Args{{"person", "Alex"}, {"location", "hallway"}}};
+  const std::string guided{"guide the person Alex from the hallway to the fridge"};
+  EXPECT_EQ(
+    shorter(planOf({find, {"GuidePerson",
+        {{"person", "Alex"}, {"source", "hallway"}, {"destination", "fridge"}}}})), guided);
+  EXPECT_EQ(shorter(planOf({find, {"GuidePerson", {{"destination", "fridge"}}}})), guided);
+}
+
+TEST_F(Plans, KeepTheSearchesOfOtherPeople)
+{
+  const std::pair find{
+    std::string{"FindPerson"}, Args{{"person", "Alex"}, {"location", "hallway"}}};
+  const auto sizeWith = [&](const std::string & task, const Args & args) {
+      return withoutRepeatedSearches(planOf({find, {task, args}}), m_catalog).size();
+    };
+  EXPECT_EQ(sizeWith("GuidePerson", {{"person", "Jane"}, {"destination", "fridge"}}), 2U);
+  EXPECT_EQ(sizeWith("GiveInformation", {{"information", "x"}, {"location", "lab"}}), 2U);
+  EXPECT_EQ(sizeWith("FindPerson", {{"person", "Jane"}}), 2U);
+  EXPECT_EQ(sizeWith("GoTo", {{"location", "fridge"}}), 2U);
+}
+
 TEST_F(Plans, AreSaidInWords)
 {
   EXPECT_EQ(
@@ -135,4 +174,7 @@ TEST_F(Plans, AreSaidInWords)
     say(planOf({{"BringObject",
       {{"object", "chips"}, {"source", "work_desk"}, {"destination", "desk"}}}})),
     "take the chips from the work desk to the desk");
+  EXPECT_EQ(
+    say(planOf({{"GuidePerson", {{"person", "wearing_red"}, {"destination", "entrance"}}}})),
+    "guide the person wearing red to the entrance");
 }

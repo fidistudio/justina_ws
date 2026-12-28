@@ -19,6 +19,7 @@
 
 #include "justina_bt_nodes/detect_objects_action.hpp"
 #include "justina_bt_nodes/face_object.hpp"
+#include "justina_bt_nodes/face_point.hpp"
 #include "justina_bt_nodes/gaze_action.hpp"
 #include "justina_bt_nodes/interpret_action.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
@@ -35,6 +36,7 @@ using justina_bt_nodes::listenModeFromString;
 using justina_bt_nodes::parseSlots;
 using justina_bt_nodes::pointBeside;
 using justina_bt_nodes::poseFacing;
+using justina_bt_nodes::poseTowards;
 
 TEST(ParseSlots, ReadsEveryPair)
 {
@@ -51,6 +53,11 @@ TEST(ParseSlots, AcceptsNoSlotsAndEmptyValues)
 {
   EXPECT_TRUE(parseSlots("")->empty());
   EXPECT_EQ(parseSlots("answer=")->front().value, "");
+}
+
+TEST(ParseSlots, SaysIdsAsWords)
+{
+  EXPECT_EQ(parseSlots("object=orange_juice")->front().value, "orange juice");
 }
 
 TEST(ParseSlots, RejectsPairsWithoutKey)
@@ -150,6 +157,30 @@ TEST_F(PoseFacing, LooksBesideTheObjectOnTheSideOfTheArm)
   EXPECT_EQ(beside.header.frame_id, "map");
   object.point.x = 0.8;
   EXPECT_NEAR(pointBeside(object, m_place).point.x, 0.65, 1e-9);
+}
+
+TEST(PoseTowards, StopsBeforeThePoint)
+{
+  const auto robot = BT::convertFromString<geometry_msgs::msg::PoseStamped>("1.0;1.0;0.0");
+  geometry_msgs::msg::Point person;
+  person.x = 1.0;
+  person.y = 4.0;
+  const auto pose = poseTowards(person, robot, 1.2);
+  EXPECT_NEAR(pose.pose.position.x, 1.0, 1e-9);
+  EXPECT_NEAR(pose.pose.position.y, 2.8, 1e-9);
+  EXPECT_NEAR(pose.pose.orientation.z, std::sqrt(0.5), 1e-9);
+  EXPECT_EQ(pose.header.frame_id, "map");
+}
+
+TEST(PoseTowards, OnlyTurnsIfItIsAlreadyClose)
+{
+  const auto robot = BT::convertFromString<geometry_msgs::msg::PoseStamped>("1.0;1.0;0.0");
+  geometry_msgs::msg::Point person;
+  person.x = 1.0;
+  person.y = 1.8;
+  const auto pose = poseTowards(person, robot, 1.2);
+  EXPECT_NEAR(pose.pose.position.y, 1.0, 1e-9);
+  EXPECT_NEAR(pose.pose.orientation.z, std::sqrt(0.5), 1e-9);
 }
 
 TEST(ListenMode, ReadsTheThreeModes)

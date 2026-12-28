@@ -15,6 +15,7 @@
 
 #include "justina_bt_nodes/say_action.hpp"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 
@@ -42,6 +43,7 @@ std::optional<std::vector<diagnostic_msgs::msg::KeyValue>> parseSlots(std::strin
     diagnostic_msgs::msg::KeyValue slot;
     slot.key = std::string{pair.substr(0, separator)};
     slot.value = std::string{pair.substr(separator + 1)};
+    std::ranges::replace(slot.value, '_', ' ');  // ids are said as words
     slots.push_back(std::move(slot));
   }
   return slots;

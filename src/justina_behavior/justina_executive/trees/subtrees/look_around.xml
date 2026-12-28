@@ -15,17 +15,22 @@
   <BehaviorTree ID="LookAround">
     <Parallel success_count="1" failure_count="1">
       <PerceivePeople mode="{mode}" timeout_s="20" person_id="{person}"/>
-      <KeepRunningUntilFailure>
-        <Sequence>
-          <ForceSuccess>
-            <Gaze mode="scan" tilt="0.0"/>
-          </ForceSuccess>
-          <ForceSuccess>
-            <Gaze mode="scan" tilt="0.5"/>
-          </ForceSuccess>
-          <Sleep msec="500"/>
-        </Sequence>
-      </KeepRunningUntilFailure>
+      <SubTree ID="ScanAround"/>
     </Parallel>
+  </BehaviorTree>
+
+  <!-- Until it is halted. -->
+  <BehaviorTree ID="ScanAround">
+    <KeepRunningUntilFailure>
+      <Sequence>
+        <ForceSuccess>
+          <Gaze mode="scan" tilt="0.0"/>
+        </ForceSuccess>
+        <ForceSuccess>
+          <Gaze mode="scan" tilt="0.5"/>
+        </ForceSuccess>
+        <Sleep msec="500"/>
+      </Sequence>
+    </KeepRunningUntilFailure>
   </BehaviorTree>
 </root>

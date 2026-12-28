@@ -24,8 +24,7 @@
 namespace justina_executive
 {
 
-/// One argument of a Task. kind says what it names in the knowledge base:
-/// "location" or "object".
+/// One argument of a Task. kind says what it names: see config/tasks.yaml.
 struct ArgSpec
 {
   std::string name;
