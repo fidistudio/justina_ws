@@ -17,6 +17,7 @@ set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
 # One library with every BT node and the pieces that prepare Skills. The
 # executive links it and calls registerNodes(); no plugin loading at run time.
 add_library(${PROJECT_NAME} SHARED
+  src/add_objects.cpp
   src/back_up_action.cpp
   src/detect_objects_action.cpp
   src/face_object.cpp
@@ -88,6 +89,9 @@ if(BUILD_TESTING)
 
   find_package(ament_cmake_gtest REQUIRED)
   find_package(rclcpp_lifecycle REQUIRED)
+
+  ament_add_gtest(test_add_objects test/test_add_objects.cpp)
+  target_link_libraries(test_add_objects ${PROJECT_NAME})
 
   ament_add_gtest(test_conversions test/test_conversions.cpp)
   target_link_libraries(test_conversions ${PROJECT_NAME})

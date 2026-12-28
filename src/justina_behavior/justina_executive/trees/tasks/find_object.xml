@@ -6,7 +6,6 @@
 -->
 <root BTCPP_format="4">
   <include path="../subtrees/go_to_place.xml"/>
-  <include path="../subtrees/look_at_furniture.xml"/>
   <include path="../subtrees/search_places.xml"/>
 
   <BehaviorTree ID="FindObject">
@@ -43,7 +42,16 @@
         <PrepareSkill skill="detect_objects" state="active"/>
         <SubTree ID="GoToPlace" place="{location}" display_name="{name}"/>
       </Parallel>
-      <SubTree ID="LookAtFurniture" location="{location}"/>
+      <Fallback>
+        <Sequence>
+          <ResolveLocation spoken="{location}" surface="{surface}"/>
+          <Gaze mode="look_at_point" point="{surface}"/>
+        </Sequence>
+        <!-- Without a surface, or if the head does not get there: ahead and down. -->
+        <ForceSuccess>
+          <Gaze mode="fixed" pan="0.0" tilt="-0.4"/>
+        </ForceSuccess>
+      </Fallback>
       <Script code="has_looked := true; code := 0"/>
       <Fallback>
         <RetryUntilSuccessful num_attempts="2">

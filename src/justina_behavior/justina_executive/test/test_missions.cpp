@@ -33,6 +33,7 @@
 #include "justina_executive/plan_nodes.hpp"
 #include "justina_executive/task_catalog.hpp"
 #include "geometry_msgs/msg/pose_stamped.hpp"
+#include "justina_interfaces/msg/detection.hpp"
 #include "justina_interfaces/msg/person.hpp"
 #include "nlohmann/json.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -276,11 +277,12 @@ TEST_F(FindObject, OnlyLooksWhereThePersonSaid)
   EXPECT_EQ(m_trips, 1);
 }
 
-/// The Tasks with people, without Skills. PerceivePeople answers what the test says and
-/// the rest works; the test reads what she says.
+/// The Tasks with people and those that count, without Skills. PerceivePeople and
+/// DetectObjects answer what the test says and the rest works; the test reads what she says.
 class PeopleTasks : public Missions
 {
 protected:
+  using Detection = justina_interfaces::msg::Detection;
   using Person = justina_interfaces::msg::Person;
 
   PeopleTasks()
@@ -315,6 +317,22 @@ protected:
           self.setOutput("code", static_cast<std::uint8_t>(people.empty() ? 1 : 0));
         }
         return people.empty() ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
+      });
+    replace(
+      "DetectObjects",
+      {BT::InputPort<std::string>("queries"),
+        BT::OutputPort<std::vector<Detection>>("detections"),
+        BT::OutputPort<std::uint8_t>("code")},
+      [this](BT::TreeNode & self) {
+        std::vector<Detection> detections;
+        for (const auto x : m_table(m_looks++)) {
+          detections.emplace_back().detection.bbox.center.position.x = x;
+        }
+        self.setOutput("detections", detections);
+        if (m_hasCamera) {
+          self.setOutput("code", static_cast<std::uint8_t>(detections.empty() ? 1 : 0));
+        }
+        return detections.empty() ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
       });
     replace(
       "Say",
@@ -355,6 +373,7 @@ protected:
   }
 
   std::function<std::vector<Person>(int)> m_see;  // what she sees in each look, from 0
+  std::function<std::vector<double>(int)> m_table;  // where the objects of each look are
   bool m_hasCamera{true};
   int m_yesTo{0};  // which question gets a yes; 0 is none
   int m_questions{0};
@@ -402,6 +421,23 @@ TEST_F(PeopleTasks, NobodyIsAnAnswerButNoCameraIsNot)
   m_hasCamera = false;
   EXPECT_EQ(run(count), BT::NodeStatus::FAILURE);
   EXPECT_EQ(m_said.back(), "look.failed|");
+}
+
+TEST_F(PeopleTasks, CountsTheObjectsOfTheWholeTable)
+{
+  const std::string count{"ID=\"CountObjects\" object=\"drinks\" location=\"table\""};
+  m_table = [](int look) {  // two looks at each of the three views
+      return look < 2 ? std::vector{-0.4} :
+             look < 4 ? std::vector{-0.38, 0.1} : std::vector{0.1, 0.5};
+    };
+  EXPECT_EQ(run(count), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_said.back(), "count.result|what=drinks;location=hallway;count=3");
+
+  m_table = [](int) {return std::vector<double>{};};
+  EXPECT_EQ(run(count), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_said.back(), "count.result|what=drinks;location=hallway;count=0");
+  m_hasCamera = false;
+  EXPECT_EQ(run(count), BT::NodeStatus::FAILURE);
 }
 
 TEST_F(PeopleTasks, AsksEachPersonForTheName)

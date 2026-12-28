@@ -28,6 +28,7 @@
 #include "justina_bt_nodes/gaze_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
 #include "justina_bt_nodes/perceive_people_action.hpp"
+#include "rclcpp/logging.hpp"
 
 namespace justina_bt_nodes
 {
@@ -141,6 +142,9 @@ BT::NodeStatus NextPerson::tick()
   position.header = next->pose.header;
   position.point = next->pose.pose.position;
   seen.push_back(position.point);
+  RCLCPP_INFO(
+    rclcpp::get_logger("executive"), "%s: person %s at (%.2f, %.2f), %zu so far", name().c_str(),
+    idOf(*next).c_str(), position.point.x, position.point.y, seen.size());
   setOutput("count", static_cast<int>(seen.size()));
   setOutput("seen", std::move(seen));
   setOutput("person_id", idOf(*next));

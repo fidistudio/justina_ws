@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
 #include <optional>
 #include <set>
 #include <string_view>
@@ -66,6 +67,43 @@ using justina_interfaces::msg::PlannedTask;
     }
   }
   return std::nullopt;
+}
+
+/// Takes the arguments of a FindPerson into the Task that follows, if it is for the same
+/// person at the same place. False, and no changes, if it is not.
+[[nodiscard]] bool takeSearch(
+  const PlannedTask & search, PlannedTask & next, const TaskCatalog & catalog)
+{
+  const auto * task = catalog.find(next.task);
+  if (search.task != "FindPerson" || task == nullptr) {
+    return false;
+  }
+  const auto person = std::ranges::find(task->args, "person", &ArgSpec::kind);
+  const auto place = std::ranges::find_if(
+    task->args, [](const ArgSpec & arg) {return arg.kind == "location" && arg.isOptional;});
+  if (person == task->args.end() || place == task->args.end()) {
+    return false;
+  }
+  PlannedTask merged = next;
+  for (const auto & [from, to] :
+    {std::pair{"person", person->name}, std::pair{"location", place->name}})
+  {
+    const auto * wanted = findArg(search, from);
+    const auto * given = findArg(next, to);
+    if (wanted == nullptr) {
+      continue;
+    }
+    if (given != nullptr && *given != *wanted) {
+      return false;
+    }
+    if (given == nullptr) {
+      auto & arg = merged.args.emplace_back();
+      arg.key = to;
+      arg.value = *wanted;
+    }
+  }
+  next = std::move(merged);
+  return true;
 }
 
 /// She may hold an object since before the plan, and then PlaceObject comes
@@ -125,6 +163,17 @@ using justina_interfaces::msg::PlannedTask;
 }
 
 }  // namespace
+
+Plan withoutRepeatedSearches(Plan plan, const TaskCatalog & catalog)
+{
+  Plan shorter;
+  for (std::size_t i = 0; i < plan.size(); ++i) {
+    if (i + 1 == plan.size() || !takeSearch(plan[i], plan[i + 1], catalog)) {
+      shorter.push_back(plan[i]);
+    }
+  }
+  return shorter;
+}
 
 PlanCompiler::PlanCompiler(const TaskCatalog & catalog, std::filesystem::path tasksTree)
 : m_catalog{catalog},

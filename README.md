@@ -788,6 +788,7 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan` and `RunPlan`:
 | `RunPlan tree` | runs a tree of `CompilePlan` and ends like it; `checks` only asks the knowledge base if the plan can be done. The plan sees the global entries of the mission, such as `{@operator}` |
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `object`, for `Pick`, `position` and `object_id` |
 | `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register` or `match`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, and `face_embedding` |
+| `AddObjects detections` | adds to `seen` the objects of a view that are not there yet, and outputs `count`: to count the objects of several views |
 | `NextPerson people wanted near seen` | takes the closest of `people`, from `PerceivePeople`, that fits a description or a name and is not in `seen` yet; outputs `person_id`, `position`, `count`, and `needs_asking` if only the person can tell the name |
 | `PerceivePlacement mode category size location arm_used` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category` or `free_seat`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
 | `RememberPerson person_name face_embedding role favorite_drink description` | tells the knowledge base whose face it is |
@@ -835,7 +836,7 @@ ros2 run ros_gz_sim create -name person -file model://person_standing -x -4.4 -y
 
 | Say | What she does |
 | --- | --- |
-| "tell me how many drinks are on the white table" | counts them and comes back to say it |
+| "tell me how many drinks are on the white table" | turns the head along the table, counts each object once and comes back to say it |
 | "how many people are standing in the hallway" | turns the head from side to side, counts each person once and comes back |
 | "what time is it" | answers there |
 | "find the person in the hallway and tell them what day it is" | looks for the person and says it |

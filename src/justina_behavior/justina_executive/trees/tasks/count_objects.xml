@@ -1,11 +1,11 @@
 <?xml version="1.0"?>
 <!--
-  Goes to a place, counts the objects of one view of it and comes back to say how many
-  there are. None is also an answer.
+  Goes to a place, counts the objects on it and comes back to say how many there are. One
+  view does not cover a table, so she turns the head from side to side; each object counts
+  once. None is also an answer.
 -->
 <root BTCPP_format="4">
   <include path="../subtrees/go_to_place.xml"/>
-  <include path="../subtrees/look_at_furniture.xml"/>
   <include path="../subtrees/report.xml"/>
 
   <BehaviorTree ID="CountObjects">
@@ -14,14 +14,21 @@
         <PrepareSkill skill="detect_objects" state="active"/>
         <SubTree ID="GoToPlace" place="{location}" display_name="{name}"/>
       </Parallel>
-      <SubTree ID="LookAtFurniture" location="{location}"/>
-      <Script code="count := 0; code := 2"/>
+      <Script code="count := 0; has_looked := false"/>
+      <!-- At the pose of a table of 1.2 m, both ends of it are inside these views. -->
+      <LoopString queue="0.6;0.0;-0.6" value="{pan}">
+        <Sequence>
+          <ForceSuccess>
+            <Gaze mode="fixed" pan="{pan}" tilt="-0.5"/>
+          </ForceSuccess>
+          <Repeat num_cycles="2">
+            <SubTree ID="CountObjectsInView" object="{object}" seen="{seen}" count="{count}"
+                     has_looked="{has_looked}"/>
+          </Repeat>
+        </Sequence>
+      </LoopString>
       <Fallback>
-        <RetryUntilSuccessful num_attempts="2">
-          <DetectObjects queries="{object}" count="{count}" code="{code}"/>
-        </RetryUntilSuccessful>
-        <!-- NOT_FOUND: she did look. -->
-        <ScriptCondition code="code == 1"/>
+        <ScriptCondition code="has_looked"/>
         <ForceFailure>
           <Say template_key="look.failed"/>
         </ForceFailure>
@@ -29,6 +36,21 @@
       <ReleaseSkill skill="detect_objects"/>
       <Script code="slots := 'what=' .. object .. ';location=' .. name .. ';count=' .. count"/>
       <SubTree ID="Report" template_key="count.result" slots="{slots}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Adds to count the objects that are not in seen yet. It never fails. -->
+  <BehaviorTree ID="CountObjectsInView">
+    <Sequence>
+      <Script code="code := 2"/>
+      <ForceSuccess>
+        <Sequence>
+          <DetectObjects queries="{object}" detections="{detections}" code="{code}"/>
+          <AddObjects detections="{detections}" seen="{seen}" count="{count}"/>
+        </Sequence>
+      </ForceSuccess>
+      <!-- 2 is UNAVAILABLE: with no image, nothing is not an answer. -->
+      <Script code="has_looked := has_looked || code != 2"/>
     </Sequence>
   </BehaviorTree>
 </root>

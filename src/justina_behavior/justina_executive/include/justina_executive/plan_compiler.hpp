@@ -41,6 +41,12 @@ struct PlanError
   std::string reason;  // for Impossible, what she cannot do, for Say
 };
 
+/// The plan without the searches that the next Task repeats. The model sometimes writes
+/// "find Alex in the hallway and guide them to the fridge" as FindPerson and GuidePerson,
+/// but the Tasks for a person already look for that person. What only the search said,
+/// who or where, goes to the next Task.
+[[nodiscard]] Plan withoutRepeatedSearches(Plan plan, const TaskCatalog & catalog);
+
 /// The trees of a plan, in XML. checks asks the knowledge base, without moving,
 /// whether the plan can be done, and says why not. plan does it.
 struct CompiledPlan

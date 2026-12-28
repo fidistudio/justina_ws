@@ -59,11 +59,12 @@ BT::PortsList CompilePlan::providedPorts()
 
 BT::NodeStatus CompilePlan::tick()
 {
-  const auto plan = getInput<Plan>("plan");
-  if (!plan) {
-    throw BT::RuntimeError{"CompilePlan: ", plan.error()};
+  const auto written = getInput<Plan>("plan");
+  if (!written) {
+    throw BT::RuntimeError{"CompilePlan: ", written.error()};
   }
-  const auto compiled = m_compiler.compile(*plan);
+  const auto plan = withoutRepeatedSearches(*written, m_compiler.catalog());
+  const auto compiled = m_compiler.compile(plan);
   if (const auto * error = std::get_if<PlanError>(&compiled)) {
     std::string reason = error->reason;
     std::ranges::replace(reason, '_', ' ');
@@ -73,7 +74,7 @@ BT::NodeStatus CompilePlan::tick()
     setOutput("explanation", reason);
     return BT::NodeStatus::FAILURE;
   }
-  const auto summary = narratePlan(*plan, m_compiler.catalog());
+  const auto summary = narratePlan(plan, m_compiler.catalog());
   RCLCPP_INFO(logger(), "plan: %s", summary.c_str());
   const auto & trees = std::get<CompiledPlan>(compiled);
   setOutput("checks", trees.checks);
