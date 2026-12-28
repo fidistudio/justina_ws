@@ -502,8 +502,14 @@ protected:
       {BT::InputPort<std::string>("mode"), BT::InputPort<std::string>("vocabulary"),
         BT::InputPort<int>("min_silence_ms"), BT::InputPort<float>("max_utterance_s"),
         BT::InputPort<float>("timeout_s"), BT::OutputPort<std::string>("text"),
-        BT::OutputPort<std::string>("entity_id")},
+        BT::OutputPort<std::string>("entity_id"), BT::OutputPort<std::uint8_t>("code")},
       [this](BT::TreeNode & self) {
+        if (m_silences > 0) {
+          --m_silences;
+          self.setOutput("code", std::uint8_t{1});
+          return BT::NodeStatus::FAILURE;
+        }
+        self.setOutput("code", std::uint8_t{0});
         self.setOutput("text", std::string{"an order"});
         self.setOutput("entity_id", m_answer);
         return BT::NodeStatus::SUCCESS;
@@ -529,6 +535,7 @@ protected:
 
   std::vector<std::uint8_t> m_codes;
   std::string m_answer{"yes"};
+  int m_silences{0};  // how many times nobody speaks, before the first order
   int m_failedPlan{0};  // from 1; 0 is none
   std::size_t m_orders{0};
   int m_plans{0};
@@ -565,6 +572,24 @@ TEST_F(Gpsr, GoesOnIfItWasNotTheEnd)
   m_answer = "no";
   EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(times("ask.finished"), 1);
+  EXPECT_EQ(m_plans, 3);
+}
+
+TEST_F(Gpsr, SilenceOnlyMakesHerAskAgain)
+{
+  m_silences = 5;
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(times("ask.order"), 8);
+  EXPECT_EQ(times("ask.repeat"), 0);
+  EXPECT_EQ(m_plans, 3);
+}
+
+TEST_F(Gpsr, AMinuteOfSilenceIsATry)
+{
+  m_silences = 18;
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(times("ask.repeat"), 3);
+  EXPECT_EQ(times("ask.other_operator"), 1);
   EXPECT_EQ(m_plans, 3);
 }
 

@@ -850,8 +850,8 @@ drives she cannot see who walks behind her (the head turns 90 degrees), so she o
 end. When she counts, she does not see who is behind her either.
 
 `gpsr` goes to `instruction_point`, a place of the arena file, and does up to three orders one by one
-(`TakeOrders`, in `trees/subtrees/take_orders.xml`); after each one she comes back. If a plan fails she says so and goes on. She waits a minute for each
-order. After three tries without a plan she asks for another operator, as the rulebook allows, and after three more
+(`TakeOrders`, in `trees/subtrees/take_orders.xml`); after each one she comes back. If a plan fails she says so and goes on. After 10 s of silence
+she asks again, and a minute of silence counts as one try. After three tries without a plan she asks for another operator, as the rulebook allows, and after three more
 she skips the order. "Nothing, thank you" ends the mission, once the person says yes to "do you need nothing else?".
 
 In the competition she starts outside, facing the closed door. `gpsr_from_door` first waits for the

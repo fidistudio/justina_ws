@@ -10,7 +10,7 @@
 
   finished is true, and there is no plan, if the person needs nothing else.
 
-  The person may need a while to start: Listen waits a minute. Orders are longer than a place or a name, so Listen waits longer for a pause and for
+  Orders are longer than a place or a name, so Listen waits longer for a pause and for
   the end. The names of the knowledge base help the recognizer: without them, "coke"
   easily becomes "code".
 -->
@@ -22,9 +22,7 @@
       <Fallback>
         <Sequence>
           <Script code="code := 3; explanation := ''; finished := false"/>
-          <Say template_key="ask.order"/>
-          <Listen mode="free_text" vocabulary="objects locations rooms persons" min_silence_ms="1200"
-                  max_utterance_s="30" timeout_s="60" text="{order}"/>
+          <SubTree ID="HearOrder" order="{order}"/>
           <Interpret text="{order}" plan="{plan}" code="{code}" explanation="{explanation}"/>
           <CompilePlan plan="{plan}" checks="{checks}" tree="{tree}" summary="{summary}"
                        code="{code}" explanation="{explanation}"/>
@@ -38,6 +36,26 @@
         </ForceFailure>
       </Fallback>
     </RetryUntilSuccessful>
+  </BehaviorTree>
+
+  <!-- After 10 s of silence she asks again. Silence is not an order that she did not
+       understand: only a minute of it spends one of the three tries. -->
+  <BehaviorTree ID="HearOrder">
+    <Sequence>
+      <RetryUntilSuccessful num_attempts="6">
+        <Sequence>
+          <Say template_key="ask.order"/>
+          <Script code="heard := 3"/>
+          <Fallback>
+            <Listen mode="free_text" vocabulary="objects locations rooms persons"
+                    min_silence_ms="1200" max_utterance_s="30" timeout_s="10" text="{order}"
+                    code="{heard}"/>
+            <ScriptCondition code="heard != 1"/>
+          </Fallback>
+        </Sequence>
+      </RetryUntilSuccessful>
+      <ScriptCondition code="heard == 0"/>
+    </Sequence>
   </BehaviorTree>
 
   <!-- Without a yes she asks for the order again: she may have misheard. -->
