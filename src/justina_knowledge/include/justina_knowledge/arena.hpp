@@ -61,6 +61,7 @@ struct ObjectType : Entity
 /// A zone of the arena, such as the kitchen.
 struct Room : Entity
 {
+  std::string partOfId;  // the room that contains it, such as the lab; empty if none
   std::vector<Pose2D> searchPoses;  // where to stand to look around the room
 };
 
@@ -86,8 +87,8 @@ struct Arena
 
 /// Reads an arena YAML file (see config/arenas). Throws std::runtime_error
 /// with the file name and the reason if the file cannot be read, a field is
-/// missing, an id repeats, or something names an unknown room, category or
-/// location.
+/// missing, an id repeats, something names an unknown room, category or
+/// location, or a room is part of one that is itself part of another.
 [[nodiscard]] Arena loadArena(const std::filesystem::path & file);
 
 }  // namespace justina_knowledge

@@ -15,6 +15,7 @@
 
 #include "justina_knowledge/arena.hpp"
 
+#include <algorithm>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -88,6 +89,7 @@ std::vector<T> readList(const YAML::Node & yaml, void (* readExtra)(const YAML::
 
 void readRoom(const YAML::Node & yaml, Room & room)
 {
+  room.partOfId = yaml["part_of"].as<std::string>("");
   room.searchPoses = readPoses(yaml["search_poses"]);
 }
 
@@ -160,6 +162,21 @@ void checkUsualLocations(
   }
 }
 
+// One level is enough, and then no room can contain itself.
+void checkPartOf(const std::vector<Room> & rooms)
+{
+  for (const auto & room : rooms) {
+    if (room.partOfId.empty()) {
+      continue;
+    }
+    const auto whole = std::ranges::find(rooms, room.partOfId, &Room::id);
+    if (whole == rooms.end() || !whole->partOfId.empty()) {
+      throw std::runtime_error{
+              "room '" + room.id + "' cannot be part of '" + room.partOfId + "'"};
+    }
+  }
+}
+
 void validate(const Arena & arena)
 {
   const auto rooms = uniqueIds(arena.rooms, "room");
@@ -167,6 +184,7 @@ void validate(const Arena & arena)
   const auto categories = uniqueIds(arena.categories, "category");
   uniqueIds(arena.objects, "object");
   uniqueIds(arena.personNames, "person name");
+  checkPartOf(arena.rooms);
   for (const auto & location : arena.locations) {
     if (!rooms.contains(location.roomId)) {
       throw std::runtime_error{
