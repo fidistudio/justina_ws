@@ -1,0 +1,198 @@
+\chapter{Llegar a otra sede}
+\label{cap:sede}
+
+En la competencia hay unos días de preparación, los \emph{Setup Days}, y nada de lo que cambia ahí debería estar en el código.
+Este capítulo es la lista, en orden. El orden importa: las poses dependen del mapa, y el detector depende de la lista de
+objetos.
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.55cm]
+  \node[resalta] (m) {1. Mapa};
+  \node[resalta, right=of m] (a) {2. Arena};
+  \node[resalta, right=of a] (d) {3. Detector};
+  \node[resalta, right=of d] (v) {4. Voz};
+  \node[resalta, right=of v] (o) {5. Órdenes};
+  \node[resalta, right=of o] (p) {6. Ensayo};
+  \foreach \x/\y in {m/a,a/d,d/v,v/o,o/p} \draw[flecha] (\x) -- (\y);
+\end{tikzpicture}
+\end{center}
+
+\begin{cuidado}[Lo que falta para el robot real]
+  Los launch de hoy sólo saben arrancar Gazebo (\cod{hardware:=gazebo}): la capa del Robotino todavía no está escrita. Los
+  pasos de este capítulo son los mismos con el robot, porque trabajan sobre los mismos tópicos, pero se han ensayado sólo
+  en simulación.
+\end{cuidado}
+
+\section{Antes de viajar}
+
+Allá la red es lenta, o no hay. Todo esto se hace en el laboratorio:
+
+\begin{itemize}
+  \item Construye la imagen de Docker en \textbf{la computadora que va a competir}, y corre algo en ella. Trae los modelos de voz
+    y de lenguaje.
+  \item Lleva en \cod{models/} los modelos de personas y el detector, y \textbf{también} el entorno \cod{~/yoloe} con sus pesos, ya
+    descargados. Sin él no puedes exportar los objetos nuevos.
+  \item Corre \cod{find_object} una vez en esa computadora. En las tarjetas RTX 50, la primera carga del detector compila
+    durante decenas de segundos y guarda el resultado.
+  \item Crea una rama para la sede. Vas a cambiar archivos con prisa, y querrás poder regresar.
+\end{itemize}
+
+Elige ya el nombre de la sede, corto y sin espacios. Es el que va en \cod{venue:=}, y une el mapa con la arena. Aquí usaremos
+\cod{mi_sede}.
+
+\section{Paso 1: el mapa}
+
+Con la arena ya montada, y los muebles en su lugar:
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_navigation mapping.launch.py
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args \
+    -r cmd_vel:=/teleop/cmd_vel -p stamped:=true       # another terminal
+ros2 run justina_navigation save_map mi_sede           # when it looks complete
+\end{lstlisting}
+
+El capítulo~\ref{cap:navegacion} tiene los consejos para manejar. Agrega uno: \textbf{arranca donde el robot va a empezar las
+pruebas}, y marca ese lugar en el piso con cinta. Ese punto es el origen del mapa, y ahí cree estar Justina cada vez que
+arranca. Si siempre empieza en la cinta, no necesitas \textbf{2D Pose Estimate}.
+
+Revisa que existan los cuatro archivos, y guárdalos en Git:
+
+\begin{lstlisting}[language=consola]
+ls maps/mi_sede     # map.data  map.pgm  map.posegraph  map.yaml
+\end{lstlisting}
+
+\section{Paso 2: la arena}
+
+Copia la del laboratorio y cámbiale el contenido:
+
+\begin{lstlisting}[language=consola]
+cd src/justina_knowledge/config/arenas
+cp biorobotics_lab.yaml mi_sede.yaml
+\end{lstlisting}
+
+Llénala en este orden, que es el de sus referencias:
+
+\begin{enumerate}
+  \item \textbf{Cuartos}, con una \cod{search_pose} desde donde se vea casi todo.
+  \item \textbf{Lugares}: nombre, alias, cuarto, \cod{nav_poses}, y \cod{surface} si ahí se toman o dejan cosas. Conserva
+    \cod{instruction_point}: la misión \cod{gpsr} recibe las órdenes ahí.
+  \item \textbf{Categorías}, con \cod{usual_locations}. Lo anuncian los jueces.
+  \item \textbf{Objetos}, con los nombres oficiales. En los alias, cómo les dice la gente.
+  \item \textbf{Nombres de personas}, los que publiquen.
+\end{enumerate}
+
+El capítulo~\ref{cap:conocimiento} explica cada campo y cómo sacar las coordenadas de RViz. Para revisarla no necesitas
+compilar ni arrancar nada más:
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_knowledge knowledge.launch.py \
+    arena_file:=/justina_ws/src/justina_knowledge/config/arenas/mi_sede.yaml
+\end{lstlisting}
+
+Si algo no cuadra, dice exactamente qué:
+
+\begin{lstlisting}[language=salida]
+[ERROR] [knowledge]: cannot load the arena: .../mi_sede.yaml: location 'fridge'
+    is in unknown room 'kichen'
+\end{lstlisting}
+
+Y si está bien, \cod{arena loaded from ...} y cuántos lugares publicó.
+
+Con la arena lista, compila \cod{justina_knowledge} y ve \textbf{a cada lugar} al menos una vez. Es la revisión más aburrida y
+la que más problemas encuentra: una pose a 10~cm de más deja el brazo corto.
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_executive demo.launch.py venue:=mi_sede
+\end{lstlisting}
+
+\section{Paso 3: el detector}
+
+Las clases del detector quedan fijas al exportarlo. Con la lista oficial ya en la arena:
+
+\begin{lstlisting}[language=consola]
+# outside Docker
+~/yoloe/bin/python src/justina_capabilities/justina_vision/tools/export_detector.py \
+    src/justina_knowledge/config/arenas/mi_sede.yaml --output models/detector.onnx
+\end{lstlisting}
+
+Pon todos los objetos en una mesa y pide un solo goal sin decir qué buscas:
+
+\begin{lstlisting}[language=consola]
+ros2 action send_goal /perception/detect_objects \
+    justina_interfaces/action/DetectObjects "{queries: []}"
+\end{lstlisting}
+
+La foto con las cajas está en \cod{/perception/result_image/compressed}. Haz una tabla de qué ve y qué confunde, y cambia la
+\cod{detector_phrase} de los que fallen. Repítelo con la luz de la tarde: cambia más de lo que parece.
+
+\section{Paso 4: la voz}
+
+\begin{enumerate}
+  \item \textbf{El volumen del micrófono}, con el ruido del lugar. Si el log dice \cod{the microphone is too loud}, bájalo.
+  \item \textbf{Los nombres}: pide un \cod{CLOSED_SET} de \cod{locations} y di cada lugar y cada alias nuevo. Si uno se confunde
+    con otro, agrega un alias que suene distinto.
+  \item \textbf{El silencio que termina la frase}. Con mucha gente hablando atrás, Listen puede no encontrarlo. Se ajusta con
+    \cod{vad_threshold} (capítulo~\ref{cap:listen}).
+\end{enumerate}
+
+\section{Paso 5: las órdenes}
+
+Copia \archivo{src/justina_capabilities/justina_reasoning/tools/orders_biorobotics_lab.yaml} con los lugares y objetos nuevos, y mide:
+
+\begin{lstlisting}[language=consola]
+python3 src/justina_capabilities/justina_reasoning/tools/measure_interpret.py --help
+\end{lstlisting}
+
+\cod{--orders} recibe tu archivo de órdenes, y \cod{--arena} la arena de la sede.
+
+Después, con \cod{understand}, dale unas diez órdenes hablando, y que las diga alguien que no sea del equipo. Esa persona no sabe
+cuáles funcionan.
+
+\section{Paso 6: el ensayo}
+
+Corre cada prueba completa por lo menos tres veces seguidas, con el perfil que vas a usar, \textbf{sin tocar nada entre
+una y otra}. Los problemas de memoria y de estado aparecen en la segunda.
+
+\needspace{16\baselineskip}
+Antes de cada prueba oficial:
+
+\begin{longtable}{@{}P{0.6cm}P{14.4cm}@{}}
+\toprule
+\endhead
+\bottomrule
+\endfoot
+\casilla & La rama correcta, compilada \textbf{después} del último cambio \\
+\casilla & \cod{venue:=} y \cod{profile:=} correctos en el comando \\
+\casilla & El robot en la cinta. El láser coincide con las paredes en RViz \\
+\casilla & El botón de paro responde, y ya no está presionado \\
+\casilla & Micrófono y bocina: un \cod{Say} y un \cod{Listen} a mano \\
+\casilla & La base de conocimientos vacía de la prueba anterior: objetos vistos y personas (capítulo~\ref{cap:conocimiento}) \\
+\casilla & El rosbag grabando (capítulo~\ref{cap:depurar}) \\
+\end{longtable}
+
+\begin{idea}[No se cambia código entre dos intentos]
+  Un arreglo de cinco minutos sin probar suele romper algo que sí servía. Entre intentos se cambian YAML; el código, por la
+  noche.
+\end{idea}
+
+\section{Qué archivo cambió, y quién lo necesita}
+
+\begin{longtable}{@{}P{6.7cm}P{8.3cm}@{}}
+\toprule
+\textbf{Si cambiaste} & \textbf{Haz} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+El mapa & Revisa \textbf{todas} las poses de la arena, y reinicia \\
+Un lugar, un alias o un nombre & Compila \cod{justina_knowledge} y reinicia la demo \\
+La lista de objetos o una \cod{detector_phrase} & Lo anterior, y exporta el detector \\
+Una frase de Say & Compila \cod{justina_hri} y reinicia \\
+Un árbol o \cod{tasks.yaml} & Compila \cod{justina_executive} y reinicia \\
+\end{longtable}
+
+\section{Ejercicio}
+
+Usa otro mundo de Gazebo como si fuera una sede: \cod{world:=} elige el mundo, y están en
+\archivo{src/justina_simulation/justina_gazebo_worlds/}. Haz su mapa, su arena con tres lugares, y manda a Justina a cada uno. Mide cuánto
+tardas: es más o menos lo que tardarías en la competencia.

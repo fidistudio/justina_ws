@@ -1,0 +1,643 @@
+\chapter{Crear una Skill}
+\label{cap:crear-skill}
+
+Vamos a construir una Skill desde cero: \textbf{DetectSound}, que espera un sonido fuerte, como un toque en la
+puerta. Es pequeña a propósito. No tiene un modelo de inteligencia artificial, para que se vea bien todo lo demás, que
+es igual en cualquier Skill.
+
+El código de este capítulo está compilado y probado, pero \textbf{no está en el repositorio}: agregarlo es
+el ejercicio. Si lo haces en tu rama, terminas con una Skill que funciona desde una misión.
+
+\section{Antes de empezar: ¿seguro que es una Skill?}
+
+Una Skill cuesta más que un árbol, así que primero descarta lo barato:
+
+\begin{itemize}
+  \item ¿Se puede armar con las que hay? Entonces es una Task o un subárbol (capítulo~\ref{cap:crear-task}).
+  \item ¿Es una opción más de una que existe, como otro modo de Gaze? Agrégasela.
+  \item ¿Es una cuenta que tarda microsegundos? Es un nodo del árbol, como \cod{FacePoint}, sin Action ni ciclo de vida.
+\end{itemize}
+
+Es una Skill nueva si usa un sensor, un modelo o un actuador de una forma que hoy nadie ofrece, y \textbf{tarda}.
+
+\section{El plano general}
+
+Son ocho piezas. Las primeras cuatro hacen la Skill, y las otras la conectan con los árboles:
+
+\begin{longtable}{@{}P{0.6cm}P{5.0cm}P{9.4cm}@{}}
+\toprule
+ & \textbf{Pieza} & \textbf{Qué responde} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+1 & El contrato, un \cod{.action} & ¿Qué se le pide y qué puede contestar? \\
+2 & La lógica, sin ROS & ¿Cómo lo hace? \\
+3 & El nodo con ciclo de vida & ¿Cuándo carga, cuándo acepta goals y cómo se detiene? \\
+4 & Su proceso y sus parámetros & ¿Con quién vive y qué se puede mover sin compilar? \\
+\addlinespace
+5 & El nodo del árbol & ¿Cómo se escribe en un XML? \\
+6 & Su registro en el ejecutivo & ¿Cuánta memoria pide y qué se queda cargado? \\
+7 & Las pruebas & ¿Cómo sé que sirve, y que sigue sirviendo? \\
+8 & Un árbol que la use & ¿Para qué era? \\
+\end{longtable}
+
+Hazlas en ese orden. Cuando acabes la 4 ya la puedes llamar desde la terminal, y conviene hacerlo antes de seguir.
+
+\section{Pieza 1: el contrato}
+
+Todas las interfaces están en \archivo{src/justina_interfaces/}. DetectSound ya estaba pensada, así que su
+archivo existe:
+
+\begin{lstlisting}[language=ros]
+# Contract 4: wait for a known sound. Goal policy: PREEMPT.
+string sound_class                   # doorbell
+float32 timeout_s
+---
+uint8 DETECTED=0
+uint8 TIMEOUT=1
+uint8 UNAVAILABLE=2
+
+uint8 code
+builtin_interfaces/Time stamp
+float32 score
+---
+\end{lstlisting}
+
+Si la tuya no existe, créala en \cod{action/}, y agrégala a la lista \cod{action_files} del
+\cod{CMakeLists.txt} de ese paquete. Todas las nuestras siguen las mismas reglas:
+
+\begin{itemize}
+  \item \textbf{El \cod{code} de la respuesta dice qué pasó}, con nombres y no con números sueltos. El árbol decide con él.
+  \item \textbf{Las unidades van en el nombre}: \cod{timeout_s}, \cod{min_silence_ms}.
+  \item \textbf{Un 0 o un texto vacío significa «lo normal»}: así el que llama sólo escribe lo que le importa.
+  \item \textbf{La primera línea dice la política}: qué hace si llega otro goal mientras atiende uno.
+\end{itemize}
+
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}LP{4.2cm}@{}}
+\toprule
+\textbf{Política} & \textbf{Con un segundo goal} & \textbf{Quién la usa} \\
+\midrule
+\cod{REJECT_IF_BUSY} & Lo rechaza & Listen \\
+\cod{QUEUE} & Lo forma & Say \\
+\cod{PREEMPT} & Suelta el primero y atiende el nuevo & DetectSound \\
+\bottomrule
+\end{tabularx}
+
+\begin{idea}[TIMEOUT no es un error]
+  «Esperé y no sonó nada» es una respuesta correcta: la Action termina en \cod{SUCCEEDED} con el código \cod{TIMEOUT}.
+  \cod{ABORTED} se guarda para cuando la Skill \emph{no pudo trabajar}. Es la misma regla de Listen y de
+  DetectObjects.
+\end{idea}
+
+\section{Pieza 2: la lógica, sin ROS}
+
+Lo que hace el trabajo va en su propio archivo, sin importar \cod{rclpy}. Así se prueba en milisegundos y se
+puede leer sin saber de nodos. Aquí es una sola función, en
+\cod{justina_hri/justina_hri/loudness.py}:
+
+\begin{lstlisting}[language=Python]
+"""Decide whether a block of audio has the sound we wait for."""
+
+import numpy as np
+
+
+def loudness(block: np.ndarray) -> float:
+    """Return the RMS of int16 audio: 0 is silence, 32767 the maximum."""
+    return float(np.sqrt(np.mean(block.astype(np.float64) ** 2)))
+\end{lstlisting}
+
+Es la misma separación que hay en Listen, donde \cod{utterance_segmenter.py} corta la frase y \cod{listen_server.py} sólo la
+conecta.
+
+\section{Pieza 3: el nodo}
+
+Empecemos por el ciclo de vida. Está en \cod{justina_hri/justina_hri/detect_sound_server.py}:
+
+\begin{lstlisting}[language=Python]
+"""DetectSound Skill: waits for a loud sound, such as a knock on the door."""
+
+import queue
+import time
+
+from audio_common_msgs.msg import AudioData
+from justina_hri.loudness import loudness
+from justina_interfaces.action import DetectSound
+from justina_skill_utils import GoalPolicy, LifecycleGatedActionServer
+import numpy as np
+from rclpy.action.server import ServerGoalHandle
+from rclpy.lifecycle import LifecycleNode, LifecycleState, TransitionCallbackReturn
+
+_POLL_S = 0.1  # how often the goal checks for a cancel while waiting for audio
+\end{lstlisting}
+
+La clase empieza declarando, y nada más:
+
+\begin{lstlisting}[language=Python]
+class DetectSoundServer(LifecycleNode):
+    """Lifecycle node that serves the DetectSound action."""
+
+    def __init__(self, **kwargs) -> None:
+        super().__init__('detect_sound', **kwargs)
+        self.declare_parameter('min_loudness', 3000.0)
+        self.declare_parameter('default_timeout_s', 10.0)
+        self._server: LifecycleGatedActionServer | None = None
+        self._audio_sub = None
+        self._blocks: queue.Queue[np.ndarray] = queue.Queue()
+        self._listening = False
+\end{lstlisting}
+
+\needspace{14\baselineskip}
+Configurar crea el servidor, y activar abre la puerta. Desactivar hace lo contrario:
+
+\begin{lstlisting}[language=Python]
+    def on_configure(self, state: LifecycleState) -> TransitionCallbackReturn:
+        # A Skill with a model loads it here, inside a try, and returns FAILURE
+        # if it cannot.
+        self._server = LifecycleGatedActionServer(
+            self, DetectSound, 'detect_sound', self._execute, GoalPolicy.PREEMPT)
+        return super().on_configure(state)
+
+    def on_activate(self, state: LifecycleState) -> TransitionCallbackReturn:
+        self._audio_sub = self.create_subscription(AudioData, 'audio', self._on_audio, 50)
+        self._server.set_active(True)
+        return super().on_activate(state)
+
+    def on_deactivate(self, state: LifecycleState) -> TransitionCallbackReturn:
+        self._server.set_active(False)
+        self._drop_audio()
+        return super().on_deactivate(state)
+\end{lstlisting}
+
+Limpiar suelta todo, y sirve también para cuando el programa se cierra:
+
+\begin{lstlisting}[language=Python]
+    def on_cleanup(self, state: LifecycleState) -> TransitionCallbackReturn:
+        self._release()
+        return super().on_cleanup(state)
+
+    def on_shutdown(self, state: LifecycleState) -> TransitionCallbackReturn:
+        self._release()
+        return super().on_shutdown(state)
+
+    def destroy_node(self) -> None:
+        self._release()
+        super().destroy_node()
+
+    def _drop_audio(self) -> None:
+        if self._audio_sub is not None:
+            self.destroy_subscription(self._audio_sub)
+            self._audio_sub = None
+
+    def _release(self) -> None:
+        if self._server is not None:
+            self._server.destroy()
+            self._server = None
+        self._drop_audio()
+\end{lstlisting}
+
+Compáralo con el esqueleto de la sección~\ref{sec:lifecycle}: son los mismos métodos. Fíjate en tres cosas.
+
+\begin{itemize}
+  \item \textbf{El constructor sólo declara parámetros.} El nodo nace en un instante y no ocupa nada.
+  \item \textbf{\cod{LifecycleGatedActionServer}} es nuestro, está en \cod{justina_skill_utils}, y ya trae lo difícil: rechaza goals si
+    no está Active, aplica la política y detiene lo que corre al desactivar. Úsalo siempre en Python.
+  \item \textbf{Todo lo que se crea se destruye.} \cod{_release} se puede llamar dos veces sin problema, porque pregunta
+    antes de soltar. Un nodo que se cae a la mitad de \cod{on_configure} también termina ahí.
+\end{itemize}
+
+Y ahora el goal:
+
+\begin{lstlisting}[language=Python]
+    def _on_audio(self, message: AudioData) -> None:
+        if self._listening:
+            self._blocks.put(np.frombuffer(message.data, dtype=np.int16))
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python]
+    def _execute(self, goal_handle: ServerGoalHandle) -> DetectSound.Result:
+        goal = goal_handle.request
+        result = DetectSound.Result(code=DetectSound.Result.TIMEOUT)
+        if goal.sound_class != 'loud':
+            self.get_logger().error(f'unknown sound {goal.sound_class!r}')
+            result.code = DetectSound.Result.UNAVAILABLE
+            goal_handle.abort()
+            return result
+
+        min_loudness = self.get_parameter('min_loudness').value
+        deadline = time.monotonic() + (
+            goal.timeout_s or self.get_parameter('default_timeout_s').value)
+        self._blocks = queue.Queue()
+        self._listening = True
+        try:
+            while time.monotonic() < deadline:
+                if self._server.should_stop(goal_handle):
+                    return self._stop(goal_handle, result)
+                try:
+                    block = self._blocks.get(timeout=_POLL_S)
+                except queue.Empty:
+                    continue
+                score = loudness(block)
+                if score >= min_loudness:
+                    result.code = DetectSound.Result.DETECTED
+                    result.stamp = self.get_clock().now().to_msg()
+                    result.score = score
+                    break
+        finally:
+            self._listening = False
+        goal_handle.succeed()  # TIMEOUT is an answer, not a failure
+        return result
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python]
+    def _stop(self, goal_handle: ServerGoalHandle,
+              result: DetectSound.Result) -> DetectSound.Result:
+        if goal_handle.is_cancel_requested:
+            goal_handle.canceled()
+        else:
+            result.code = DetectSound.Result.UNAVAILABLE
+            goal_handle.abort()
+        return result
+\end{lstlisting}
+
+De arriba a abajo:
+
+\begin{enumerate}
+  \item Si le piden algo que no conoce, lo dice \textbf{enseguida} y no espera.
+  \item Lee los parámetros \textbf{en cada goal}, y por eso \cod{ros2 param set} funciona sin reiniciar.
+  \item Estrena una fila vacía. Si no, contestaría con un ruido de hace un minuto.
+  \item Cada 0.1~s como máximo revisa \cod{should_stop}. Es lo que hace que un cancel se sienta inmediato.
+  \item Siempre termina en \cod{succeed}, \cod{canceled} o \cod{abort}. Si se te olvida, ROS~2 lo da por
+    abortado, aunque haya salido bien, y sólo deja un aviso en el log.
+\end{enumerate}
+
+\begin{cuidado}[Dos hilos tocan lo mismo]
+  \cod{_on_audio} corre en un hilo y \cod{_execute} en otro. Aquí se hablan con una \cod{queue.Queue}, que ya está
+  hecha para eso. Si los tuyos comparten una lista o un diccionario, necesitas un \cod{threading.Lock}
+  (sección~\ref{sec:hilos}).
+\end{cuidado}
+
+\section{Pieza 4: el proceso y los parámetros}
+
+\subsection{¿Dónde vive?}
+
+\begin{tabularx}{\linewidth}{@{}LP{7.2cm}@{}}
+\toprule
+\textbf{Si tu Skill} & \textbf{Va en} \\
+\midrule
+Usa el micrófono o la bocina & El proceso \cod{hri} \\
+Usa la cámara & \cod{perception_skills}, para recibir la imagen una sola vez \\
+Trae una biblioteca que choca con las demás, o se puede caer & Un proceso propio \\
+\bottomrule
+\end{tabularx}
+
+Un proceso propio parece más limpio, pero si usa la tarjeta gráfica aparta memoria sólo por existir
+(sección~\ref{sec:procesos}). DetectSound lee el micrófono, así que va en \cod{hri}. En
+\cod{justina_hri/justina_hri/main.py} son dos líneas:
+
+\begin{lstlisting}[language=Python]
+from justina_hri.detect_sound_server import DetectSoundServer
+...
+skills = [SayServer(sink), ListenServer(sink), DetectSoundServer()]
+\end{lstlisting}
+
+No se crea un launch nuevo: el del proceso ya la arranca. Si es un proceso aparte, copia
+\archivo{src/justina_capabilities/justina_reasoning/launch/reasoning.launch.py}, que es el más sencillo, e inclúyelo en
+\archivo{src/justina_behavior/justina_executive/launch/demo.launch.py}.
+
+\subsection{Los parámetros}
+
+En \cod{justina_hri/config/hri.yaml}. El nombre del nodo lleva el \cod{/hri} que le pone el launch:
+
+\begin{lstlisting}[language=yaml]
+/hri/detect_sound:
+  ros__parameters:
+    min_loudness: 3000.0      # RMS of int16 audio: 32767 is the maximum
+    default_timeout_s: 10.0
+\end{lstlisting}
+
+\begin{cuidado}
+  Si el nombre de arriba no es \emph{exactamente} el del nodo, ROS~2 no avisa: usa los valores por omisión. Compruébalo
+  con \cod{ros2 param get /hri/detect_sound min_loudness}. Y el tipo importa: \cod{3000} no es lo mismo que \cod{3000.0}.
+\end{cuidado}
+
+\subsection{Primera prueba: a mano}
+
+Compila \cod{justina_hri} y arráncalo solo, sin el ejecutivo:
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_hri hri.launch.py                  # terminal 1
+ros2 action send_goal /hri/detect_sound justina_interfaces/action/DetectSound \
+    "{sound_class: loud, timeout_s: 10}"               # terminal 2: now knock
+\end{lstlisting}
+
+Con un toque fuerte contesta \cod{code: 0} y qué tan fuerte fue:
+
+\begin{lstlisting}[language=salida]
+Result:
+    code: 0
+stamp:
+  sec: 1798514673
+  nanosec: 103893894
+score: 8000.0
+
+Goal finished with status: SUCCEEDED
+\end{lstlisting}
+
+Si nadie toca, a los 10~s contesta \cod{code: 1}, también con \cod{SUCCEEDED}. Y si mandas un segundo goal mientras espera, el primero
+termina en \cod{ABORTED} con \cod{code: 2}: es la política \cod{PREEMPT}.
+
+Si no te oye, o te oye de más, busca el valor sin reiniciar:
+
+\begin{lstlisting}[language=consola]
+ros2 param set /hri/detect_sound min_loudness 1500.0
+\end{lstlisting}
+
+Cuando encuentres el bueno, escríbelo en el YAML. Prueba también cancelar, con \cod{Ctrl+C}, antes de que suene nada: es lo que
+más se olvida, y en la competencia pasa todo el tiempo.
+
+\section{Pieza 5: el nodo del árbol}
+
+La Skill funciona, pero los árboles no la conocen. Falta un traductor de puertos XML a goal, y de result a éxito o
+fallo. Va en \cod{justina_bt_nodes}, en C++. Primero la declaración, en
+\cod{include/justina_bt_nodes/detect_sound_action.hpp}:
+
+\begin{lstlisting}[language=C++]
+/// Waits for a sound with the DetectSound Skill (/hri/detect_sound).
+///
+///   <DetectSound sound_class="loud" timeout_s="30"/>
+///
+/// SUCCESS once it was heard; FAILURE if it was not in time.
+class DetectSoundAction : public SkillActionNode<justina_interfaces::action::DetectSound>
+{
+public:
+  static constexpr std::string_view kSkill{"detect_sound"};
+
+  DetectSoundAction(
+    const std::string & name, const BT::NodeConfig & config, const BT::RosNodeParams & params,
+    SkillRegistry & registry);
+
+  static BT::PortsList providedPorts();
+
+  bool setGoal(Goal & goal) override;
+  BT::NodeStatus onResultReceived(const WrappedResult & result) override;
+  BT::NodeStatus onFailure(BT::ActionNodeErrorCode error) override;
+};
+\end{lstlisting}
+
+Hereda de \cod{SkillActionNode}, que es lo que hace que un árbol nunca hable con una Skill apagada: antes del primer goal
+le pide al \cod{SkillRegistry} que la ponga en Active, y espera sin bloquear. Tú sólo llenas tres huecos, en
+\cod{src/detect_sound_action.cpp}:
+
+\begin{lstlisting}[language=C++]
+BT::PortsList DetectSoundAction::providedPorts()
+{
+  return providedBasicPorts({
+      BT::InputPort<std::string>("sound_class", "loud", "What to wait for"),
+      BT::InputPort<float>("timeout_s", 0.0F, "How long to wait; 0 is the one of the Skill"),
+  });
+}
+
+bool DetectSoundAction::setGoal(Goal & goal)
+{
+  goal.sound_class = getInput<std::string>("sound_class").value();
+  goal.timeout_s = getInput<float>("timeout_s").value();
+  return true;
+}
+
+BT::NodeStatus DetectSoundAction::onResultReceived(const WrappedResult & result)
+{
+  return result.result->code == DetectSound::Result::DETECTED ?
+         BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+}
+
+BT::NodeStatus DetectSoundAction::onFailure(BT::ActionNodeErrorCode error)
+{
+  RCLCPP_ERROR(logger(), "%s: %s", name().c_str(), BT::toStr(error));
+  return BT::NodeStatus::FAILURE;
+}
+\end{lstlisting}
+
+\needspace{6\baselineskip}
+Qué convertir en \cod{FAILURE} es la decisión importante. Pregúntate qué querrá hacer el árbol. Si alguien necesita distinguir
+entre dos fallos, agrega un puerto de salida \cod{code}, como el de \cod{DetectObjects}.
+
+Falta decir que existe, en dos lugares:
+
+\begin{lstlisting}[language=C++]
+// src/register_nodes.cpp: the name in the XML, and the Action by default
+factory.registerNodeType<DetectSoundAction>(
+  "DetectSound", BT::RosNodeParams{node, "/hri/detect_sound"}, std::ref(registry));
+\end{lstlisting}
+
+y \cod{src/detect_sound_action.cpp} en la lista de \cod{CMakeLists.txt}. Lo escribimos a mano: así, un archivo olvidado
+falla al compilar y no en silencio.
+
+\section{Pieza 6: registrarla en el ejecutivo}
+
+En \archivo{src/justina_behavior/justina_executive/config/executive.yaml}. Primero quién es y cuánta memoria de video pide:
+
+\begin{lstlisting}[language=yaml]
+skills:
+  detect_sound:
+    node: /hri/detect_sound
+    vram_mb: 0              # no model, only the CPU
+\end{lstlisting}
+
+y después qué hace mientras nadie la usa, en \emph{cada} perfil:
+
+\begin{lstlisting}[language=yaml]
+profiles:
+  default:
+    detect_sound: cold
+\end{lstlisting}
+
+El nombre \cod{detect_sound} tiene que ser el mismo que \cod{kSkill}. Si no, los árboles que la usen no se construyen, y el
+error es \cod{the skill 'detect_sound' is not in the registry}. Si trae un modelo, mide su memoria como dice el
+capítulo~\ref{cap:cargado}. No la adivines: con ese número el ejecutivo decide a quién saca.
+
+\section{Pieza 7: las pruebas}
+
+En \cod{justina_hri/test/test_detect_sound_server.py}. No hay micrófono: la prueba publica el sonido.
+
+\begin{lstlisting}[language=Python]
+@pytest.fixture
+def ros():
+    """Spin the Skill, already active, and a client in the background."""
+    rclpy.init()
+    skill = DetectSoundServer()
+    peer = rclpy.create_node('peer')
+    executor = MultiThreadedExecutor()
+    executor.add_node(skill)
+    executor.add_node(peer)
+    threading.Thread(target=executor.spin, daemon=True).start()
+    assert skill.trigger_configure() == TransitionCallbackReturn.SUCCESS
+    assert skill.trigger_activate() == TransitionCallbackReturn.SUCCESS
+    client = ActionClient(peer, DetectSound, 'detect_sound')
+    assert client.wait_for_server(timeout_sec=5.0)
+    yield peer, client
+    executor.shutdown()
+    client.destroy()
+    peer.destroy_node()
+    skill.destroy_node()
+    rclpy.shutdown()
+\end{lstlisting}
+
+La preparación está arriba, sin los \cod{import}. \cod{done} espera a que termine un \cod{future}, y está completa en
+\cod{test_listen_server.py}. Las pruebas son cortas, y se leen casi como una frase:
+
+\begin{lstlisting}[language=Python]
+def test_loudness_of_silence_is_zero():
+    assert loudness(np.zeros(512, np.int16)) == 0.0
+
+
+def run(ros, level):
+    """Send a goal while the microphone hears a constant level."""
+    peer, client = ros
+    microphone = peer.create_publisher(AudioData, 'audio', 50)
+    block = AudioData(data=np.full(512, level, np.int16).tobytes())
+    peer.create_timer(0.03, lambda: microphone.publish(block))
+    goal = DetectSound.Goal(sound_class='loud', timeout_s=1.0)
+    return done(done(client.send_goal_async(goal)).get_result_async()).result
+
+
+def test_a_loud_sound_is_detected(ros):
+    assert run(ros, level=8000).code == DetectSound.Result.DETECTED
+
+
+def test_silence_is_a_timeout(ros):
+    assert run(ros, level=10).code == DetectSound.Result.TIMEOUT
+\end{lstlisting}
+
+Es la Skill de verdad, con su ciclo de vida y un cliente de verdad. Sólo el sonido es inventado. Con un modelo pesado se
+reemplaza también el modelo, como \cod{FakeAsr} en \cod{test_listen_server.py}: el CI no tiene tarjeta gráfica ni
+descarga modelos.
+
+En \cod{justina_executive/test/test_missions.cpp}, agrega la Skill al registro que usan esas pruebas. Si no,
+cualquier árbol que la use falla ahí:
+
+\begin{lstlisting}[language=C++]
+{"detect_sound", {.lifecycleNode = "/hri/detect_sound"}},
+\end{lstlisting}
+
+\begin{lstlisting}[language=consola]
+colcon build --packages-up-to justina_executive justina_hri
+colcon test --packages-select justina_hri justina_bt_nodes justina_executive \
+    --executor sequential && colcon test-result --verbose
+\end{lstlisting}
+
+\section{Pieza 8: usarla}
+
+Una misión, en \cod{trees/missions/wait_for_knock.xml}:
+
+\begin{lstlisting}[language=XML]
+<?xml version="1.0"?>
+<!--
+  Waits for a loud sound, such as a knock on the door, and says hello.
+
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: wait_for_knock}"
+-->
+<root BTCPP_format="4" main_tree_to_execute="WaitForKnock">
+  <BehaviorTree ID="WaitForKnock">
+    <Sequence>
+      <DetectSound sound_class="loud" timeout_s="30"/>
+      <Say template_key="greet.hello"/>
+      <ReleaseSkill skill="detect_sound"/>
+    </Sequence>
+  </BehaviorTree>
+</root>
+\end{lstlisting}
+
+Compila, arranca la demo, pide la misión y toca. En el log del ejecutivo:
+
+\begin{lstlisting}[language=salida]
+[executive]: skill detect_sound: keep cold
+[executive]: mission 'wait_for_knock' started
+[executive]: mission 'wait_for_knock' succeeded
+\end{lstlisting}
+
+Nadie preparó la Skill. \cod{DetectSound} la encontró en Unconfigured, pidió que la subieran, y mandó el goal cuando
+estuvo lista. Con \cod{ReleaseSkill} regresó a \cod{cold}.
+
+\section{Si tu Skill trae un modelo}
+
+DetectSound cabe en la CPU. Con una red, cambian cuatro cosas:
+
+\begin{itemize}
+  \item \textbf{Carga en \cod{on_configure}}, dentro de un \cod{try}. Si no puede, escribe por qué, libera lo que alcanzó a
+    cargar y regresa \cod{FAILURE}. \cod{SayServer.on_configure} es un buen ejemplo para copiar.
+  \item \textbf{Haz una inferencia de prueba ahí mismo.} La primera siempre es lenta, y es mejor pagarla al cargar.
+  \item \textbf{Suelta todo en \cod{on_cleanup}}, y comprueba con \cod{nvidia-smi} que la memoria sí bajó.
+  \item \textbf{Que sea un backend}, con \cod{load_plugin}, si es probable que cambies de modelo
+    (capítulo~\ref{cap:listen}).
+\end{itemize}
+
+El modelo se descarga en el \cod{Dockerfile} o se deja en \cod{models/}. Nunca al arrancar: en la competencia puede no
+haber internet.
+
+\section{Si la escribes en C++}
+
+Gaze y Manipulation están en C++. La idea es la misma, y cambian los nombres:
+
+\begin{tabularx}{\linewidth}{@{}LL@{}}
+\toprule
+\textbf{En Python} & \textbf{En C++} \\
+\midrule
+\cod{rclpy.lifecycle.LifecycleNode} & \cod{rclcpp_lifecycle::LifecycleNode} \\
+\cod{LifecycleGatedActionServer} & Lo hace cada nodo: acepta sólo si está Active, y guarda su único goal \\
+Una línea en \cod{main.py} & Un componente, con \cod{rclcpp_components_register_node} \\
+\cod{spin_skills}, con varios hilos & Un temporizador (Gaze) o un \cod{std::jthread} (Manipulation) \\
+\bottomrule
+\end{tabularx}
+
+¿Cuál escoger? Python si el trabajo pesado lo hace una biblioteca, como un modelo. C++ si se repite muchas veces por
+segundo o procesa nubes de puntos. Para empezar a leer, Gaze es la más corta.
+
+\section{Cuando falla}
+
+\begin{longtable}{@{}P{6.2cm}P{8.8cm}@{}}
+\toprule
+\textbf{Qué ves} & \textbf{Qué revisar} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+El goal se rechaza & No está Active: \cod{ros2 lifecycle get /hri/detect_sound} \\
+\cod{send_goal} se queda esperando al servidor & Está Unconfigured: el servidor nace en \cod{on_configure}. O el nombre no es igual \\
+\cod{... is not in the registry} & Falta en \cod{skills}, de \cod{executive.yaml} (o en \cod{test_missions.cpp}, si es la prueba) \\
+Tu parámetro no hace nada & El nombre del nodo en el YAML, o no compilaste el paquete \\
+El cancel tarda & Hay una espera larga sin revisar \cod{should_stop} \\
+El nodo se congela & Un callback espera a otro del mismo grupo (sección~\ref{sec:hilos}) \\
+Funciona la primera vez y la segunda no & Algo no se soltó en \cod{on_cleanup}. Pruébalo con dos vueltas completas del ciclo de vida \\
+\end{longtable}
+
+\section{Ejercicios}
+
+\begin{enumerate}
+  \item Agrega DetectSound completa y corre \cod{wait_for_knock}.
+  \item Justina se oye a sí misma: habla durante la espera y se detecta. Haz que ignore el micrófono mientras \cod{/hri/speaking}
+    es verdadero. Listen ya lo hace.
+  \item Un golpe dura poco y la música no. Pide que el sonido fuerte dure menos de 0.3~s, en \cod{loudness.py}, con una
+    prueba que lo demuestre.
+  \item Agrega un puerto \cod{code} al nodo del árbol, y haz que la misión diga algo distinto si nadie tocó.
+\end{enumerate}
+
+\section{La lista, para la próxima}
+
+\begin{longtable}{@{}P{0.6cm}P{14.4cm}@{}}
+\toprule
+\endhead
+\bottomrule
+\endfoot
+\casilla & \cod{.action}, y su línea en el \cod{CMakeLists.txt} de \cod{justina_interfaces} \\
+\casilla & La lógica sin ROS, con su prueba \\
+\casilla & El nodo: configure, activate, deactivate, cleanup, y el cancel \\
+\casilla & Su línea en \cod{main.py}, o su launch \\
+\casilla & Sus parámetros en el YAML, comentados \\
+\casilla & Probada a mano, cancel incluido \\
+\casilla & Nodo del árbol: \cod{.hpp}, \cod{.cpp}, \cod{CMakeLists.txt} y \cod{register_nodes.cpp} \\
+\casilla & \cod{executive.yaml}: en \cod{skills} y en cada perfil \\
+\casilla & Dependencias nuevas en \cod{package.xml}, o en el \cod{Dockerfile} \\
+\casilla & \cod{test_missions.cpp}, una sección en el README y este manual \\
+\end{longtable}
