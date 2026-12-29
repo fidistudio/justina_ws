@@ -1,0 +1,394 @@
+\chapter{Manipulación: tomar y dejar}
+\label{cap:manipulacion}
+
+\section{Qué hace, y qué no}
+
+Manipulación mueve los brazos, las pinzas y el torso, y es el único nodo que lo hace. Ofrece tres Actions:
+
+\begin{tabularx}{\linewidth}{@{}P{6.4cm}L@{}}
+\toprule
+\cod{/manipulation/pick} & Toma un objeto \\
+\cod{/manipulation/place} & Deja lo que lleva \\
+\cod{/manipulation/move_to_named_pose} & Va a una postura con nombre \\
+\bottomrule
+\end{tabularx}
+
+\begin{itemize}
+  \item No busca el objeto. Recibe su caja de DetectObjects.
+  \item No mueve la base ni la cabeza. Si no alcanza, lo dice, y el árbol decide acercarse.
+  \item No sabe qué tiene enfrente si la cámara no lo vio. \textbf{Para ella, lo que nadie ha visto está libre.}
+\end{itemize}
+
+Este último punto explica casi todo el diseño que sigue.
+
+\section{Pruébala en cinco minutos}
+
+Con la demo corriendo, primero una postura y luego una tarea completa:
+
+\begin{lstlisting}[language=consola]
+ros2 action send_goal /manipulation/move_to_named_pose \
+    justina_interfaces/action/MoveToNamedPose "{name: greet}"
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: carry_object}"
+\end{lstlisting}
+
+La segunda toma la coca de la mesa blanca y la deja en el escritorio. Mientras corre, mira qué lleva en cada mano:
+
+\begin{lstlisting}[language=consola]
+ros2 topic echo /manipulation/status
+\end{lstlisting}
+
+\section{El contrato}
+
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}L@{}}
+\toprule
+\textbf{Goal de \texttt{Pick}} & \textbf{Qué significa} \\
+\midrule
+\cod{object_id} & Qué es. Sólo para anotarlo \\
+\cod{object_pose}, \cod{object_size} & Su caja, de DetectObjects \\
+\cod{arm} & Qué brazo. \cod{ANY} empieza por el del lado del objeto \\
+\cod{may_open_arm} & Si el brazo puede abrirse hacia un lado \\
+\cod{leave_arm_out} & Terminar con el objeto levantado, sin doblar el brazo \\
+\bottomrule
+\end{tabularx}
+
+\cod{Place} recibe \cod{placements}, los lugares que propone PerceivePlacement, y \cod{arm}. Las tres Actions contestan lo mismo, un \cod{ManipulationOutcome}: el brazo que usó, un mensaje y un código.
+
+\begin{longtable}{@{}P{4.1cm}P{5.4cm}P{5.3cm}@{}}
+\toprule
+\textbf{\texttt{code}} & \textbf{Qué pasó} & \textbf{Qué hacer} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\cod{SUCCEEDED} (0) & Listo & \\
+\cod{NO_IK} (1) & No alcanza desde ahí & Mover la base \\
+\cod{PLAN_FAILED} (2) & Algo estorba. No se ha tomado nada & Mirar ese lado y dejar que abra el brazo \\
+\cod{GRASP_FAILED} (3) & La pinza cerró en el aire, o se le cayó & Volver a mirar y repetir \\
+\cod{ARM_BUSY} (4) & Ya se está moviendo, o ya lleva algo & Esperar, o soltar \\
+\cod{COLLISION} (5) & El robot ya toca algo & Echar la base hacia atrás \\
+\cod{TIMEOUT} (6) & Tardó demasiado & Ver el log de \cod{move_group} \\
+\cod{PREEMPTED} (7) & La cancelaron. El brazo se queda donde iba & Doblarlo antes de manejar \\
+\cod{NOT_FOLDED} (8) & Hizo su trabajo, pero no pudo doblar el brazo & Mirar ese lado y doblar \\
+\end{longtable}
+
+La columna de la derecha ya está escrita en los árboles. Esta Skill nunca se recupera sola con la base: sólo contesta.
+
+\section{Las poses con nombre}
+
+Son posturas fijas, en \archivo{src/justina_robot/justina_bringup/config/poses.yaml}. Todo lo que hace el brazo pasa por ellas:
+
+\begin{tabularx}{\linewidth}{@{}P{2.4cm}P{2.2cm}L@{}}
+\toprule
+\textbf{Pose} & \textbf{Torso} & \textbf{Para qué} \\
+\midrule
+\cod{navigate} & abajo & Manejar: brazos doblados enfrente \\
+\cod{carry} & 30 cm & La mano nivelada contra el cuerpo, con o sin objeto \\
+\cod{over_edge} & 30 cm & La mano nivelada sobre la orilla de la mesa \\
+\cod{raised} & abajo & Las manos en alto, con los brazos abiertos a los lados \\
+\cod{greet} & 30 cm & Sólo torso: hablar con alguien de pie \\
+\cod{ready} & 25 cm & Al encender \\
+\bottomrule
+\end{tabularx}
+
+El torso tarda 12~s de un extremo a otro. Por eso los árboles lo mueven mientras el robot maneja.
+
+\section{Las dos rutas para llegar a un objeto}
+\label{sec:rutas}
+
+Los brazos son cortos y la mesa estorba: si la mano sube desde abajo, pega con la orilla. Hay dos caminos para llegar, y \textbf{siempre se
+prueba primero el pegado al cuerpo}:
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.5cm, m/.style={bloque, minimum height=1.05cm, minimum width=2.7cm}]
+  \node[m] (n) {\texttt{navigate}\\ doblado};
+  \node[m, resalta, right=0.9cm of n, yshift=0.9cm] (c) {\texttt{carry}\\ contra el cuerpo};
+  \node[m, resalta, right=of c] (e) {\texttt{over\_edge}\\ sobre la orilla};
+  \node[m, right=0.9cm of n, yshift=-0.9cm, minimum width=5.9cm] (r) {\texttt{raised}\\ abierto hacia un lado, hasta 25 cm};
+  \node[m, right=7.6cm of n] (o) {frente al objeto,\\ a 7 cm};
+  \draw[flecha, very thick] (n.east) -- (c.west);
+  \draw[flecha, very thick] (c) -- (e);
+  \draw[flecha, very thick] (e.east) -- (o.west);
+  \draw[flecha, dashed] (n.east) -- (r.west);
+  \draw[flecha, dashed] (r.east) -- (o.west);
+  \node[dato, above=0.12cm of c.north east] {1. pegada al cuerpo (kCloseRoute)};
+  \node[dato, below=0.08cm of r] {2. abierta (kOpenRoute)};
+\end{tikzpicture}
+\end{center}
+
+\textbf{¿Por qué primero la pegada?} Porque todo el movimiento queda enfrente, donde la cámara ya vio. La abierta saca el codo hasta 25~cm hacia un lado que la
+cámara tal vez no ha visto, y ahí puede haber una pared o una persona. Por eso, antes de abrir, el robot \emph{mira ese lado}.
+
+\needspace{22\baselineskip}
+\subsection{Quién decide el orden}
+
+La Skill sabe hacer las dos, pero \textbf{no escoge}: el que escoge es el árbol, con \cod{may_open_arm}. Está en
+\archivo{src/justina_behavior/justina_executive/trees/subtrees/pick_looking.xml}, y simplificado dice:
+
+\begin{lstlisting}[language=XML]
+<Fallback>
+  <SubTree ID="PickBeside" arm="any" may_open_arm="false" .../>  <!-- 1. close -->
+  <Sequence>
+    <ScriptCondition code="code == 2"/>                          <!-- PLAN_FAILED -->
+    <SubTree ID="LookBeside" .../>                               <!-- look at that side -->
+    <SubTree ID="PickBeside" may_open_arm="true" .../>           <!-- 2. open -->
+  </Sequence>
+  ...
+</Fallback>
+\end{lstlisting}
+
+Funciona porque \cod{Pick} revisa el camino completo \textbf{antes de mover nada}. Si contesta \cod{PLAN_FAILED}, el brazo sigue doblado y se
+puede intentar otra cosa sin deshacer.
+
+\section{El viaje de un \texttt{Pick}}
+
+\begin{enumerate}
+  \item \textbf{Propone agarres.} Lo que mide más de 8~cm de alto se toma de frente; lo demás, desde arriba. Hasta 12~cm de ancho. Prueba varias
+    direcciones, con los dos brazos y con varias alturas del torso.
+  \item \textbf{Revisa cada uno, de principio a fin}, preguntándole a MoveIt: la ruta, la línea recta final y la bajada del torso. Se queda con el primero que tenga todo libre.
+  \item \textbf{Va.} Primero el torso arriba, con el brazo doblado; luego la ruta; abre la pinza; y sólo enfrente del objeto baja el torso.
+  \item \textbf{Avanza} 7~cm en línea recta y cierra.
+  \item \textbf{Comprueba.} Si los dedos cerraron por completo, no hay nada. Lo vuelve a comprobar al levantar.
+  \item \textbf{Levanta} 5~cm con el brazo y después con el torso.
+  \item \textbf{Regresa} por \cod{over_edge} y \cod{carry}. En las misiones usa \cod{leave_arm_out}: el robot da un paso atrás y dobla el brazo mientras maneja, que es más rápido.
+\end{enumerate}
+
+\cod{Place} es lo mismo al revés: contra el cuerpo, sobre la orilla, encima del lugar, y \emph{baja sólo el torso}, para que el objeto descienda derecho. Abre a 5~mm
+de la mesa y retira la mano hacia atrás. Nunca usa la ruta abierta.
+
+\subsection{Quién planea}
+
+El camino lo busca \textbf{MoveIt}, que corre en su propio proceso, \cod{move_group}. Usa dos planeadores:
+
+\begin{tabularx}{\linewidth}{@{}P{2.6cm}LL@{}}
+\toprule
+ & \textbf{Pilz (PTP)} & \textbf{OMPL} \\
+\midrule
+Cómo & Todas las articulaciones van directo a su destino & Busca un camino que esquive \\
+Ventaja & Siempre el mismo movimiento & Encuentra salidas raras \\
+Desventaja & Si algo estorba, no hay plan B & Puede inclinar el objeto \\
+Dónde & Ruta pegada y todo lo que lleva un objeto & Ruta abierta, y cuando no hay directo \\
+\bottomrule
+\end{tabularx}
+
+En el código es \cod{isDirect}: \cod{true} es Pilz.
+
+\section{Dónde vive y su ciclo de vida}
+
+\cod{/manipulation} es un nodo de C++ con ciclo de vida, en su propio proceso y sin GPU; casi siempre está \emph{hot}. Cada goal corre en un \textbf{hilo propio}
+(sección~\ref{sec:hilos}), así el código se lee como una receta, de arriba a abajo. Hace un goal a la vez, y a un segundo le contesta \cod{ARM_BUSY}.
+
+Al configurar lee \cod{poses.yaml} y revisa que estén \cod{navigate}, \cod{raised}, \cod{over_edge} y \cod{carry}. Al activar espera a \cod{move_group}, hasta 30~s.
+
+\section{Cómo le muevo}
+
+\subsection{Cambiar el orden de las rutas, o quitar una}
+
+Todo en \cod{pick_looking.xml}, sin tocar C++. Compila \cod{justina_executive}, para que se instale, y reinicia el ejecutivo.
+
+\begin{tabularx}{\linewidth}{@{}P{5.0cm}L@{}}
+\toprule
+\textbf{Quiero} & \textbf{Hago} \\
+\midrule
+Que nunca abra el brazo & Borra el primer \cod{Sequence}, el de \cod{code == 2} \\
+Que abra desde el principio & Pon \cod{may_open_arm="true"} en el primer \cod{PickBeside}, y antes una mirada a los dos lados \\
+Que elija el brazo izquierdo & \cod{arm="left"} en el primero \\
+\bottomrule
+\end{tabularx}
+
+\begin{cuidado}
+  Si abres primero sin mirar, MoveIt planea hacia un lado que nadie ha visto, y para él está libre. En Gazebo se ve bien; en el laboratorio es un golpe.
+\end{cuidado}
+
+\subsection{Mover por dónde pasa una ruta}
+
+Lo más simple es cambiar la pose. Por ejemplo, si la mano pasa muy cerca de la orilla, cambia \cod{over_edge}. Éstas son
+las tres articulaciones que cuentan; las demás se quedan como están, pero no las borres:
+
+\begin{lstlisting}[language=yaml]
+over_edge:
+  arm_right_controller:
+    arm_right_1_joint: 0.04     # shoulder
+    arm_right_4_joint: 1.55     # elbow
+    arm_right_6_joint: 0.0      # wrist
+\end{lstlisting}
+
+\begin{cuidado}[La mano nivelada]
+  En \cod{navigate}, \cod{carry} y \cod{over_edge}, las articulaciones 1, 4 y 6 suman 1.59. Eso mantiene la mano horizontal durante todo el camino, y un vaso no se tira. Si
+  cambias una, compensa con otra. Cambia los dos brazos.
+\end{cuidado}
+
+Estas poses las usan \cod{Pick}, \cod{Place} y los árboles. Después de cambiar una, prueba \cod{pick_object} \emph{y} \cod{carry_object}. Puedes empezar sin
+Gazebo, con un robot que obedece al instante:
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_bringup justina_bringup.launch.py hardware:=mock     # terminal 1
+ros2 launch justina_perception perception.launch.py                      # terminal 2
+ros2 launch justina_manipulation manipulation.launch.py                  # terminal 3
+ros2 action send_goal /manipulation/move_to_named_pose \
+    justina_interfaces/action/MoveToNamedPose "{name: over_edge, arm: {value: 1}}"
+\end{lstlisting}
+
+\subsection{Agregar un punto a una ruta}
+
+Las rutas son dos listas, en \archivo{src/justina_capabilities/justina_manipulation/src/pick.cpp}:
+
+\begin{lstlisting}[language=C++]
+const Route Pick::kCloseRoute{.poses = {kCarryPose, kEdgePose}, .isDirect = true};
+const Route Pick::kOpenRoute{.poses = {kRaisedPose}, .isDirect = false};
+\end{lstlisting}
+
+Para que la pegada pase por una pose nueva, \cod{high_edge}:
+
+\begin{enumerate}
+  \item Escríbela en \cod{poses.yaml}, con los dos brazos y el torso.
+  \item Dale nombre en \cod{arm_motions.hpp}, junto a las otras: \cod{inline constexpr auto kHighPose = "high_edge";}
+  \item Agrégala a la lista, en orden: \texttt{\{kCarryPose, kHighPose, kEdgePose\}}.
+  \item Agrega su nombre a la revisión de \cod{on_configure}, en \cod{manipulation_server.cpp}. Así, si falta en el YAML, lo dice al arrancar y no a medio movimiento.
+\end{enumerate}
+
+\cod{Pick} usa la lista tanto para revisar como para moverse, así que no hay nada más que cambiar ahí. El regreso y \cod{Place} tienen sus propias listas: en \cod{carry()}, y al principio
+de \cod{place.cpp}.
+
+\subsection{Agregar una tercera ruta}
+
+Supongamos una ruta alta, pegada al cuerpo, que quieres probar cuando la primera no pasa y \emph{antes} de abrir el brazo:
+
+\textbf{1.} Haz los pasos 1, 2 y 4 de arriba, y declara la ruta junto a las otras dos (en \cod{pick.hpp} y en \cod{pick.cpp}):
+
+\begin{lstlisting}[language=C++]
+const Route Pick::kHighRoute{.poses = {kCarryPose, kHighPose}, .isDirect = true};
+\end{lstlisting}
+
+\needspace{20\baselineskip}
+\textbf{2.} Hoy \cod{run()} escoge una ruta al principio y la usa hasta el final. Pasa su contenido a una función \cod{tryRoute()} que reciba la ruta, y que \cod{run()} las recorra:
+
+\begin{lstlisting}[language=C++]
+ManipulationOutcome Pick::run(/* the same arguments */)
+{
+  if (mayOpenArm) {
+    return tryRoute(kOpenRoute, /* the same arguments */);
+  }
+  ManipulationOutcome outcome;
+  for (const Route & route : {kCloseRoute, kHighRoute}) {  // best first
+    outcome = tryRoute(route, /* the same arguments */);
+    if (outcome.code != ManipulationOutcome::PLAN_FAILED) {
+      break;  // done, or another route would not help
+    }
+  }
+  return outcome;
+}
+\end{lstlisting}
+
+\textbf{3.} Compila y corre las pruebas de \cod{justina_manipulation}; agrega una en \cod{test_pick.cpp}.
+
+El árbol no cambia: sigue pidiendo «sin abrir», y ahora eso significa dos rutas. El costo es tiempo, porque revisar otra ruta le pregunta a MoveIt otra vez por todos los agarres.
+
+\begin{idea}[¿En el árbol o en el código?]
+  Si hace falta \emph{mirar} o \emph{mover la base} entre un intento y otro, el orden va en el árbol. Si sólo es otro camino con el brazo, va en \cod{Pick}.
+\end{idea}
+
+Este ejemplo es un boceto para entender dónde va cada cosa. No está en el repositorio ni se ha probado en el robot.
+
+\subsection{Agregar una pose para otra cosa}
+
+Una pose nueva en \cod{poses.yaml}, con todas las articulaciones de lo que mueve, ya funciona con \cod{MoveToNamedPose}, sin tocar código:
+
+\begin{lstlisting}[language=XML]
+<MoveToNamedPose pose="wave"/>
+\end{lstlisting}
+
+Debe mover \emph{un} grupo (el torso o un brazo) o los tres. Con dos, el nodo no se configura.
+
+\subsection{Velocidad y paciencia}
+
+\begin{tabularx}{\linewidth}{@{}P{4.0cm}P{1.8cm}L@{}}
+\toprule
+\textbf{Parámetro} & \textbf{Hoy} & \textbf{Para qué} \\
+\midrule
+\cod{velocity_scaling} & 1.0 & Baja la velocidad de todo. 0.3 para probar algo nuevo \\
+\cod{planning_time_s} & 2.0 & Cuánto piensa MoveIt, a lo más, en cada plan \\
+\cod{motion_timeout_s} & 40 & Cuánto espera a que termine un movimiento \\
+\bottomrule
+\end{tabularx}
+
+Están en \archivo{src/justina_capabilities/justina_manipulation/config/manipulation.yaml}. El límite de cada motor está en
+\archivo{src/justina_robot/justina_moveit_config/config/joint_limits.yaml}. Con un objeto en la mano todo va al 40~\% (\cod{kCarrySpeed}).
+
+\subsection{Las medidas de la pinza y del agarre}
+
+\begin{tabularx}{\linewidth}{@{}P{4.4cm}P{1.8cm}L@{}}
+\toprule
+\textbf{Constante} & \textbf{Hoy} & \textbf{Qué cambia} \\
+\midrule
+\cod{kMaxWidth} & 12 cm & Lo más ancho que intenta \\
+\cod{kTallHeight} & 8 cm & Desde qué altura se toma de frente \\
+\cod{kHighestHold} & 7 cm & Qué tan arriba de la mesa lo agarra \\
+\cod{kDrop} & 5 mm & Desde qué altura suelta \\
+\cod{kApproach} & 7 cm & La línea recta final \\
+\cod{kLift} & 5 cm & Cuánto lo levanta \\
+\bottomrule
+\end{tabularx}
+
+Las cuatro primeras están en \cod{grasp_planner.cpp}, y las otras dos en \cod{arm_motions.hpp}. Vienen de medir la pinza: cámbialas si cambia la pinza, no para arreglar un agarre.
+
+\section{Cuando falla}
+
+En el log, \cod{Pick} dice qué brazo escogió y las dos alturas del torso. Si falla, dice el código y por qué.
+
+\begin{longtable}{@{}P{5.6cm}P{9.4cm}@{}}
+\toprule
+\textbf{Qué ves} & \textbf{Qué revisar} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\cod{no free arm can hold the object} & Está a más de 35~cm de la orilla, o el robot quedó lejos. Revisa \cod{nav_poses} y \cod{surface} en la arena \\
+\cod{the arm cannot get there close to the body} & Es normal: el árbol mirará al lado y abrirá el brazo \\
+\cod{the robot already touches something} & Una mano toca la mesa. En RViz, mira los cubos de MoveIt alrededor del brazo \\
+\cod{the gripper closed on nothing} & La caja estaba corrida, u objeto de menos de 3~cm. Mira la foto de DetectObjects \\
+\cod{no direct way to ...: looking for another} & Algo estorbó el regreso y OMPL buscó otro camino. El objeto pudo inclinarse \\
+\cod{move_group is not running} & MoveIt no arrancó, o tardó más de 30~s \\
+\cod{Goal rejected: poses.yaml has no pose} & La pose no existe para ese brazo, o no has compilado \cod{justina_bringup} \\
+MoveIt esquiva algo que ya no está & Es lo último que vio la cámara. Que la cabeza mire ahí otra vez \\
+Tarda mucho en decidir & Revisa muchos agarres antes de moverse. Entre más lejos o más lleno, más tarda \\
+\end{longtable}
+
+Para quitarle el objeto de la mano, abre la pinza:
+
+\begin{lstlisting}[language=consola]
+ros2 action send_goal /gripper_left_controller/gripper_cmd \
+    control_msgs/action/ParallelGripperCommand \
+    "{command: {name: [gripper_left_left_finger_joint], position: [0.6]}}"
+\end{lstlisting}
+
+\section{Ejercicios}
+
+\begin{enumerate}
+  \item Corre \cod{pick_object} y anota en el log qué brazo y qué alturas usó. Mueve la lata al otro lado de la mesa y repite.
+  \item Quita la ruta abierta en \cod{pick_looking.xml}. Pon una caja que estorbe la pegada. ¿Qué dice Justina?
+  \item Crea la pose \cod{wave}, con un brazo arriba, y úsala en una misión que salude.
+\end{enumerate}
+
+\section{Mapa de archivos}
+
+\begin{longtable}{@{}P{9.2cm}P{5.8cm}@{}}
+\toprule
+\textbf{Archivo} & \textbf{Qué tiene} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{2}{@{}l}{\emph{Lo que normalmente se mueve}} \\
+\archivo{src/justina_robot/justina_bringup/config/poses.yaml} & Las poses \\
+\archivo{src/justina_behavior/justina_executive/trees/subtrees/pick_looking.xml} & El orden de las rutas \\
+\archivo{src/justina_behavior/justina_executive/trees/subtrees/put_down.xml} & Cómo se deja un objeto \\
+\archivo{src/justina_capabilities/justina_manipulation/config/manipulation.yaml} & Los parámetros \\
+\multicolumn{2}{@{}l}{\emph{Lo que se lee para entender}} \\
+\archivo{src/justina_capabilities/justina_manipulation/src/pick.cpp} & Las rutas y la receta de tomar \\
+\archivo{src/justina_capabilities/justina_manipulation/src/place.cpp} & La receta de dejar \\
+\archivo{src/justina_capabilities/justina_manipulation/src/grasp_planner.cpp} & De dónde agarrar \\
+\archivo{src/justina_capabilities/justina_manipulation/src/arm_motions.cpp} & Los movimientos que comparten \\
+\archivo{src/justina_capabilities/justina_manipulation/src/arm_controller.cpp} & Hablar con MoveIt \\
+\archivo{src/justina_capabilities/justina_manipulation/src/scene_editor.cpp} & Lo que MoveIt cree que hay alrededor \\
+\end{longtable}

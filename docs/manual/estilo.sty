@@ -87,6 +87,10 @@
   flecha/.style={-{Stealth[length=2mm]}, thick, draw=jgris},
 }
 
+% Índice: hasta las secciones, con lugar para números como 10.11.
+\setcounter{tocdepth}{1}
+\renewcommand*{\l@section}{\@dottedtocline{1}{1.5em}{2.9em}}
+
 % Un título nunca se queda solo al final de la página.
 \RequirePackage{needspace}
 \AddToHook{cmd/section/before}{\needspace{7\baselineskip}}

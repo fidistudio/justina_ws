@@ -1,0 +1,271 @@
+\chapter{Navegación: llegar sin chocar}
+\label{cap:navegacion}
+
+\section{Qué hace, y qué no}
+
+Recibe una pose del mapa y lleva la base hasta ahí, esquivando lo que encuentre. La mayor parte no la escribimos nosotros: es
+\textbf{Nav2}, el sistema de navegación de ROS~2. Lo nuestro es la configuración y tres nodos que lo adaptan a un robot
+alto, con torso y brazos.
+
+\begin{itemize}
+  \item No sabe nombres. «La cocina» se vuelve una pose en la base de conocimientos (capítulo~\ref{cap:conocimiento}).
+  \item No mueve la cabeza, los brazos ni el torso. Los pide el subárbol \cod{Navigate}.
+  \item No es una Skill nuestra: no está en el \cod{SkillRegistry} y siempre está activa.
+\end{itemize}
+
+\section{Pruébala en cinco minutos}
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_navigation navigation.launch.py       # terminal 1
+rviz2 -d src/justina_capabilities/justina_navigation/rviz/navDebug.rviz \
+    --ros-args -p use_sim_time:=true                       # terminal 2
+\end{lstlisting}
+
+En RViz, primero \textbf{2D Pose Estimate} para decirle dónde está. Después manda un goal al centro del cuarto:
+
+\begin{lstlisting}[language=consola]
+ros2 action send_goal --feedback /navigate_to_pose nav2_msgs/action/NavigateToPose \
+    "{pose: {header: {frame_id: map}, pose: {position: {x: -2.0, y: 0.0},
+      orientation: {w: 1.0}}}}"
+\end{lstlisting}
+
+El feedback dice cuántos metros faltan. Mira en RViz el plan, y cómo cambia si pones algo en medio en Gazebo.
+
+\section{Las tres preguntas de navegar}
+
+\begin{tabularx}{\linewidth}{@{}P{3.8cm}P{4.2cm}L@{}}
+\toprule
+\textbf{Pregunta} & \textbf{Quién contesta} & \textbf{Cómo} \\
+\midrule
+¿Dónde estoy? & \cod{amcl} & Compara lo que ve el láser con el mapa \\
+¿Por dónde voy? & \cod{planner_server} & Busca una ruta en el mapa, con NavFn \\
+¿Cómo me muevo ahora? & \cod{controller_server} & Veinte veces por segundo escoge una velocidad, con MPPI \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Los costmaps: el mapa de lo que estorba}
+
+La ruta y el movimiento se calculan sobre un \emph{costmap}: una cuadrícula de 5~cm donde cada celda dice qué tan malo es pisarla. Hay
+dos, el global, de todo el mapa, y el local, de 3~×~3~m alrededor del robot. Se arman por capas:
+
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}L@{}}
+\toprule
+\cod{static_layer} & Las paredes del mapa guardado (sólo el global) \\
+\cod{obstacle_layer} & Lo que ve el láser ahora, a 20~cm del piso \\
+\cod{voxel_layer} & Lo que ve la cámara de la cabeza, de 8~cm a 1.6~m \\
+\cod{inflation_layer} & Un margen alrededor de todo lo anterior \\
+\bottomrule
+\end{tabularx}
+
+\begin{idea}[Por qué hace falta la cámara]
+  El láser ve un solo plano. De una mesa sólo ve las patas, y entre las patas parece haber paso. La cámara ve la tabla.
+  Por eso al manejar la cabeza mira el camino: lo que no mira, no lo ve.
+\end{idea}
+
+\section{El viaje de una velocidad}
+
+La velocidad que calcula Nav2 no va directo a las llantas. Pasa por varios filtros:
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.55cm, m/.style={bloque, minimum height=1.35cm, text width=2.9cm}]
+  \node[m] (a) {\texttt{controller\_server}\\ qué velocidad};
+  \node[m, right=of a] (b) {\texttt{velocity\_smoother}\\ sin jalones};
+  \node[m, resalta, right=of b] (c) {\texttt{collision\_monitor}\\ frena si va a chocar};
+  \node[m, right=of c] (d) {\texttt{twist\_mux}\\ quién manda};
+  \node[bloque, below=0.8cm of d, text width=2.9cm] (e) {\texttt{/base/cmd\_vel}\\ la base};
+  \node[bloque, below=0.8cm of a, text width=2.9cm] (s) {\texttt{stability\_guard}\\ velocidad máxima};
+  \node[bloque, below=0.8cm of c, text width=2.9cm] (t) {\texttt{/teleop/cmd\_vel}\\ una persona};
+  \foreach \x/\y in {a/b,b/c,c/d,d/e} \draw[flecha] (\x) -- (\y);
+  \draw[flecha] (s) -- (a);
+  \draw[flecha] (t.east) -- (d.south west);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item \cod{velocity_smoother} limita la aceleración. Es lo que evita que un robot alto se vaya de boca.
+  \item \cod{collision_monitor} no planea nada: si a esa velocidad chocaría en menos de 1.2~s, la baja. Es la última
+    defensa, y no depende de que el plan sea bueno.
+  \item \cod{twist_mux} escoge entre Nav2 y una persona con el teclado; la persona gana. El paro de emergencia les gana a los dos.
+\end{itemize}
+
+\section{Nuestros tres nodos}
+
+\subsection{\texttt{points\_filter}: la nube sin el robot}
+
+Justina se ve sus propios brazos, y para la cámara son un obstáculo pegado a ella. Este nodo borra de la nube lo que es
+el robot, y lo que lleva en la mano, y publica el resto en \cod{/perception/points_filtered}. También la hace más chica: usa uno
+de cada 4 pixeles por renglón y por columna.
+
+\subsection{\texttt{stability\_guard}: lento con el torso arriba}
+
+Con el torso arriba el robot se ladea más fácil. Este nodo lee la altura \emph{real} del torso y le pone un tope de velocidad a Nav2:
+
+\begin{center}
+\begin{tikzpicture}[xscale=20, yscale=0.03]
+  \draw[flecha] (0,0) -- (0.36,0) node[right] {torso [m]};
+  \draw[flecha] (0,0) -- (0,118) node[above] {\% de la velocidad};
+  \draw[very thick, jazul] (0,100) -- (0.15,60) -- (0.30,35) -- (0.34,35);
+  \foreach \x/\y in {0/100,0.15/60,0.30/35} {\fill[jnaranja] (\x,\y) ellipse (0.004 and 2.7); }
+  \node[right] at (0.005,106) {100};
+  \node[right] at (0.155,66) {60};
+  \node[above] at (0.30,38) {35};
+  \foreach \x in {0.15,0.30} \draw (\x,2) -- (\x,-2) node[below] {\x};
+  \draw[very thick, jgris, dashed] (0,70) -- (0.15,42) -- (0.30,24.5) -- (0.34,24.5);
+  \node[jgris, right] at (0.345,20) {\small con un objeto};
+\end{tikzpicture}
+\end{center}
+
+Con un objeto en la mano multiplica por 0.7. Por ejemplo, con el torso a 15~cm y la coca en la mano queda en 42~\%: de los
+0.4~m/s máximos, 0.17. No depende de que el árbol se acuerde de nada, y mientras no sabe la altura usa el tope más lento.
+
+\subsection{\texttt{camera\_guard}: si se cae la cámara}
+
+Si la nube deja de llegar un segundo, \cod{collision_monitor} detiene al robot. A los 7~s, este nodo decide seguir: apaga el freno de la
+cámara, limita la velocidad a 35~\% y Justina avisa que no ve bien. Cuando la nube regresa, todo vuelve a lo normal. El láser no
+tiene plan B: sin láser no se mueve.
+
+\section{Dónde vive y su ciclo de vida}
+
+Diez nodos y su administrador corren en un solo proceso, el contenedor \cod{navigation}, como componentes de C++
+(sección~\ref{sec:procesos}). Un \cod{lifecycle_manager} los sube en orden y los vigila: si uno se cae, baja a todos. Cuando
+termina dice \cod{Managed nodes are active}, y hasta entonces no hay navegación.
+
+\cod{points_filter} corre aparte. Si falla, el robot sigue, despacio.
+
+\section{Cómo la usan los árboles}
+
+Nadie usa Nav2 directamente. Se usa el subárbol \archivo{src/justina_behavior/justina_executive/trees/subtrees/navigate.xml}:
+
+\begin{lstlisting}[language=XML]
+<SubTree ID="Navigate" goal="{goal}"/>
+\end{lstlisting}
+
+Hace tres cosas a la vez: maneja, pone los brazos y el torso en la pose \cod{navigate}, y mira el camino. Sólo la primera decide si
+sale bien. Si ya tienes un nombre y no una pose, \cod{GoToPlace} lo resuelve y además lo dice.
+
+\begin{cuidado}
+  \cod{NavigateTo} es el nodo simple, sin cabeza ni brazos. Si lo pones solo en un árbol, Justina puede manejar con los brazos
+  abiertos y mirando al techo.
+\end{cuidado}
+
+\section{Cómo le muevo}
+
+Casi todo está en \archivo{src/justina_capabilities/justina_navigation/config/nav2.yaml}. Después de cambiarlo, compila
+\cod{justina_navigation} y reinicia.
+
+\subsection{Hacer un mapa}
+
+Una vez por sede, manejando a mano:
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_navigation mapping.launch.py
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args \
+    -r cmd_vel:=/teleop/cmd_vel -p stamped:=true       # another terminal
+ros2 run justina_navigation save_map mi_sede           # when it looks complete
+\end{lstlisting}
+
+Consejos: maneja despacio, sobre todo al girar; regresa a donde empezaste, para que el mapa se cierre; y no camines
+frente al láser. Se guarda en \cod{maps/mi_sede/}, y se usa con \cod{venue:=mi_sede}. El origen es donde arrancó el robot.
+
+Después hay que escribir la arena de esa sede, porque las poses son de este mapa.
+
+\subsection{Que vaya más rápido o más lento}
+
+La velocidad está en \textbf{dos lugares que tienen que coincidir}, y uno más si también gira:
+
+\begin{tabularx}{\linewidth}{@{}P{6.2cm}P{2.6cm}L@{}}
+\toprule
+\textbf{Parámetro} & \textbf{Hoy} & \textbf{Qué es} \\
+\midrule
+\cod{vx_max}, en \cod{FollowPath} & 0.4 m/s & Lo más rápido que planea \\
+\cod{max_velocity}, en \cod{velocity_smoother} & [0.4, 0.4, 1.0] & Lo más rápido que deja pasar: x, y, giro \\
+\cod{rotate_to_heading_angular_vel} & 0.6 rad/s & Giros en su lugar \\
+\cod{max_accel}, \cod{max_decel} & 0.5, $-0.8$ & Qué tan brusco acelera y frena \\
+\bottomrule
+\end{tabularx}
+
+\begin{cuidado}[En el robot real, poco a poco]
+  Estos números, y la curva de \cod{stability_guard}, son conservadores y todavía no se miden en el robot. Súbelos en pasos chicos, con el torso
+  abajo, y con alguien en el paro de emergencia.
+\end{cuidado}
+
+\subsection{Qué tan cerca pasa de las cosas}
+
+\begin{tabularx}{\linewidth}{@{}P{4.4cm}P{1.5cm}L@{}}
+\toprule
+\textbf{Parámetro} & \textbf{Hoy} & \textbf{Para qué} \\
+\midrule
+\cod{robot_radius} & 0.27 m & El tamaño del robot. No lo bajes para que quepa: chocará \\
+\cod{inflation_radius} & 0.55 m & Hasta dónde llega el margen \\
+\cod{cost_scaling_factor} & 3.0 & Más alto: el margen se desvanece antes, y pasa más cerca \\
+\bottomrule
+\end{tabularx}
+
+Si no pasa por una puerta, sube \cod{cost_scaling_factor} o baja \cod{inflation_radius}, en los dos costmaps.
+
+\subsection{Qué tan exacto llega}
+
+\cod{xy_goal_tolerance} (5~cm) y \cod{yaw_goal_tolerance} (0.15~rad, unos 9 grados). Los brazos son cortos, y con 8~cm de más ya no
+alcanzan una mesa: no la subas sin probar \cod{pick_object}.
+
+\subsection{Cambiar la curva del torso}
+
+\begin{lstlisting}[language=yaml]
+stability_guard:
+  ros__parameters:
+    torso_height_points: [0.00, 0.15, 0.30]    # m, growing
+    speed_percent_points: [100.0, 60.0, 35.0]  # one for each height
+    carrying_object_percent: 70.0
+\end{lstlisting}
+
+Entre dos puntos va en línea recta. Puedes poner más puntos, siempre la misma cantidad en las dos listas.
+
+\subsection{Cambiar el algoritmo}
+
+En Nav2 son \emph{plugins}: NavFn y MPPI se cambian por otros escribiendo su nombre en \cod{plugin}. No lo hagas para arreglar un
+síntoma: casi siempre es un parámetro, o el mapa.
+
+\section{Cuando falla}
+
+\begin{longtable}{@{}P{5.0cm}P{10.0cm}@{}}
+\toprule
+\textbf{Qué ves} & \textbf{Qué revisar} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+El láser no coincide con las paredes & No sabe dónde está: \textbf{2D Pose Estimate} \\
+Choca o pasa muy pegado, y dice que todo está bien & Que haya cargado \cod{nav2.yaml}: \cod{ros2 param get /local_costmap/local_costmap robot_radius} debe decir 0.27 \\
+No encuentra ruta & Mira el costmap global. Tal vez el goal cae en el margen de un mueble, o quedó marcado algo que ya no está \\
+Se detiene sin nada enfrente & Lo frena \cod{collision_monitor}. Mira \cod{/collision_monitor_state} y la nube \cod{/perception/points_filtered} \\
+Un obstáculo que ya no está & La cámara sólo borra lo que vuelve a mirar. Que la cabeza mire ahí \\
+Va muy lento siempre & ¿El torso está arriba? ¿\cod{/navigation/laser_only} está en \cod{true}? \\
+Va y viene al llegar & La tolerancia es muy chica para lo bien que se localiza \\
+Nunca dice \cod{Managed nodes are active} & Un nodo no se configuró. Busca el primer error; muchas veces es el mapa, que no existe \\
+\end{longtable}
+
+\section{Ejercicios}
+
+\begin{enumerate}
+  \item Pon una caja en el camino en Gazebo a media navegación. ¿Qué costmap la muestra primero?
+  \item Sube el torso con la pose \cod{greet} y mira \cod{ros2 topic echo /speed_limit}. ¿Coincide con la curva?
+  \item Haz un mapa del mundo \cod{biorobotics_lab} y compáralo con el guardado. ¿Dónde quedó el origen?
+\end{enumerate}
+
+\section{Mapa de archivos}
+
+\begin{longtable}{@{}P{9.0cm}P{6.0cm}@{}}
+\toprule
+\textbf{Archivo} & \textbf{Qué tiene} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\archivo{src/justina_capabilities/justina_navigation/config/nav2.yaml} & Todo Nav2 y nuestros dos vigilantes \\
+\archivo{src/justina_capabilities/justina_navigation/config/slam_toolbox.yaml} & Cómo se hace el mapa \\
+\archivo{src/justina_capabilities/justina_navigation/launch/navigation.launch.py} & Los nodos y su orden \\
+\archivo{src/justina_capabilities/justina_navigation/src/stability_guard.cpp} & El tope por la altura del torso \\
+\archivo{src/justina_capabilities/justina_navigation/src/camera_guard.cpp} & El plan B sin cámara \\
+\archivo{src/justina_capabilities/justina_perception/src/points_filter.cpp} & La nube sin el robot \\
+\archivo{src/justina_behavior/justina_executive/trees/subtrees/navigate.xml} & Cómo la usan los árboles \\
+\end{longtable}

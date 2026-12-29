@@ -1,0 +1,269 @@
+\chapter{Ver objetos y superficies}
+\label{cap:objetos}
+
+Aquí hay dos Skills. \textbf{DetectObjects} contesta «¿dónde está la coca?», y \textbf{PerceivePlacement}, «¿dónde cabe?». Van
+juntas porque comparten la cámara y el modelo.
+
+\section{Qué hacen, y qué no}
+
+\begin{itemize}
+  \item Las dos contestan con posiciones \textbf{en el mapa}, no en la imagen. Por eso sirven para manejar y para mover el brazo.
+  \item No mueven la cabeza. Ven lo que Gaze esté apuntando en ese momento.
+  \item No recuerdan. Quien anota dónde quedó algo es la Task, en la base de conocimientos.
+  \item No aprenden objetos solas. Sólo ven los de la lista con la que se exportó el modelo.
+\end{itemize}
+
+\section{Pruébalas en cinco minutos}
+
+Necesitas el modelo, \cod{models/detector.onnx}. Si no lo tienes, ve a la sección~\ref{sec:exportar}. Lo más fácil es una misión:
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_executive demo.launch.py
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: find_object}"
+\end{lstlisting}
+
+Va a la mesa blanca, encuentra la coca y la mira. Al terminar, el panel \emph{Perception result} de \cod{navDebug.rviz} muestra la foto con lo que vio:
+en gris todo lo que detectó, y en verde lo que eligió.
+
+Con Gazebo, Gaze y la base de conocimientos ya corriendo, también puedes pedírselo directo:
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_vision vision.launch.py use_sim_time:=true
+ros2 action send_goal /perception/detect_objects \
+    justina_interfaces/action/DetectObjects "{queries: [drinks], want_attributes: true}"
+ros2 action send_goal /perception/perceive_placement \
+    justina_interfaces/action/PerceivePlacement "{mode: 1, category: drinks}"
+\end{lstlisting}
+
+\section{DetectObjects: el contrato}
+
+\begin{tabularx}{\linewidth}{@{}P{3.4cm}L@{}}
+\toprule
+\textbf{Goal} & \textbf{Qué significa} \\
+\midrule
+\cod{queries} & Qué buscar: identificadores, nombres, alias o categorías. Vacío es todo. \\
+\cod{mode} & \cod{ONCE} (0) contesta y termina; \cod{WATCH} (1) informa cada imagen hasta que la cancelen. \\
+\cod{want_attributes} & Agrega el color. \\
+\cod{max_results} & Cuántos, a lo más. 0 es todos. \\
+\cod{location_id} & Todavía no hace nada: busca en toda la imagen. \\
+\bottomrule
+\end{tabularx}
+
+El result trae \cod{detections}, la más segura primero. Cada una tiene qué es, su confianza, y una caja en el mapa: centro, tamaño y giro. Si
+llega otro goal, reemplaza al actual.
+
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}L@{}}
+\toprule
+\textbf{\texttt{code}} & \textbf{Qué pasó} \\
+\midrule
+\cod{OK} (0) & Encontró al menos uno. \\
+\cod{NOT_FOUND} (1) & Miró 3 imágenes y no estaba. \\
+\cod{UNAVAILABLE} (2) & No hay imagen, no sabe dónde está la cámara, o el modelo no conoce nada de lo pedido. \\
+\bottomrule
+\end{tabularx}
+
+\section{De un pixel a un punto del mapa}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.45cm, m/.style={bloque, minimum height=1.7cm, text width=2.75cm}]
+  \node[m] (a) {\textbf{Imagen}\\ color y profundidad del mismo instante};
+  \node[m, resalta, right=of a] (b) {\textbf{YOLOE}\\ qué objeto y qué pixeles};
+  \node[m, right=of b] (c) {\textbf{Profundidad}\\ a qué distancia está cada pixel};
+  \node[m, right=of c] (d) {\textbf{TF}\\ de la cámara al mapa};
+  \foreach \x/\y in {a/b,b/c,c/d} \draw[flecha] (\x) -- (\y);
+\end{tikzpicture}
+\end{center}
+
+\begin{enumerate}
+  \item \textbf{La imagen.} Sólo usa imágenes tomadas \emph{después} de recibir el goal. Así nunca contesta con lo que vio antes de girar la cabeza.
+  \item \textbf{YOLOE} marca qué pixeles son de cada objeto, no sólo un rectángulo.
+  \item \textbf{La profundidad} de esos pixeles da puntos en 3D. Se tiran los del borde, donde la cámara mezcla el objeto con el fondo.
+  \item \textbf{TF} dice dónde estaba la cámara \emph{en el instante de la foto}, y con eso los puntos pasan al mapa.
+  \item Una caja que los encierra es la respuesta.
+\end{enumerate}
+
+\begin{cuidado}[La caja es de lo que se ve]
+  La cámara no ve por atrás. Mirando hacia abajo, unos 45 grados, la caja es casi el objeto completo. De frente, sólo es la cara de
+  enfrente, y queda demasiado delgada. Por eso los árboles miran las mesas desde cerca antes de tomar algo.
+\end{cuidado}
+
+El vidrio y el plástico brillante no dan profundidad. Entonces usa la de aquello en lo que está parado.
+
+\section{PerceivePlacement: el contrato}
+
+\begin{tabularx}{\linewidth}{@{}P{4.6cm}L@{}}
+\toprule
+\textbf{Modo} & \textbf{Qué busca} \\
+\midrule
+\cod{FREE_SPACE} (0) & Un lugar libre en la superficie con más espacio, de preferencia enfrente \\
+\cod{NEXT_TO_CATEGORY} (1) & Junto a los objetos de \cod{category}. Si no hay lugar, donde sea \\
+\cod{FREE_SEAT} (2) & Un asiento vacío, con respaldo o brazos \\
+3 a 6 & Falta: desayuno, lavavajillas, apilar y meter en un recipiente \\
+\bottomrule
+\end{tabularx}
+
+Además recibe \cod{footprint}, el tamaño de lo que quieres dejar (vacío es una lata), y \cod{arm}, para buscar enfrente de ese
+hombro. Contesta hasta 5 poses, la mejor primero, a la altura de la superficie. Se dan varias para que Manipulación use la primera que alcance.
+
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}L@{}}
+\toprule
+\textbf{\texttt{code}} & \textbf{Qué pasó} \\
+\midrule
+\cod{OK} (0) & Hay al menos un lugar \\
+\cod{NO_SURFACE} (1) & No ve ninguna superficie: seguramente mira a otro lado \\
+\cod{NO_SPACE} (2) & Hay mesa, pero está llena \\
+\cod{UNAVAILABLE} (3) & Sin imagen, o un modo que falta \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Cómo sabe qué está libre}
+
+Casi todo es geometría, sin redes neuronales:
+
+\begin{enumerate}
+  \item Cuenta cuántos puntos hay a cada altura. Una mesa pone miles a la misma altura, y se nota como un pico.
+  \item Mira esa superficie desde arriba, como una cuadrícula de 2~cm.
+  \item Marca como ocupado lo que sobresale, y también lo que el detector reconoció. Un cuchillo es tan plano como la mesa: la geometría no lo ve.
+  \item Busca un círculo donde quepa el objeto, con 2~cm de sobra.
+\end{enumerate}
+
+\begin{idea}
+  Una celda está libre sólo si la cámara la \emph{vio} vacía. Lo que tapa una caja no cuenta como libre, porque nadie sabe qué hay ahí.
+\end{idea}
+
+\section{Dónde viven y su ciclo de vida}
+
+El proceso \cod{perception_skills} tiene cinco nodos: las tres Skills de visión y dos piezas compartidas.
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.6cm]
+  \node[bloque, minimum width=3.6cm] (s) {\texttt{rgbd\_source}\\ recibe la cámara una vez};
+  \node[bloque, minimum width=3.6cm, below=1.5cm of s] (d) {\texttt{detector}\\ carga el modelo una vez};
+  \node[resalta, minimum width=4.0cm, right=3cm of s, yshift=0.5cm] (p) {\texttt{perceive\_people}};
+  \node[resalta, minimum width=4.0cm, below=of p] (o) {\texttt{detect\_objects}};
+  \node[resalta, minimum width=4.0cm, below=of o] (l) {\texttt{perceive\_placement}};
+  \foreach \x in {p,o,l} \draw[flecha] (s.east) -- (\x.west);
+  \draw[flecha, jnaranja] (d.east) -- (o.west);
+  \draw[flecha, jnaranja] (d.east) -- (l.west);
+  \begin{scope}[on background layer]
+    \node[proceso, fit=(s)(d)(p)(o)(l), label={[text=jgris]above:proceso \texttt{perception\_skills}}] {};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+
+La cámara manda unos 30~MB por segundo. Recibirlos tres veces en Python sería tirar procesador, así que se reciben una, y sólo mientras alguna
+Skill está Active. El detector igual: se carga cuando la primera Skill lo pide y se suelta cuando la última termina. Por eso en \cod{executive.yaml} las dos dicen
+\cod{model: object_detector}, y su VRAM se cuenta una vez.
+
+\section{Cómo le muevo}
+
+\subsection{Enseñarle un objeto nuevo}
+\label{sec:exportar}
+
+No se entrena nada. A YOLOE se le dice \emph{con palabras} qué buscar, y esas palabras quedan fijas al exportar.
+
+\textbf{1.} Agrega el objeto en la arena, con su \cod{detector_phrase} (capítulo~\ref{cap:conocimiento}).
+
+\textbf{2.} Exporta, en una computadora con internet y \emph{fuera} de Docker. La primera vez instala unos 6~GB:
+
+\begin{lstlisting}[language=consola]
+python3 -m venv ~/yoloe
+~/yoloe/bin/pip install ultralytics pyyaml onnx onnxslim \
+    git+https://github.com/ultralytics/CLIP.git
+~/yoloe/bin/python src/justina_capabilities/justina_vision/tools/export_detector.py \
+    src/justina_knowledge/config/arenas/biorobotics_lab.yaml --output models/detector.onnx
+\end{lstlisting}
+
+Al final escribe cada objeto con la frase que usó.
+
+\textbf{3.} Reinicia la visión y prueba con \cod{find_object} o con el goal directo.
+
+\textbf{4.} Si no lo ve, cambia la frase, no el modelo. Describe color, forma y material: \cod{red soda can}, \cod{water bottle}.
+
+\subsection{Ve cosas que no son, o no ve las que sí}
+
+En \archivo{src/justina_capabilities/justina_vision/config/vision.yaml}:
+
+\begin{tabularx}{\linewidth}{@{}P{6.0cm}P{1.4cm}L@{}}
+\toprule
+\textbf{Parámetro} & \textbf{Hoy} & \textbf{Para qué} \\
+\midrule
+\cod{detector.min_score} & 0.35 & Súbelo si inventa objetos; bájalo si no los ve \\
+\cod{detector.max_overlap} & 0.6 & Bájalo si cuenta dos veces el mismo \\
+\cod{detector.device} & \cod{auto} & Tarjeta o procesador (unos 0.4~s por imagen) \\
+\cod{detect_objects.once_attempts} & 3 & Cuántas imágenes mira antes de rendirse \\
+\bottomrule
+\end{tabularx}
+
+Los del detector se aplican al configurar; \cod{once_attempts}, en el siguiente goal. Mira la confianza en la foto del resultado antes de mover \cod{min_score}: ahí ves cuánto le falta o le sobra.
+
+\subsection{Usar un modelo más grande o más chico}
+
+\cod{export_detector.py --weights yoloe-26s-seg.pt} exporta el chico; por defecto usa el mediano, \cod{yoloe-26m-seg.pt}. Después corrige su
+\cod{vram_mb} en las dos Skills. Si el modelo no es de la familia YOLO, sus salidas tienen otra forma: entonces va una clase nueva que cumpla
+\cod{Detector}, registrada en \cod{justina_vision.detectors}, igual que un backend de Listen.
+
+\subsection{Dejar más o menos espacio}
+
+\begin{tabularx}{\linewidth}{@{}P{4.4cm}P{2.8cm}L@{}}
+\toprule
+\textbf{En \texttt{perceive\_placement}} & \textbf{Hoy} & \textbf{Para qué} \\
+\midrule
+\cod{margin_m} & 0.02 & Sobra alrededor del objeto \\
+\cod{default_footprint_m} & [0.08, 0.08, 0.20] & Tamaño si nadie lo dice \\
+\cod{max_candidates} & 5 & Cuántos lugares propone \\
+\bottomrule
+\end{tabularx}
+
+El espacio extra que \emph{prefiere} para que quepa la mano, 10~cm, es la constante \cod{_ARM_ROOM}, al
+principio del archivo de esa Skill.
+
+\section{Cuando falla}
+
+\begin{longtable}{@{}P{5.6cm}P{9.4cm}@{}}
+\toprule
+\textbf{Qué ves} & \textbf{Qué revisar} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\cod{export the detector first} & Falta \cod{detector.onnx} en \cod{models/} \\
+\cod{the detector does not know [...]} & Agregaste objetos a la arena y no exportaste \\
+\cod{the detector knows none of} & Pediste algo que no está en el modelo, o falta la base de conocimientos y usaste un alias \\
+\cod{no image or no camera pose} & La cámara no publica, o falta el marco \cod{map}. Sin mapa, usa \cod{map_frame:=odom} \\
+Lo ve en la foto, pero \cod{has no depth} & Está muy cerca, muy lejos, o brilla \\
+La posición está corrida & Compara con RViz. Si todo está corrido igual, el robot no sabe dónde está (capítulo~\ref{cap:navegacion}) \\
+La primera carga tarda mucho & En las tarjetas RTX~50, CUDA compila la primera vez y lo guarda en \cod{.cuda_cache/}. Hazlo antes de la prueba \\
+Dice que cabe, y toca algo & Un objeto plano que el detector no conoce. Agrégalo a la arena \\
+\end{longtable}
+
+\section{Ejercicios}
+
+\begin{enumerate}
+  \item Pide \cod{queries: []} y compara la foto con lo que hay en la mesa. ¿Qué confianza tiene cada cosa?
+  \item Corre el modo \cod{WATCH} con \cod{--feedback} y mueve la lata en Gazebo.
+  \item Pide \cod{FREE_SPACE} con un \cod{footprint} de 40~cm. ¿Qué contesta?
+\end{enumerate}
+
+\section{Mapa de archivos}
+
+Todos en \archivo{src/justina_capabilities/justina_vision/}:
+
+\begin{longtable}{@{}P{8.6cm}P{6.4cm}@{}}
+\toprule
+\textbf{Archivo} & \textbf{Qué tiene} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\cod{config/vision.yaml} & Los parámetros de toda la visión \\
+\cod{tools/export_detector.py} & De la arena al modelo \\
+\cod{justina_vision/detect_objects_server.py} & La Skill DetectObjects \\
+\cod{justina_vision/perceive_placement_server.py} & La Skill PerceivePlacement \\
+\cod{justina_vision/detector.py} & El modelo y sus salidas \\
+\cod{justina_vision/lifter3d.py} & De pixeles a una caja en el mapa \\
+\cod{justina_vision/free_space.py} & Las superficies y sus huecos \\
+\cod{justina_vision/attributes.py} & El color \\
+\cod{justina_vision/rgbd_source.py} & La cámara compartida \\
+\end{longtable}
