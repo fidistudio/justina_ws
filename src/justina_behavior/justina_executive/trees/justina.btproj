@@ -1,0 +1,221 @@
+<root BTCPP_format="4" project_name="Justina">
+    <include path="missions/gpsr.xml"/>
+    <include path="tasks.xml"/>
+    <TreeNodesModel>
+        <Action ID="AddObjects">
+            <input_port name="detections" type="std::vector&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">From DetectObjects</input_port>
+            <output_port name="count" type="int">How many there are so far</output_port>
+            <inout_port name="seen" type="std::vector&lt;geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">Where the objects so far are</inout_port>
+        </Action>
+        <Action ID="AmendPlan">
+            <input_port name="patch" type="justina_interfaces::msg::ParamPatch_&lt;std::allocator&lt;void&gt; &gt;">From Interpret</input_port>
+            <input_port name="plan" type="std::vector&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">The order, from CompilePlan</input_port>
+            <input_port name="step" type="int" default="{@step}">The Task that was running</input_port>
+            <input_port name="taken" type="std::string" default="{@taken}">What she took, from TakeObject</input_port>
+            <output_port name="checks" type="std::string">For RunPlan, before asking if the plan is right</output_port>
+            <output_port name="code" type="unsigned char">Interpret result code: 1 UNSUPPORTED, 3 PARSE_ERROR</output_port>
+            <output_port name="explanation" type="std::string">What she cannot do</output_port>
+            <output_port name="leftover" type="std::string">What she has to put back</output_port>
+            <output_port name="leftover_place" type="std::string">Where it was</output_port>
+            <output_port name="summary" type="std::string">The plan in words, for Say</output_port>
+            <output_port name="tree" type="std::string">For RunPlan</output_port>
+        </Action>
+        <Action ID="BackUp">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="distance" type="double">Metres to go back</input_port>
+        </Action>
+        <Action ID="CompilePlan">
+            <output_port name="checks" type="std::string">For RunPlan, before asking if the plan is right</output_port>
+            <output_port name="code" type="unsigned char">Interpret result code: 1 UNSUPPORTED, 3 PARSE_ERROR</output_port>
+            <output_port name="explanation" type="std::string">What she cannot do</output_port>
+            <output_port name="summary" type="std::string">The plan in words, for Say</output_port>
+            <output_port name="tree" type="std::string">For RunPlan</output_port>
+            <inout_port name="plan" type="std::vector&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">From Interpret</inout_port>
+        </Action>
+        <Action ID="DetectObjects">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="max_results" type="unsigned short" default="0">Only the best ones; 0 = all</input_port>
+            <input_port name="queries" type="std::vector&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, std::allocator&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt; &gt; &gt;" default="json:[]">Ids, names or categories, such as coke;snacks; empty = every object</input_port>
+            <input_port name="want_attributes" type="bool" default="false">Also tell the color</input_port>
+            <output_port name="code" type="unsigned char">DetectObjects result code: 0 OK, 1 NOT_FOUND</output_port>
+            <output_port name="count" type="int">How many were found</output_port>
+            <output_port name="detections" type="std::vector&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">Every object found, best first</output_port>
+            <output_port name="object" type="justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt;">The best one, for Pick</output_port>
+            <output_port name="object_id" type="std::string">Knowledge id of the best one</output_port>
+            <output_port name="position" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">Center of the best one</output_port>
+        </Action>
+        <Action ID="FaceObject">
+            <input_port name="arm_used" type="std::string" default="">left_arm or right_arm; empty = the nearest one</input_port>
+            <input_port name="distance" type="double" default="0.000000">m to the object; 0 = the ones from the place</input_port>
+            <input_port name="place" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where to stand at the furniture</input_port>
+            <input_port name="position" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">Center of the object</input_port>
+            <output_port name="beside" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">Where to look meanwhile</output_port>
+            <output_port name="pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where to stand to take it</output_port>
+        </Action>
+        <Action ID="FacePoint">
+            <input_port name="distance" type="double">m from the point; without it, the robot only turns</input_port>
+            <input_port name="point" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">What to look at</input_port>
+            <input_port name="robot" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where the robot is</input_port>
+            <output_port name="pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where to stand, for NavigateTo</output_port>
+        </Action>
+        <Action ID="Gaze">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="mode" type="std::string">fixed, look_at_point, track_person, look_at_nav_goal, look_along_path, scan or guide</input_port>
+            <input_port name="pan" type="float" default="0.000000">fixed: radians, positive to the left</input_port>
+            <input_port name="person_id" type="std::string" default="">track_person and guide</input_port>
+            <input_port name="point" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">look_at_point: x;y;z in map</input_port>
+            <input_port name="priority" type="unsigned char" default="1">0 low, 1 normal, 2 high (conversation)</input_port>
+            <input_port name="tilt" type="float" default="0.000000">fixed and scan: radians, positive upwards</input_port>
+            <output_port name="code" type="unsigned char">Gaze result code: 0 SUCCEEDED, 1 TARGET_LOST, 2 PREEMPTED, 3 OUT_OF_RANGE</output_port>
+        </Action>
+        <Action ID="GetRobotPose">
+            <output_port name="pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where it is, in the map</output_port>
+        </Action>
+        <Action ID="GetSearchPlan">
+            <input_port name="needs_surface" type="bool" default="false">Only places where she can take it</input_port>
+            <input_port name="object" type="std::string">Id, name or alias of an object or a category</input_port>
+            <input_port name="room" type="std::string" default="">Only places of this room; empty = any</input_port>
+            <input_port name="service_name" type="std::string" default="">Service name</input_port>
+            <output_port name="locations" type="std::vector&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, std::allocator&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt; &gt; &gt;">Knowledge ids, best place first</output_port>
+        </Action>
+        <Action ID="Interpret">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="current_plan" type="std::vector&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">amend: what she is doing</input_port>
+            <input_port name="mode" type="std::string" default="plan">plan, amend or answer</input_port>
+            <input_port name="task_schema" type="std::string" default="{@task_schema}">plan and amend: the enabled Tasks, as TaskCatalog writes them</input_port>
+            <input_port name="text" type="std::string">What the person said</input_port>
+            <output_port name="answer" type="std::string">answer: the sentences to say</output_port>
+            <output_port name="code" type="unsigned char">Interpret result code: 0 OK, 1 UNSUPPORTED, 2 UNKNOWN_ENTITY, 3 PARSE_ERROR, 5 FINISHED</output_port>
+            <output_port name="explanation" type="std::string">What it could not do or does not know</output_port>
+            <output_port name="patch" type="justina_interfaces::msg::ParamPatch_&lt;std::allocator&lt;void&gt; &gt;">amend: the argument that changes</output_port>
+            <output_port name="plan" type="std::vector&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">The Tasks to do, in order</output_port>
+        </Action>
+        <Action ID="IsHolding">
+            <input_port name="object" type="std::string">Knowledge id of the object</input_port>
+            <output_port name="arm_used" type="std::string">The arm that holds it: left_arm or right_arm</output_port>
+        </Action>
+        <Action ID="Listen">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="max_utterance_s" type="float" default="0.000000">Longest phrase; 0 = Listen's parameter</input_port>
+            <input_port name="min_silence_ms" type="unsigned short" default="0">End of phrase; 0 = Listen's parameter</input_port>
+            <input_port name="mode" type="std::string" default="free_text">free_text, closed_set or yes_no</input_port>
+            <input_port name="timeout_s" type="float" default="8.000000">Give up if nobody starts speaking by then</input_port>
+            <input_port name="vocabulary" type="std::string" default="">Knowledge kind: the answers of closed_set, or the kinds that hint at free_text</input_port>
+            <output_port name="code" type="unsigned char">Listen result code: 0 OK, 1 TIMEOUT, 2 NO_MATCH</output_port>
+            <output_port name="confidence" type="float">From 0 to 1</output_port>
+            <output_port name="entity_id" type="std::string">Knowledge id (closed_set) or yes/no</output_port>
+            <output_port name="text" type="std::string">What was heard</output_port>
+        </Action>
+        <Action ID="MoveToNamedPose">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="arm" type="std::string" default="any">left or right: only that arm; any or both: all that the pose has</input_port>
+            <input_port name="pose" type="std::string">Name in justina_bringup/config/poses.yaml</input_port>
+            <output_port name="code" type="unsigned char">Code of ManipulationOutcome, 0 SUCCEEDED</output_port>
+        </Action>
+        <Action ID="NavigateTo">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="goal" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Pose to reach: x;y;yaw in map</input_port>
+            <output_port name="distance" type="double">Metres left on the route, once there is one</output_port>
+            <output_port name="error_code" type="unsigned short">Nav2 error code when it fails, 0 otherwise</output_port>
+        </Action>
+        <Action ID="NextPerson">
+            <input_port name="max_distance" type="double" default="2.500000">How close to near, in m</input_port>
+            <input_port name="near" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Only people close to this pose</input_port>
+            <input_port name="people" type="std::vector&lt;justina_interfaces::msg::Person_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::Person_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">From PerceivePeople, the closest first</input_port>
+            <input_port name="wanted" type="std::string" default="">A description or a name; empty = anybody</input_port>
+            <output_port name="count" type="int">How many were taken so far</output_port>
+            <output_port name="needs_asking" type="bool">Only the person can tell the name</output_port>
+            <output_port name="person_id" type="std::string">For Gaze</output_port>
+            <output_port name="position" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">Where that person is</output_port>
+            <inout_port name="seen" type="std::vector&lt;geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">Where the people taken so far were</inout_port>
+        </Action>
+        <Action ID="PerceivePeople">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="mode" type="std::string" default="find">find, register or match</input_port>
+            <input_port name="timeout_s" type="float" default="0.000000">How long to wait for somebody; 0 = its default</input_port>
+            <input_port name="track_id" type="unsigned int" default="0">Track to look for; 0 = anybody</input_port>
+            <input_port name="want_attributes" type="bool" default="false">Also tell the color of the shirt</input_port>
+            <input_port name="who" type="std::string" default="">Name to look for; empty = anybody</input_port>
+            <output_port name="code" type="unsigned char">PerceivePeople result code: 0 OK, 1 NOT_FOUND, 2 NO_FACE, 3 UNAVAILABLE</output_port>
+            <output_port name="count" type="int">How many there are</output_port>
+            <output_port name="face_embedding" type="std::vector&lt;float, std::allocator&lt;float&gt; &gt;">register: for RememberPerson</output_port>
+            <output_port name="people" type="std::vector&lt;justina_interfaces::msg::Person_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::Person_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">Everybody it sees, the closest first</output_port>
+            <output_port name="person_id" type="std::string">The closest one, for Gaze</output_port>
+        </Action>
+        <Action ID="PerceivePlacement">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="arm_used" type="std::string" default="">left_arm or right_arm: look in front of it; empty = of the robot</input_port>
+            <input_port name="category" type="std::string" default="">next_to_category: such as drinks</input_port>
+            <input_port name="location" type="std::string" default="">floor_here = the floor; empty = any surface</input_port>
+            <input_port name="mode" type="std::string" default="free_space">free_space, next_to_category or free_seat</input_port>
+            <input_port name="size" type="std::vector&lt;double, std::allocator&lt;double&gt; &gt;" default="json:[]">Of the object, x;y;z in metres; empty = a can or a bottle</input_port>
+            <output_port name="candidates" type="std::vector&lt;geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">Every place found, best first</output_port>
+            <output_port name="code" type="unsigned char">PerceivePlacement result code: 0 OK, 1 NO_SURFACE, 2 NO_SPACE, 3 UNAVAILABLE</output_port>
+            <output_port name="pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where the base of the object goes, the best place</output_port>
+            <output_port name="position" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">The same place, for Gaze</output_port>
+        </Action>
+        <Action ID="Pick">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="arm" type="std::string" default="any">any, left or right</input_port>
+            <input_port name="leave_arm_out" type="bool" default="false">End with the object lifted; then go back</input_port>
+            <input_port name="may_open_arm" type="bool" default="false">To the side; look there before</input_port>
+            <input_port name="object" type="justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt;">What to pick, from DetectObjects</input_port>
+            <output_port name="arm_used" type="std::string">left_arm or right_arm, as soon as it chooses</output_port>
+            <output_port name="code" type="unsigned char">Code of ManipulationOutcome, 0 SUCCEEDED</output_port>
+        </Action>
+        <Action ID="Place">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="arm" type="std::string" default="any">any (the one that holds something), left or right</input_port>
+            <input_port name="placements" type="std::vector&lt;geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">Where, from PerceivePlacement, best first</input_port>
+            <output_port name="arm_used" type="std::string">left_arm or right_arm</output_port>
+            <output_port name="code" type="unsigned char">Code of ManipulationOutcome, 0 SUCCEEDED</output_port>
+        </Action>
+        <Action ID="PrepareSkill">
+            <input_port name="skill" type="std::string">Skill name, as in the executive's skills parameter</input_port>
+            <input_port name="state" type="std::string" default="active">inactive (loaded) or active</input_port>
+        </Action>
+        <Action ID="ReleaseSkill">
+            <input_port name="skill" type="std::string">Skill name, as in the executive's skills parameter</input_port>
+        </Action>
+        <Action ID="RememberPerson">
+            <input_port name="description" type="std::string" default="">What the person looks like</input_port>
+            <input_port name="face_embedding" type="std::vector&lt;float, std::allocator&lt;float&gt; &gt;">From PerceivePeople, mode register</input_port>
+            <input_port name="favorite_drink" type="std::string" default="">Knowledge id of the drink</input_port>
+            <input_port name="person_name" type="std::string">What the person is called</input_port>
+            <input_port name="role" type="std::string" default="">HOST, GUEST or OPERATOR</input_port>
+            <input_port name="service_name" type="std::string" default="">Service name</input_port>
+            <output_port name="person_id" type="std::string">Name in the knowledge base</output_port>
+        </Action>
+        <Action ID="ResolveLocation">
+            <input_port name="kind" type="std::string" default="location">location or room</input_port>
+            <input_port name="service_name" type="std::string" default="">Service name</input_port>
+            <input_port name="spoken" type="std::string">Id, name or alias of the place</input_port>
+            <output_port name="display_name" type="std::string">Name the robot says, e.g. white table</output_port>
+            <output_port name="entity_id" type="std::string">Knowledge id of the place</output_port>
+            <output_port name="pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where to stand to reach it</output_port>
+            <output_port name="surface" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">On top of the furniture</output_port>
+        </Action>
+        <Action ID="RunPlan">
+            <input_port name="tree" type="std::string">XML from CompilePlan</input_port>
+        </Action>
+        <Action ID="Say">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="interrupt" type="bool" default="false">Cut the current sentence and speak at once</input_port>
+            <input_port name="slots" type="std::string" default="">Template slots: key=value;key=value</input_port>
+            <input_port name="template_key" type="std::string" default="">PhraseBank key, e.g. plan.goto</input_port>
+            <input_port name="text" type="std::string" default="">Free text, said when template_key is empty</input_port>
+            <output_port name="spoken" type="std::string">The sentence that was said</output_port>
+        </Action>
+        <Action ID="UpdateObject">
+            <input_port name="object" type="std::string">Knowledge id of the object</input_port>
+            <input_port name="owner" type="std::string">The place, the arm or the person</input_port>
+            <input_port name="service_name" type="std::string" default="">Service name</input_port>
+            <input_port name="state" type="std::string">at_location, held_by_robot, held_by_person or missing</input_port>
+        </Action>
+        <Action ID="WaitForCall"/>
+        <Action ID="WaitForDoor">
+            <input_port name="distance" type="double" default="1.200000">Metres; a closed door is closer</input_port>
+            <input_port name="timeout_s" type="double" default="0.000000">Give up after this; 0 = never</input_port>
+        </Action>
+    </TreeNodesModel>
+</root>
