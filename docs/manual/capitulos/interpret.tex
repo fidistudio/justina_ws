@@ -1,0 +1,265 @@
+\chapter{Interpret: de una frase a un plan}
+\label{cap:interpret}
+
+\section{Qué hace, y qué no}
+
+Interpret recibe lo que alguien dijo, como texto, y contesta con una lista de Tasks. De «could you get something to drink from
+the fridge and leave it on the desk» sale:
+
+\begin{lstlisting}[language=salida]
+BringObject  object=drinks  source=fridge  destination=desk
+\end{lstlisting}
+
+También contesta preguntas, como «what day is tomorrow?». Adentro trabaja un modelo de lenguaje que corre en nuestra
+computadora, sin internet.
+
+\begin{itemize}
+  \item No ejecuta nada. Sólo escribe el plan; lo corre el ejecutivo (capítulo~\ref{cap:viaje}).
+  \item No escribe código ni árboles. Escoge Tasks de un catálogo y llena sus argumentos.
+  \item No conversa. Cada orden es nueva: no recuerda la anterior.
+\end{itemize}
+
+\section{Pruébala en cinco minutos}
+
+La forma cómoda es la misión \cod{understand}: Justina pregunta, dice el plan y no se mueve.
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_executive demo.launch.py
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: understand}"
+\end{lstlisting}
+
+Para mandarle un goal a mano, lo más fácil es una pregunta, que no necesita el catálogo. Apaga la demo, que ya trae su propia
+copia de este nodo, y arráncalo solo:
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_reasoning reasoning.launch.py      # terminal 1
+ros2 action send_goal /reasoning/interpret justina_interfaces/action/Interpret \
+    "{mode: 3, text: what day is tomorrow}"
+\end{lstlisting}
+
+\section{El contrato: qué recibe y qué contesta}
+
+Está en \archivo{src/justina_interfaces/action/Interpret.action}. Hay cuatro modos, y dos funcionan:
+
+\begin{tabularx}{\linewidth}{@{}P{2.8cm}LP{3.2cm}@{}}
+\toprule
+\textbf{Modo} & \textbf{Qué contesta} & \textbf{Hoy} \\
+\midrule
+\cod{PLAN} (0) & \cod{plan}: la lista de Tasks & Funciona \\
+\cod{AMEND} (1) & Corregir un plan ya hecho & Falta \\
+\cod{EXTRACT} (2) & Sacar datos de una frase, como nombre y bebida & Falta \\
+\cod{ANSWER} (3) & \cod{answer}: una respuesta lista para Say & Funciona \\
+\bottomrule
+\end{tabularx}
+
+El goal lleva \cod{text}, lo que se oyó, y para \cod{PLAN} también \cod{task_schema_json}, el catálogo de Tasks. Ese
+lo pone el ejecutivo; en el árbol no tienes que escribirlo. Los códigos de la respuesta están en la
+sección «Paso 2» del capítulo~\ref{cap:viaje}.
+
+\section{La idea que lo hace confiable}
+
+Un modelo de lenguaje puede inventar. Por eso no se le cree todo: se reparte el trabajo.
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.6cm, m/.style={bloque, minimum height=2.0cm, text width=3.9cm}]
+  \node[m] (a) {\textbf{La gramática}\\[2pt] Sólo puede escribir un JSON con Tasks que existen};
+  \node[m, resalta, right=of a] (b) {\textbf{El modelo}\\[2pt] Escoge las Tasks y copia los nombres como los oyó};
+  \node[m, right=of b] (c) {\textbf{El código}\\[2pt] Busca cada nombre en la base de conocimientos};
+  \draw[flecha] (a) -- (b); \draw[flecha] (b) -- (c);
+\end{tikzpicture}
+\end{center}
+
+La parte interesante es que \textbf{los nombres son texto libre a propósito}. Podríamos obligar al modelo a escribir sólo
+lugares conocidos. Pero entonces, con «go to the garage», tendría que escoger alguno, y Justina se iría muy segura al
+lugar equivocado. Así escribe \cod{garage}, el código no lo encuentra, y ella contesta que no lo conoce.
+
+\subsection{Qué tan parecido tiene que ser}
+
+El código compara el nombre completo, y acepta desde 0.85 de parecido (\cod{min_similarity}). Con la arena del laboratorio:
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{El modelo escribió} & \textbf{Encuentra} & \textbf{Por qué} \\
+\midrule
+\cod{refrigirator} & \cod{fridge} & Casi igual al alias \emph{refrigerator} \\
+\cod{kitchen table} & \cod{dining_table} & Es un alias \\
+\cod{self} & \cod{shelf} & Una letra de diferencia \\
+\cod{code} & nada & No se parece lo suficiente a \emph{coke} \\
+\cod{garage} & nada & No existe \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Las descripciones de personas no aceptan parecidos: tienen que ser exactas. «Brown jacket» se parece demasiado a
+«green jacket», y son personas distintas.
+
+\section{Dónde vive y su ciclo de vida}
+
+El nodo es \cod{/reasoning/llm_server}, en el proceso \cod{reasoning}. El modelo no está en ese proceso, sino en un \textbf{proceso
+hijo}, \cod{llama-server}, al que le habla por HTTP dentro de la misma computadora.
+
+\begin{idea}[Por qué un hijo]
+  Una biblioteca que usa CUDA se queda con memoria mientras viva su programa, aunque sueltes el modelo. Si el modelo vive en
+  un hijo, matar al hijo regresa los 3.3~GB completos. Por eso esta Skill puede ser \emph{cold} de verdad.
+\end{idea}
+
+\begin{tabularx}{\linewidth}{@{}P{3cm}L@{}}
+\toprule
+\cod{on_configure} & Arranca al hijo, espera a que cargue el modelo (hasta \cod{load_timeout_s}) y le manda una frase de prueba. Lee los prompts. \\
+\cod{on_activate} & Empieza a aceptar goals. \\
+\cod{on_cleanup} & Termina al hijo. \\
+\bottomrule
+\end{tabularx}
+
+Si el hijo se muere solo, el siguiente goal lo arranca de nuevo. Si llegan dos goals, el segundo espera en la fila.
+
+\section{Qué lee el modelo}
+
+El \emph{prompt} se arma con piezas, y cada una sale del lugar donde ya estaba escrita:
+
+\begin{tabularx}{\linewidth}{@{}P{4.4cm}L@{}}
+\toprule
+\textbf{Pieza} & \textbf{De dónde sale} \\
+\midrule
+Las instrucciones & \archivo{src/justina_capabilities/justina_reasoning/prompts/plan_system.md} \\
+Las Tasks, con su descripción & \archivo{src/justina_behavior/justina_executive/config/tasks.yaml} \\
+Los lugares, objetos y nombres & La base de conocimientos \\
+Un ejemplo o dos por Task & \cod{tasks.yaml} \\
+Ejemplos de varias Tasks, o de lo que no se puede & \archivo{src/justina_capabilities/justina_reasoning/prompts/plan_examples.yaml} \\
+La orden & Listen \\
+\bottomrule
+\end{tabularx}
+
+La orden va al final por una razón práctica: todo lo anterior es igual siempre, y \cod{llama-server} lo guarda. La
+primera orden lee cerca de mil tokens; las siguientes sólo leen la frase nueva.
+
+\section{Cómo le muevo}
+
+\subsection{Entiende mal una Task}
+
+Casi siempre se arregla en \cod{tasks.yaml}, en este orden:
+
+\begin{enumerate}
+  \item \textbf{La descripción.} Escribe qué \emph{incluye} y cuándo \emph{no} usarla. La de \cod{BringObject} dice «it already
+    includes going to both places», porque sin eso el modelo agregaba un \cod{GoTo} antes.
+  \item \textbf{Un ejemplo}, con la forma de hablar que falló, pero \emph{no la frase exacta}.
+  \item Si se confunde al juntar varias Tasks, el ejemplo va en \cod{plan_examples.yaml}.
+\end{enumerate}
+
+Después \textbf{mide}. Un ejemplo que arregla una orden puede descomponer otras:
+
+\begin{lstlisting}[language=consola]
+python3 src/justina_capabilities/justina_reasoning/tools/measure_interpret.py
+\end{lstlisting}
+
+Corre las 73 órdenes de \cod{orders_biorobotics_lab.yaml}, y dice cuántas acertó, cuáles no, el tiempo y la memoria. No
+necesita Gazebo ni otros nodos.
+
+\begin{cuidado}
+  No copies las órdenes de esa lista a los ejemplos. Sería darle las respuestas del examen, y el número ya no diría
+  nada. Si encuentras una orden que falla, agrégala a la lista con su plan correcto.
+\end{cuidado}
+
+\subsection{Que ya no ofrezca una Task}
+
+\cod{enabled: false} en \cod{tasks.yaml}. El modelo ni se entera de que existe, y contesta que no puede.
+
+\subsection{Quién dice que es}
+
+La personalidad y los datos de Justina están en
+\archivo{src/justina_capabilities/justina_reasoning/prompts/answer_system.md}: su equipo, su universidad y cómo contesta. Si en la
+prueba le van a preguntar algo del equipo, escríbelo ahí. La fecha y la hora salen del reloj de la computadora, así que
+revísalo al llegar a otra sede.
+
+\begin{cuidado}[No tiene internet]
+  Sólo sabe lo que aprendió el modelo, y uno de este tamaño se equivoca en datos concretos. El prompt le pide decir que no
+  sabe, pero no es una garantía.
+\end{cuidado}
+
+\subsection{Agregar una descripción de personas}
+
+«Waving», «sitting» o «wearing red» están en \cod{DESCRIPTIONS}, en
+\archivo{src/justina_capabilities/justina_reasoning/justina_reasoning/vocabulary.py}. Agregar una ahí no basta: algo tiene que poder
+\emph{verla}. Hay que tocar tres lugares: esa lista, PerceivePeople, que la detecta (capítulo~\ref{cap:personas}), y
+\cod{NextPerson}, el nodo del árbol que compara.
+
+\subsection{Cambiar el modelo}
+
+\begin{enumerate}
+  \item Baja otro modelo en formato GGUF, por ejemplo a \cod{models/llm/}.
+  \item Mídelo sin tocar nada más: \cod{measure_interpret.py --model <archivo.gguf>}. Compara aciertos, tiempo y VRAM con el actual.
+  \item Si gana, pon su ruta en \cod{model_path}, en
+    \archivo{src/justina_capabilities/justina_reasoning/config/reasoning.yaml}.
+  \item Corrige \cod{interpret.vram_mb} en \cod{executive.yaml} (capítulo~\ref{cap:cargado}).
+  \item Para que venga en la imagen, cambia la descarga en \archivo{docker/Dockerfile}.
+\end{enumerate}
+
+\subsection{Los demás parámetros}
+
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}P{1.6cm}L@{}}
+\toprule
+\textbf{Parámetro} & \textbf{Hoy} & \textbf{Para qué} \\
+\midrule
+\cod{min_similarity} & 0.85 & Más bajo perdona más errores, y confunde más nombres \\
+\cod{gpu_layers} & \cod{all} & Cuánto del modelo va a la tarjeta; \cod{"0"} usa el procesador \\
+\cod{context_tokens} & 4096 & Cuánto texto cabe. Súbelo si agregas muchas Tasks \\
+\cod{load_timeout_s} & 50 & Debe ser menor que los 60~s que espera el ejecutivo \\
+\cod{request_timeout_s} & 60 & Cuánto espera una respuesta \\
+\bottomrule
+\end{tabularx}
+
+Todos se aplican al configurar.
+
+\section{Cuando falla}
+
+Cada orden deja un renglón en el log de \cod{reasoning}: lo que recibió, el código, lo que escribió el modelo y cuánto tardó. Empieza ahí.
+
+\begin{longtable}{@{}P{5.0cm}P{10.0cm}@{}}
+\toprule
+\textbf{Qué ves} & \textbf{Qué hacer} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+El texto recibido ya está mal & Es Listen, no Interpret (capítulo~\ref{cap:listen}) \\
+Contesta que no conoce un nombre & Agrega un alias en la arena (capítulo~\ref{cap:conocimiento}) \\
+Contesta que no puede, y sí puede & Descripción o ejemplo de la Task \\
+\cod{UNAVAILABLE} y \cod{/knowledge/get_vocabulary is not there} & Falta la base de conocimientos \\
+\cod{configure failed: no model at...} & La ruta de \cod{model_path} no existe \\
+\cod{llama-server ended with code} & Casi siempre falta VRAM. El mensaje trae el final de \cod{llama_server.log} \\
+Tarda muchos segundos & Está usando el procesador. ¿Entraste con el archivo de NVIDIA? \\
+\cod{PARSE_ERROR} & Se le olvidó un argumento obligatorio, o el plan salió demasiado largo \\
+\end{longtable}
+
+\section{Ejercicios}
+
+\begin{enumerate}
+  \item Escribe cinco órdenes raras, agrégalas a la lista con su plan y mide. ¿Cuántas acierta?
+  \item Apaga \cod{FindObject} y pide «find the chips». ¿Qué contesta?
+  \item Agrega a \cod{answer_system.md} un dato del laboratorio y pregúntaselo por voz con la misión \cod{gpsr}.
+\end{enumerate}
+
+\section{Mapa de archivos}
+
+Todos en \archivo{src/justina_capabilities/justina_reasoning/}, salvo el catálogo:
+
+\begin{longtable}{@{}P{7.4cm}P{7.6cm}@{}}
+\toprule
+\textbf{Archivo} & \textbf{Qué tiene} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\cod{justina_executive/config/tasks.yaml} & El catálogo de Tasks \\
+\cod{prompts/} & Las instrucciones, los ejemplos y la personalidad \\
+\cod{config/reasoning.yaml} & Los parámetros \\
+\cod{justina_reasoning/llm_server.py} & El nodo \\
+\cod{justina_reasoning/prompt_builder.py} & Arma el prompt y la gramática \\
+\cod{justina_reasoning/planner.py} & Revisa lo que escribió el modelo \\
+\cod{justina_reasoning/vocabulary.py} & Compara nombres; las descripciones de personas \\
+\cod{justina_reasoning/answerer.py} & Las preguntas \\
+\cod{justina_reasoning/llm_backend.py} & Maneja \cod{llama-server} \\
+\cod{tools/} & La medición y sus órdenes \\
+\end{longtable}

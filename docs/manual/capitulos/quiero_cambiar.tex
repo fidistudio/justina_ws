@@ -1,0 +1,83 @@
+\chapter{Quiero cambiar\ldots}
+\label{cap:quiero-cambiar}
+
+Busca en la izquierda lo que quieres, y a la derecha está dónde. El número es el capítulo que lo explica.
+
+Para no repetir rutas largas, en la columna del centro van estos nombres cortos:
+
+\begin{longtable}{@{}P{3.6cm}P{11.4cm}@{}}
+\toprule
+\textbf{Nombre corto} & \textbf{Archivo} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\cod{arena} & \archivo{src/justina_knowledge/config/arenas/<sede>.yaml} \\
+\cod{knowledge.yaml} & \archivo{src/justina_knowledge/config/knowledge.yaml} \\
+\cod{executive.yaml} & \archivo{src/justina_behavior/justina_executive/config/executive.yaml} \\
+\cod{tasks.yaml} & \archivo{src/justina_behavior/justina_executive/config/tasks.yaml} \\
+\cod{trees/} & \archivo{src/justina_behavior/justina_executive/trees/} \\
+\cod{hri.yaml} & \archivo{src/justina_capabilities/justina_hri/config/hri.yaml} \\
+\cod{phrases_en.yaml} & \archivo{src/justina_capabilities/justina_hri/config/phrases_en.yaml} \\
+\cod{reasoning.yaml} & \archivo{src/justina_capabilities/justina_reasoning/config/reasoning.yaml} \\
+\cod{nav2.yaml} & \archivo{src/justina_capabilities/justina_navigation/config/nav2.yaml} \\
+\cod{gaze.yaml} & \archivo{src/justina_capabilities/justina_gaze/config/gaze.yaml} \\
+\cod{vision.yaml} & \archivo{src/justina_capabilities/justina_vision/config/vision.yaml} \\
+\cod{manipulation.yaml} & \archivo{src/justina_capabilities/justina_manipulation/config/manipulation.yaml} \\
+\cod{poses.yaml} & \archivo{src/justina_robot/justina_bringup/config/poses.yaml} \\
+\end{longtable}
+
+Y no olvides: después de editar, \textbf{compila ese paquete y reinicia}.
+
+\newcommand{\grupo}[1]{\addlinespace\multicolumn{3}{@{}l}{\sffamily\bfseries\color{jazul} #1} \\*}
+\begin{longtable}{@{}P{5.6cm}P{8.4cm}P{0.8cm}@{}}
+\toprule
+\textbf{Quiero\ldots} & \textbf{Dónde} & \textbf{Cap.} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\grupo{Oír}
+Otro tamaño de Whisper & \cod{hri.yaml}: \cod{model_gpu} o \cod{model_cpu}. Descárgalo en el \cod{Dockerfile} (\cod{WHISPER_MODELS}) y actualiza \cod{vram_mb} en \cod{executive.yaml} & \ref{cap:listen} \\
+Que corra en la CPU & \cod{hri.yaml}: \cod{device: cpu} & \ref{cap:listen} \\
+Otro reconocedor & Una clase nueva, su nombre en \cod{setup.py}, y \cod{backend} en \cod{hri.yaml} & \ref{cap:listen} \\
+Que no me corte la frase & \cod{hri.yaml}: \cod{min_silence_ms}; o sólo en un árbol, el puerto de \cod{Listen} & \ref{cap:listen} \\
+Que espere más a que hablen & Puerto \cod{timeout_s} de \cod{Listen}, en el árbol & \ref{cap:listen} \\
+Que entienda otro nombre para algo & \cod{arena}: \cod{aliases} & \ref{cap:conocimiento} \\
+\grupo{Hablar}
+Otra frase & \cod{phrases_en.yaml} & \ref{cap:say} \\
+Otra voz & \cod{hri.yaml}: \cod{voice_model}. Descárgala en el \cod{Dockerfile} & \ref{cap:say} \\
+Más rápido, o más fuerte & \cod{hri.yaml}: \cod{length_scale} (menos de 1 es más rápido), \cod{volume} & \ref{cap:say} \\
+\grupo{Entender}
+Que escoja bien una Task & \cod{tasks.yaml}: \cod{description} y \cod{examples}. Después, mide & \ref{cap:interpret} \\
+Que ya no ofrezca una Task & \cod{tasks.yaml}: \cod{enabled: false} & \ref{cap:interpret} \\
+Quién dice que es & Su \emph{prompt}, en \cod{justina_reasoning/prompts/} & \ref{cap:interpret} \\
+Otro modelo de lenguaje & \cod{reasoning.yaml}: \cod{model_path}, y \cod{vram_mb} en \cod{executive.yaml} & \ref{cap:interpret} \\
+\grupo{Moverse}
+La velocidad & \cod{nav2.yaml}: \cod{vx_max} \textbf{y} \cod{max_velocity} & \ref{cap:navegacion} \\
+La velocidad con el torso arriba & \cod{nav2.yaml}: \cod{speed_percent_points}, en \cod{stability_guard} & \ref{cap:navegacion} \\
+Que pase más cerca o más lejos & \cod{nav2.yaml}: \cod{cost_scaling_factor}, \cod{inflation_radius} & \ref{cap:navegacion} \\
+Dónde se para frente a un mueble & \cod{arena}: \cod{nav_poses} & \ref{cap:conocimiento} \\
+Un mapa nuevo & \cod{mapping.launch.py} y \cod{save_map} & \ref{cap:sede} \\
+\grupo{Mirar y ver}
+Hacia dónde descansa la cabeza & \cod{gaze.yaml}: \cod{idle_pose} & \ref{cap:gaze} \\
+Un objeto nuevo & \cod{arena}: \cod{objects}, y exporta el detector & \ref{cap:objetos} \\
+Que vea mejor un objeto & \cod{arena}: \cod{detector_phrase}, y exporta el detector & \ref{cap:objetos} \\
+Que no confunda a las personas & \cod{knowledge.yaml}: \cod{min_face_score} & \ref{cap:personas} \\
+Un gesto nuevo & Seis archivos; la lista está en el capítulo & \ref{cap:personas} \\
+\grupo{Tomar y dejar}
+Qué ruta intenta primero & \cod{trees/subtrees/pick_looking.xml}: \cod{may_open_arm} & \ref{cap:manipulacion} \\
+Por dónde pasa una ruta, o una ruta más & \archivo{src/justina_capabilities/justina_manipulation/src/pick.cpp} & \ref{cap:manipulacion} \\
+Cómo lleva los brazos & \cod{poses.yaml} & \ref{cap:manipulacion} \\
+Qué tan rápido mueve los brazos & \cod{manipulation.yaml}: \cod{velocity_scaling} & \ref{cap:manipulacion} \\
+Dónde deja las cosas & \cod{arena}: \cod{surface} & \ref{cap:conocimiento} \\
+Dónde busca las cosas & \cod{arena}: \cod{usual_locations} & \ref{cap:conocimiento} \\
+\grupo{Decidir}
+El orden de los pasos & El árbol, en \cod{trees/} & \ref{cap:crear-task} \\
+Qué dice al confirmar & \cod{tasks.yaml}: \cod{narration} & \ref{cap:crear-task} \\
+Cuántas órdenes recibe & \cod{trees/subtrees/take_orders.xml}: \cod{num_cycles} & \ref{cap:viaje} \\
+Qué modelos se quedan cargados & \cod{executive.yaml}: \cod{profiles} & \ref{cap:cargado} \\
+Cuánta memoria de video se usa & \cod{executive.yaml}: \cod{vram_budget_mb} & \ref{cap:cargado} \\
+Algo nuevo que se pueda pedir & Una Task & \ref{cap:crear-task} \\
+Algo nuevo que sepa hacer & Una Skill & \ref{cap:crear-skill} \\
+\end{longtable}

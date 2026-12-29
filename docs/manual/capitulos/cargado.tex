@@ -1,0 +1,229 @@
+\chapter{Quién se queda cargado}
+\label{cap:cargado}
+
+La computadora oficial de Justina tiene 8~GB de memoria de video (VRAM), y ahí tienen que vivir Whisper, un modelo
+de lenguaje, un detector de objetos y uno de personas, más lo que usen la pantalla y CUDA. Este
+capítulo explica quién decide qué está cargado, y cómo lo cambias tú.
+
+\section{La idea: hot, warm y cold}
+
+Cuando ninguna Task necesita una Skill, hay tres formas de dejarla. Son los tres estados del ciclo de vida
+(sección~\ref{sec:lifecycle}) con nombres más fáciles:
+
+\begin{tabularx}{\linewidth}{@{}P{1.6cm}P{3.1cm}LP{3.0cm}@{}}
+\toprule
+ & \textbf{Estado} & \textbf{Qué significa} & \textbf{Volver a usarla} \\
+\midrule
+\emph{hot} & Active & Siempre lista. El modelo está en memoria. & Inmediato \\
+\emph{warm} & Inactive & El modelo está en memoria, pero no acepta goals. & Milisegundos \\
+\emph{cold} & Unconfigured & El modelo no está en memoria. & Segundos \\
+\bottomrule
+\end{tabularx}
+
+En memoria, \emph{hot} y \emph{warm} cuestan lo mismo. La única que libera es \emph{cold}, y la paga con el tiempo
+de cargar otra vez.
+
+\begin{idea}[Cómo elegir]
+  Pregúntate dos cosas: ¿cada cuánto se usa?, y ¿alguien está esperando cuando se usa? Listen se usa seguido y con una persona
+  enfrente: \emph{warm}. El detector se usa al llegar a una mesa y puede cargar mientras Justina
+  maneja: \emph{cold}.
+\end{idea}
+
+\section{El perfil de una prueba}
+
+Cada prueba necesita cosas distintas, así que la elección se escribe por \emph{perfil}, en
+\archivo{src/justina_behavior/justina_executive/config/executive.yaml}. Hoy hay tres:
+
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Skill} & \cod{default} & \cod{low_vram} & \cod{gpsr} \\
+\midrule
+\cod{gaze} & hot & hot & hot \\
+\cod{manipulation} & hot & hot & hot \\
+\cod{say} & hot & warm & hot \\
+\cod{listen} & warm & \textbf{cold} & warm \\
+\cod{interpret} & cold & cold & \textbf{hot} \\
+\cod{detect_objects} & cold & cold & cold \\
+\cod{perceive_people} & cold & cold & cold \\
+\cod{perceive_placement} & cold & cold & cold \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+La diferencia que importa: en \cod{gpsr} el modelo de lenguaje se queda siempre, porque las órdenes llegan una
+tras otra. El perfil se elige al arrancar:
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_executive demo.launch.py profile:=gpsr
+\end{lstlisting}
+
+\begin{cuidado}[El perfil y la misión son cosas distintas]
+  \cod{profile:=gpsr} no corre la prueba GPSR: sólo dice qué se queda cargado. La misión se pide aparte. Puedes
+  correr la misión \cod{gpsr} con el perfil \cod{default}; sólo tarda más en entender cada orden.
+\end{cuidado}
+
+\section{Quién lo hace: el SkillRegistry}
+
+Es una clase del ejecutivo, en
+\archivo{src/justina_behavior/justina_bt_nodes/src/skill_registry.cpp}, y es \textbf{el único que mueve el ciclo de vida
+de las Skills}. Hay tres momentos en los que trabaja:
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.5cm,
+    m/.style={bloque, minimum height=2.3cm, text width=4.4cm}]
+  \node[m] (a) {\textbf{Sin misión}\\[2pt] Lleva cada Skill a lo que dice su perfil.\\[2pt]\scriptsize\texttt{applyProfile}};
+  \node[m, right=of a] (b) {\textbf{Una Task la necesita}\\[2pt] La lleva a Active, y hace lugar si no cabe.\\[2pt]\scriptsize\texttt{request}};
+  \node[m, right=of b] (c) {\textbf{La Task ya terminó}\\[2pt] La regresa a lo que dice su perfil.\\[2pt]\scriptsize\texttt{release}};
+  \draw[flecha] (a) -- (b); \draw[flecha] (b) -- (c);
+\end{tikzpicture}
+\end{center}
+
+En los árboles, el segundo y el tercero son dos nodos:
+
+\begin{lstlisting}[language=XML]
+<PrepareSkill skill="detect_objects" state="active"/>
+...
+<ReleaseSkill skill="detect_objects"/>
+\end{lstlisting}
+
+Dos detalles que evitan muchos dolores de cabeza:
+
+\begin{itemize}
+  \item \textbf{\cod{PrepareSkill} es opcional.} Si se te olvida, el primer goal activa la Skill de todos modos, y
+    sólo espera ahí. Se usa para cargar \emph{antes}, mientras el robot hace otra cosa.
+  \item \textbf{\cod{ReleaseSkill} no la apaga}: la regresa a su perfil. Si es \emph{hot}, no pasa nada. Así el
+    mismo árbol sirve con todos los perfiles.
+\end{itemize}
+
+Si una misión falla y no alcanza a soltar algo, no importa: en cuanto deja de haber misión, el ejecutivo
+regresa todo a su perfil.
+
+\section{Cuando no cabe}
+
+Cada Skill declara cuánto ocupa su modelo, y hay un presupuesto para todas juntas:
+
+\begin{lstlisting}[language=yaml]
+skills:
+  interpret:
+    node: /reasoning/llm_server    # who to move
+    vram_mb: 3300                  # what its model takes
+  detect_objects:
+    node: /perception/detect_objects
+    vram_mb: 500
+    model: object_detector         # same name = same model, counted once
+vram_budget_mb: 6500
+\end{lstlisting}
+
+El presupuesto es 6500 y no 8000 porque hay memoria que no se puede soltar: cada proceso que usa la GPU
+conserva unos 250~MB mientras viva, y la pantalla también usa.
+
+Antes de cargar un modelo, el registro suma los que ya están. Si el nuevo no cabe, descarga Skills que
+cumplan \textbf{todo} esto: están Inactive, no son \emph{hot}, ocupan VRAM y nadie las está usando ni cargando. Nunca toca una Active.
+
+\subsection{La cuenta, con números}
+
+Con los valores de hoy:
+
+\begin{center}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\cod{listen} & 1000 \\
+\cod{interpret} & 3300 \\
+\cod{detect_objects} y \cod{perceive_placement} (el mismo modelo) & 500 \\
+\cod{perceive_people} & 450 \\
+\midrule
+\textbf{Todas a la vez} & \textbf{5250} de 6500 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+O sea que hoy caben todas, y el mecanismo todavía no tiene que sacar a nadie. Está para cuando agreguemos otro
+modelo o crezca alguno. Quedan 1250~MB.
+
+Para ver qué haría, imagina un presupuesto de 4000. Listen está Inactive (1000) y una Task pide Interpret
+(3300). Son 4300: sobran 300. El registro descarga Listen, espera a que termine, y carga
+Interpret. En el log aparece \cod{unloading listen to make room for /reasoning/llm_server}.
+
+Si no hay a quién sacar, avisa (\cod{does not fit in the VRAM budget}) y \textbf{la carga de todos modos}. Es
+mejor intentar que rendirse, pero si ves ese mensaje, el perfil está mal armado.
+
+\begin{cuidado}[El presupuesto es una cuenta, no una medición]
+  El registro nunca le pregunta a la tarjeta cuánta memoria queda. Suma los \cod{vram_mb} que alguien escribió. Si
+  cambias un modelo y no corriges su número, la cuenta miente.
+\end{cuidado}
+
+Los valores actuales se midieron en una RTX~5080. Falta medirlos en la computadora oficial.
+
+\section{Cómo le muevo}
+
+\subsection{Cambiar qué hace una Skill en una prueba}
+
+Cambia una palabra en el perfil, compila \cod{justina_executive} y reinicia el ejecutivo.
+
+\subsection{Crear un perfil}
+
+Agrega un bloque en \cod{profiles}. Lo que no menciones será \emph{cold}:
+
+\begin{lstlisting}[language=yaml]
+profiles:
+  laundry:
+    gaze: hot
+    manipulation: hot
+    say: hot
+    detect_objects: hot      # she looks at clothes all the time
+\end{lstlisting}
+
+Úsalo con \cod{profile:=laundry}. Si escribes mal el nombre, el ejecutivo no arranca y dice
+\cod{no profiles.<nombre>.<skill> parameters}. Suma los \cod{vram_mb} de lo que pongas en \emph{hot} y \emph{warm}, y deja lugar
+para la \emph{cold} más grande que vaya a usar esa prueba.
+
+\subsection{Medir un modelo}
+
+\begin{enumerate}
+  \item Lanza sólo esa Skill y mira \cod{nvidia-smi} con ella Active.
+  \item Mándale unos goals: muchos modelos piden más memoria al trabajar que al cargar.
+  \item Escribe el máximo, con algo de margen, en \cod{vram_mb}.
+\end{enumerate}
+
+Para Listen e Interpret ya hay con qué medirlo:
+\cod{measure_listen.py} y
+\cod{measure_interpret.py}, en la carpeta \cod{tools/} de cada paquete.
+
+\subsection{Correr con más o menos memoria}
+
+Si un día se compite con otra computadora, cambia \cod{vram_budget_mb} y pasa a \emph{warm} o \emph{hot} lo que
+quepa. Los árboles no cambian.
+
+\section{Cómo lo veo pasar}
+
+\begin{lstlisting}[language=consola]
+ros2 lifecycle get /hri/listen
+ros2 lifecycle get /reasoning/llm_server
+watch -n 0.5 nvidia-smi
+\end{lstlisting}
+
+Al arrancar, el ejecutivo escribe qué hará con cada una, por ejemplo \cod{skill listen: keep warm}.
+
+\begin{longtable}{@{}P{5.6cm}P{9.4cm}@{}}
+\toprule
+\textbf{Qué ves en el log} & \textbf{Qué significa} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\cod{not reached before the timeout} & La Skill no llegó al estado en \cod{transition_timeout_s} (60~s). Su proceso no está corriendo, o tarda demasiado en cargar. \\
+\cod{the transition was refused} & Su \cod{on_configure} o \cod{on_activate} falló. La causa está en el log \emph{de la Skill}, no aquí. También pasa si la moviste a mano. \\
+\cod{unloading ... to make room for ...} & No cabía, y sacó a otra. Si se repite en cada orden, el perfil está mal armado. \\
+\cod{the skill '...' is not in the registry} & El nombre del árbol no está en \cod{skills}, en \cod{executive.yaml}. \\
+\end{longtable}
+
+\section{Ejercicios}
+
+\begin{enumerate}
+  \item Arranca la demo con \cod{default} y corre \cod{understand}, viendo \cod{nvidia-smi}. Repite con
+    \cod{gpsr}. ¿Cuándo sube la memoria en cada una?
+  \item Pon \cod{vram_budget_mb} en 4000 y busca los mensajes del registro.
+  \item Escribe un perfil para una prueba en la que Justina sólo reciba a gente en la puerta. ¿Qué dejarías
+    \emph{hot}?
+\end{enumerate}

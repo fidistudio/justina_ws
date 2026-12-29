@@ -1,0 +1,220 @@
+\chapter{Ver personas}
+\label{cap:personas}
+
+\section{Qué hace, y qué no}
+
+PerceivePeople dice quién está enfrente, dónde, en qué postura y qué gesto hace. También aprende una cara y la reconoce después.
+
+\begin{itemize}
+  \item No sigue a nadie. Publica dónde está cada persona, y Gaze la mira.
+  \item No guarda las caras. Las convierte en números y se las da a la base de conocimientos.
+  \item No describe a una persona con palabras, ni busca sus manos: son los modos \cod{DESCRIBE} y \cod{HANDS}, que faltan.
+\end{itemize}
+
+\section{Pruébala en cinco minutos}
+
+Usa tres modelos, los mismos para cualquier sede. Exporta uno y baja los otros dos una sola vez, como dice el README en \emph{PerceivePeople}. Los mundos
+no traen gente, así que pon a alguien con la demo corriendo:
+
+\begin{lstlisting}[language=consola]
+ros2 run ros_gz_sim create -name person -file model://person_standing -x -2.0 -y 1.2
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: find_person}"
+\end{lstlisting}
+
+La busca y la sigue con la cabeza 20 segundos. Mientras tanto, arrástrala en Gazebo, \textbf{en pasos cortos}, y mira:
+
+\begin{lstlisting}[language=consola]
+ros2 topic echo /perception/people
+\end{lstlisting}
+
+\section{Dos salidas distintas}
+
+Esta Skill es especial, porque contesta de dos formas:
+
+\begin{tabularx}{\linewidth}{@{}P{4.4cm}LL@{}}
+\toprule
+ & \textbf{El tópico \texttt{/perception/people}} & \textbf{La Action} \\
+\midrule
+Cuándo & Todo el tiempo, mientras esté Active & Cuando alguien pregunta \\
+Para qué & Seguir a alguien & Encontrar, aprender o reconocer \\
+Quién lo usa & Gaze & Los árboles \\
+\bottomrule
+\end{tabularx}
+
+Adentro un solo hilo mira la cámara y publica, hasta 15 veces por segundo. El goal no mira por su cuenta: espera lo que ese hilo ve.
+
+\section{El contrato}
+
+\begin{tabularx}{\linewidth}{@{}P{3.0cm}L@{}}
+\toprule
+\textbf{Modo} & \textbf{Qué hace} \\
+\midrule
+\cod{FIND} (0) & Ve a alguien, o a quien digan \cod{track_id} o \cod{who} \\
+\cod{REGISTER} (1) & Toma diez fotos de una cara y regresa el promedio de las nítidas \\
+\cod{MATCH} (2) & Dice quiénes son, entre las personas que ya conoce \\
+\bottomrule
+\end{tabularx}
+
+Además: \cod{timeout_s}, cuánto espera (0 son 5~s), y \cod{want_attributes}, para el color de la camisa.
+
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}L@{}}
+\toprule
+\textbf{\texttt{code}} & \textbf{Qué pasó} \\
+\midrule
+\cod{OK} (0) & Ahí está \\
+\cod{NOT_FOUND} (1) & Pasó el tiempo y no la vio \\
+\cod{NO_FACE} (2) & Ve a la persona, pero no su cara: está de espaldas o a más de 3~m \\
+\cod{UNAVAILABLE} (3) & Sin imagen, sin base de conocimientos, o un modo que falta \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Los dos nombres de una persona}
+
+\begin{tabularx}{\linewidth}{@{}P{2.8cm}LL@{}}
+\toprule
+ & \cod{track_id} & \cod{person_id} \\
+\midrule
+Qué es & Un número: «la persona 4» & Un nombre: «alex» \\
+Quién lo pone & El seguimiento, al verla & La base de conocimientos, por la cara \\
+Cuánto dura & Hasta que deja de verla 3~s & Mientras dure el \cod{track_id} \\
+\bottomrule
+\end{tabularx}
+
+Sigue a las personas por su lugar \emph{en el mapa}, no en la imagen. Así, al girar la cabeza todos se mueven en la imagen y nadie cambia de número. A cambio, si alguien
+«salta» más de medio metro de una imagen a otra, parece otra persona: por eso los pasos cortos en Gazebo.
+
+\section{Cómo entiende un gesto}
+
+El modelo sólo da 17 puntos del cuerpo: nariz, hombros, codos, muñecas, caderas, rodillas. Con la profundidad se llevan al mapa, y de ahí en adelante son
+\textbf{reglas de geometría que puedes leer}, en \archivo{src/justina_capabilities/justina_vision/justina_vision/gesture_rules.py}:
+
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}L@{}}
+\toprule
+\textbf{Dice} & \textbf{Si} \\
+\midrule
+De pie & La cabeza está a más de 1.45~m, o los muslos están verticales \\
+Sentada & La cabeza está entre 0.9 y 1.45~m y un muslo está a más de 45 grados de la vertical \\
+Acostada & La cabeza está a menos de 0.9~m y el tronco casi horizontal \\
+Brazo levantado & La muñeca está arriba de la cabeza, con el antebrazo hacia arriba \\
+Señala & El brazo está estirado, entre 40 y 120 grados desde abajo \\
+Saluda & La mano va y viene, arriba del hombro, al menos dos veces en 2~s \\
+\bottomrule
+\end{tabularx}
+
+La izquierda y la derecha son \emph{de la persona}. Si no se ven los puntos que hacen falta, no adivina: la postura queda como \cod{POSTURE_UNKNOWN}.
+
+\begin{cuidado}[Saludar necesita velocidad]
+  Es el único que mira varias imágenes. En procesador llegan tan pocas por segundo que un saludo parece un brazo levantado.
+\end{cuidado}
+
+\section{El viaje de una cara}
+
+Cuando \cod{meet_person} conoce a Alex:
+
+\begin{enumerate}
+  \item Listen entiende el nombre: «Alex».
+  \item \cod{PerceivePeople} en modo \cod{REGISTER} toma diez fotos de su cara, tira las borrosas y regresa 128 números que la resumen.
+  \item \cod{RememberPerson} los guarda en \cod{/knowledge}, junto al nombre.
+  \item Después, \cod{recognize_person} usa \cod{MATCH}: saca los números de la cara que ve, y la base busca los más parecidos.
+\end{enumerate}
+
+Dos fotos de la misma persona dan números parecidos. Qué tan parecidos deben ser es \cod{min_face_score}, y lo decide la base, no la visión. En las pruebas con
+fotos de 300 personas reconoció 97.8~\% de las caras a unos 3~m, y confundió a 0.2~\% de los desconocidos.
+
+\section{Dónde vive y su ciclo de vida}
+
+En el proceso \cod{perception_skills}, con las Skills del capítulo~\ref{cap:objetos}, y comparte con ellas la cámara. Su modelo es propio: 450~MB. Las caras se
+procesan en el procesador, en unos 10~ms, y sólo durante \cod{REGISTER} y \cod{MATCH}. Si llega otro goal, espera en la fila.
+
+\section{Cómo le muevo}
+
+\subsection{Los parámetros}
+
+En \cod{vision.yaml}, en \cod{/perception/perceive_people}:
+
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}P{1.4cm}L@{}}
+\toprule
+\textbf{Parámetro} & \textbf{Hoy} & \textbf{Para qué} \\
+\midrule
+\cod{min_score} & 0.5 & Súbelo si ve gente donde no hay \\
+\cod{forget_s} & 3 & Cuánto recuerda a quien se tapó. Más alto aguanta más, y confunde más \\
+\cod{max_rate_hz} & 15 & Cuántas veces por segundo publica, a lo más \\
+\cod{min_face_px} & 28 & La cara más chica que intenta, en pixeles \\
+\cod{register_samples} & 10 & Cuántas fotos toma al conocer a alguien \\
+\bottomrule
+\end{tabularx}
+
+\cod{register_samples} se aplica en el siguiente goal, \cod{forget_s} y \cod{max_rate_hz} al activar, y los demás al configurar.
+
+\subsection{Confunde a la gente, o no la reconoce}
+
+Es \cod{min_face_score}, hoy 0.4, en \archivo{src/justina_knowledge/config/knowledge.yaml}. Ojo: en \cod{vision.yaml} hay otro con el mismo nombre, que es otra cosa: qué tan segura debe estar de que
+eso \emph{es una cara}.
+
+\begin{itemize}
+  \item La confunde con otra: súbelo, de 0.05 en 0.05.
+  \item No la reconoce: antes de bajarlo, mejora la foto. Que mire de frente, a menos de 2~m y con luz.
+\end{itemize}
+
+\subsection{Agregar un gesto}
+
+Por ejemplo, las manos en la cintura. El dato pasa por varios archivos, y si falta uno, no llega:
+
+\begin{enumerate}
+  \item \cod{Person.msg}: la constante, por ejemplo \cod{GESTURE_HANDS_ON_HIPS=6}.
+  \item \cod{gesture_rules.py}: el valor en \cod{Gesture} y la regla en \cod{read_arms}. \cod{body.points} da cualquier punto, y uno que no se vio es
+    \cod{NaN}. Las comparaciones con \cod{NaN} son falsas, así que un punto oculto no dispara la regla.
+  \item \cod{perceive_people_server.py}: la pareja en \cod{_GESTURES}.
+  \item \archivo{src/justina_behavior/justina_bt_nodes/src/next_person.cpp}: su nombre en \cod{kGestures}, por ejemplo \cod{hands_on_hips}, y uno más en el tamaño de ese arreglo.
+  \item \cod{vocabulary.py}, de Interpret: una \cod{Entity} en \cod{DESCRIPTIONS} con \emph{ese mismo nombre} y las formas de decirlo.
+  \item Una prueba en \cod{test_gesture_rules.py}. Ahí ya hay cuerpos de ejemplo.
+\end{enumerate}
+
+Con eso funciona «find the person with the hands on the hips». Un color de camisa nuevo es más corto: el rango de tono en \cod{_HUES}, en
+\cod{attributes.py}, y el color en \cod{_COLORS}, en \cod{vocabulary.py}.
+
+\section{Cuando falla}
+
+\begin{longtable}{@{}P{5.6cm}P{9.4cm}@{}}
+\toprule
+\textbf{Qué ves} & \textbf{Qué revisar} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\cod{configure failed} & Falta alguno de los tres modelos en \cod{models/}. Sin uno, no arranca \\
+Cambia de \cod{track_id} a cada rato & Se tapa más de 3~s, se mueve muy rápido, o llegan pocas imágenes por segundo \\
+\cod{NO_FACE} con la persona enfrente & Está muy cerca y la cámara le ve el pecho. Sube la cabeza, o el torso con la pose \cod{greet} \\
+\cod{Gaze answered code 1} & Perdió a la persona que seguía. El árbol la busca otra vez \\
+Siempre «postura desconocida» & No le ve las piernas ni la cadera. Aléjate \\
+Conoce a gente de la prueba anterior & \cod{ros2 service call /knowledge/forget_people std_srvs/srv/Trigger} \\
+Dice que ese nombre ya existe & Otra persona se registró igual. Pide otro nombre: nunca borra a nadie \\
+\end{longtable}
+
+\section{Ejercicios}
+
+\begin{enumerate}
+  \item Corre \cod{meet_person} y después \cod{recognize_person}. Reinicia el nodo de conocimientos y repite la segunda. ¿Qué cambió?
+  \item Arrastra a la persona dos metros de golpe. ¿Qué pasa con su \cod{track_id}, y por qué?
+  \item Lee \cod{read_posture}. ¿Qué contesta con alguien sentado detrás de una mesa que le tapa las piernas?
+\end{enumerate}
+
+\section{Mapa de archivos}
+
+En \archivo{src/justina_capabilities/justina_vision/justina_vision/}:
+
+\begin{longtable}{@{}P{6.6cm}P{8.4cm}@{}}
+\toprule
+\textbf{Archivo} & \textbf{Qué tiene} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\cod{perceive_people_server.py} & La Skill \\
+\cod{pose_estimator.py} & El modelo de los 17 puntos \\
+\cod{body3d.py} & Los puntos, en el mapa \\
+\cod{gesture_rules.py} & Las posturas y los gestos \\
+\cod{person_tracker.py} & Los \cod{track_id} \\
+\cod{face_recognizer.py} & Las caras \\
+\end{longtable}

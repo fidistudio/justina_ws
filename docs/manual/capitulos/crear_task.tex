@@ -1,0 +1,335 @@
+\chapter{Crear una Task}
+\label{cap:crear-task}
+
+Vamos a enseñarle a Justina a \textbf{saludar a una persona}: «say hello to the person sitting in the
+kitchen». Al terminar, lo entiende por voz, lo confirma y lo hace, sola o en medio de una orden más larga.
+
+No vas a escribir ni una línea de C++ o Python. Todo lo que hace falta ya existe como Skill, así que
+son tres archivos de texto y una prueba.
+
+\section{¿Task, misión, subárbol o Skill?}
+\label{sec:que-crear}
+
+Antes de escribir, decide qué es lo que falta:
+
+\begin{tabularx}{\linewidth}{@{}LP{3.0cm}P{4.6cm}@{}}
+\toprule
+\textbf{Lo que quieres} & \textbf{Es} & \textbf{Va en} \\
+\midrule
+Algo que una persona puede pedir con palabras & Una \textbf{Task} & \cod{trees/tasks/} y \cod{tasks.yaml} \\
+Una prueba completa, que tú arrancas por su nombre & Una \textbf{misión} & \cod{trees/missions/} \\
+Un pedazo que se repite en varios árboles & Un \textbf{subárbol} & \cod{trees/subtrees/} \\
+Algo que el robot todavía no sabe hacer con su cuerpo o sus sensores & Una \textbf{Skill} & Un paquete (capítulo~\ref{cap:crear-skill}) \\
+\bottomrule
+\end{tabularx}
+
+Todas las carpetas de este capítulo están en \archivo{src/justina_behavior/justina_executive/}.
+
+\section{El plano general}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.55cm and 1.2cm]
+  \node[resalta, minimum width=5.6cm] (y) {\textbf{1.} \texttt{config/tasks.yaml}\\ qué es, cómo se pide, cómo se dice};
+  \node[resalta, minimum width=5.6cm, below=of y] (x) {\textbf{2.} \texttt{trees/tasks/greet\_person.xml}\\ cómo se hace};
+  \node[resalta, minimum width=5.6cm, below=of x] (p) {\textbf{3.} \texttt{phrases\_en.yaml}\\ qué dice};
+  \node[bloque, minimum width=5.6cm, right=of y] (i) {Interpret: ya la puede planear};
+  \node[bloque, minimum width=5.6cm, right=of x] (r) {CompilePlan y RunPlan: ya la corren};
+  \node[bloque, minimum width=5.6cm, right=of p] (s) {Say: ya la dice};
+  \draw[flecha] (y) -- (i); \draw[flecha] (x) -- (r); \draw[flecha] (p) -- (s);
+\end{tikzpicture}
+\end{center}
+
+A Interpret no se le toca nada. Lee el catálogo cada vez que se le pide un plan, y sus instrucciones salen de ahí.
+
+\section{Paso 1: declararla en el catálogo}
+
+En \cod{config/tasks.yaml}:
+
+\begin{lstlisting}[language=yaml]
+GreetPerson:
+  enabled: true
+  description: Say hello to a person or introduce yourself. It already includes looking for the person.
+  narration: "greet the person[ {person}][ at the {location}]"
+  args:
+    person: {kind: person, optional: true}
+    location: {kind: location, optional: true}
+  examples:
+    - {say: say hello to the person sitting in the kitchen, args: {person: sitting, location: kitchen}}
+\end{lstlisting}
+
+Cada campo le habla a alguien distinto, y por eso conviene no confundirlos:
+
+\begin{longtable}{@{}P{2.6cm}P{3.7cm}P{8.7cm}@{}}
+\toprule
+\textbf{Campo} & \textbf{Quién lo lee} & \textbf{Cómo escribirlo} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\cod{description} & El modelo de lenguaje & Di qué \emph{incluye}. Sin «already includes looking for the person», el modelo agrega
+  antes un \cod{FindPerson} que sobra \\
+\cod{narration} & La persona, al confirmar & Va después de «I will». Lo que está entre corchetes se omite si falta ese argumento \\
+\cod{args} & El modelo y el compilador & En el orden en que se dicen. Su nombre será un puerto del árbol \\
+\cod{kind} & Interpret & Qué clase de cosa es, para buscarla en la base de conocimientos \\
+\cod{optional} & El compilador & Si falta uno que no es opcional, el plan se rechaza. Los que faltan llegan vacíos al árbol \\
+\cod{needs_surface} & El compilador & Sólo si ahí se toma o se deja un objeto. No es el caso \\
+\cod{examples} & El modelo y las pruebas & Los argumentos, con las palabras de la persona y no con identificadores \\
+\end{longtable}
+
+Los \cod{kind} posibles son \cod{location}, \cod{object}, \cod{person}, \cod{description} y \cod{text}. El
+principio del archivo explica cada uno.
+
+\begin{cuidado}
+  El archivo se revisa al arrancar el ejecutivo. Un \cod{kind} que no existe, un argumento de más en un ejemplo o un
+  \texttt{\{nombre\}} desconocido en la narración detienen el arranque, con un mensaje que dice en qué Task está el
+  error.
+\end{cuidado}
+
+\section{Paso 2: escribir el árbol}
+
+Primero dilo en español, como una receta: \emph{ve al lugar, busca a la persona y acércate; salúdala mientras
+la miras a la cara; libera el modelo de personas}. Después busca qué partes ya existen:
+
+\begin{lstlisting}[language=consola]
+ls src/justina_behavior/justina_executive/trees/subtrees
+\end{lstlisting}
+
+El primer comentario de cada uno dice qué hace y cómo se usa. \cod{go_to_person.xml} ya va, busca y se acerca, y
+además avisa si no encontró a nadie. También trae \cod{KeepLooking}, que sigue la cara. Queda muy poco por
+escribir. Este es \cod{trees/tasks/greet_person.xml}, completo:
+
+\begin{lstlisting}[language=XML]
+<?xml version="1.0"?>
+<!--
+  Goes to a place, looks for a person there, comes closer and says hello. person="" is
+  anybody, and location="" where she already is.
+-->
+<root BTCPP_format="4">
+  <include path="../subtrees/go_to_person.xml"/>
+
+  <BehaviorTree ID="GreetPerson">
+    <Sequence>
+      <SubTree ID="GoToPerson" person="{person}" location="{location}"
+               person_id="{person_id}" position="{position}"/>
+      <Parallel success_count="1" failure_count="1">
+        <Say template_key="greet.hello"/>
+        <SubTree ID="KeepLooking" person_id="{person_id}"/>
+      </Parallel>
+      <ReleaseSkill skill="perceive_people"/>
+    </Sequence>
+  </BehaviorTree>
+</root>
+\end{lstlisting}
+
+Cuatro detalles que son iguales en todas las Tasks:
+
+\begin{itemize}
+  \item \textbf{El \cod{ID} es el nombre de la Task} en \cod{tasks.yaml}, y los argumentos llegan como \texttt{\{person\}} y
+    \texttt{\{location\}}. Si no coinciden, la prueba del paso 4 lo dice.
+  \item \textbf{El \cod{Parallel} con \cod{success_count="1"}} termina con el primero que termine. \cod{KeepLooking} nunca
+    acaba solo: se detiene cuando acaba el saludo.
+  \item \textbf{\cod{ReleaseSkill} al final} suelta el modelo de personas si el perfil dice que es \emph{cold}. Si se te
+    olvida, no falla nada hoy: falla otra Task, cuando no le quepa el suyo.
+  \item \textbf{Si falla, ya lo dijo.} Es una regla del proyecto: quien falla explica el porqué, y la
+    misión sigue con lo demás. Aquí lo hace \cod{GoToPerson}, así que no hay que agregar nada.
+\end{itemize}
+
+Y se incluye en \cod{trees/tasks.xml}, que es la lista que ven todos los planes:
+
+\begin{lstlisting}[language=XML]
+<include path="tasks/greet_person.xml"/>
+\end{lstlisting}
+
+\subsection{Los nodos que tienes a la mano}
+
+\begin{longtable}{@{}P{3.2cm}P{11.8cm}@{}}
+\toprule
+\textbf{Para} & \textbf{Nodos} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Hablar y oír & \cod{Say}, \cod{Listen}, \cod{Interpret} \\
+Moverse & \cod{NavigateTo}, \cod{BackUp}, \cod{GetRobotPose}, \cod{WaitForDoor} \\
+Mirar y ver & \cod{Gaze}, \cod{DetectObjects}, \cod{PerceivePeople}, \cod{PerceivePlacement} \\
+Tomar y dejar & \cod{Pick}, \cod{Place}, \cod{MoveToNamedPose}, \cod{IsHolding} \\
+Preguntar y anotar & \cod{ResolveLocation}, \cod{GetSearchPlan}, \cod{UpdateObject}, \cod{RememberPerson} \\
+Cuentas pequeñas & \cod{FaceObject}, \cod{FacePoint}, \cod{NextPerson}, \cod{AddObjects} \\
+Memoria & \cod{PrepareSkill}, \cod{ReleaseSkill} \\
+De planes & \cod{CompilePlan}, \cod{RunPlan} \\
+\end{longtable}
+
+Los puertos de cada uno están en su archivo de
+\archivo{src/justina_behavior/justina_bt_nodes/include/justina_bt_nodes/}, en el comentario de la clase, con un ejemplo. Los
+que organizan (\cod{Sequence}, \cod{Fallback}, \cod{Parallel}, \cod{RetryUntilSuccessful}\ldots) vienen con BehaviorTree.CPP, y
+están en la sección~\ref{sec:arboles}.
+
+\subsection{Tres patrones que se repiten}
+
+\textbf{Preparar mientras viaja.} El modelo tarda segundos en cargar, y el camino también. Haz las dos cosas a la vez:
+
+\begin{lstlisting}[language=XML]
+<Parallel success_count="-1" failure_count="1">
+  <PrepareSkill skill="perceive_people" state="active"/>
+  <SubTree ID="GoToPlace" place="{location}" display_name="{name}"/>
+</Parallel>
+\end{lstlisting}
+
+\textbf{Intentar, y si no, decirlo.} El \cod{ForceFailure} es importante: sin él, disculparse contaría como haberlo
+logrado.
+
+\begin{lstlisting}[language=XML]
+<Fallback>
+  <Pick object_id="{object_id}"/>
+  <ForceFailure>
+    <Say template_key="object.not_picked" slots="{slots}"/>
+  </ForceFailure>
+</Fallback>
+\end{lstlisting}
+
+\textbf{Que un adorno no arruine lo importante.} Si la cabeza no llega a su ángulo, no es razón para perder la prueba:
+
+\begin{lstlisting}[language=XML]
+<ForceSuccess>
+  <Gaze mode="look_at_point" point="{surface}"/>
+</ForceSuccess>
+\end{lstlisting}
+
+\section{Paso 3: la frase}
+
+En \archivo{src/justina_capabilities/justina_hri/config/phrases_en.yaml}. Con dos o más, elige una al azar:
+
+\begin{lstlisting}[language=yaml]
+greet.hello:
+  - "Hello, I am Justina. It is nice to see you."
+  - "Hi, I am Justina. How are you today?"
+\end{lstlisting}
+
+\section{Paso 4: probarla, de lo barato a lo caro}
+
+Cada escalón cuesta más tiempo que el anterior y encuentra errores distintos. No te saltes los primeros.
+
+\subsection{Sin robot: las pruebas}
+
+\begin{lstlisting}[language=consola]
+colcon build --packages-select justina_executive justina_hri
+colcon test --packages-select justina_executive && colcon test-result --verbose
+\end{lstlisting}
+
+La prueba \cod{EveryTaskBuilds} toma \emph{cada ejemplo} de \cod{tasks.yaml}, compila su plan y construye el árbol.
+Atrapa un \cod{ID} mal escrito, un puerto que no existe o un \cod{include} que falta. No tienes que registrar tu Task en
+ningún lado: la encuentra porque está en el catálogo.
+
+Lo que no puede saber es si el árbol hace lo que querías. Para eso se escribe una prueba propia, en
+\cod{test/test_missions.cpp}, donde las Skills son de mentira y tú decides qué contestan:
+
+\begin{lstlisting}[language=C++]
+TEST_F(PeopleTasks, GreetsWhoeverSheFinds)
+{
+  m_see = [](int) {return std::vector{personAt(2.0)};};
+  EXPECT_EQ(
+    run("ID=\"GreetPerson\" person=\"\" location=\"hallway\""), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_said.back(), "greet.hello|");
+}
+\end{lstlisting}
+
+Aquí siempre hay una persona a dos metros, y la prueba lee lo último que Justina dijo. \cod{PeopleTasks}, en ese mismo
+archivo, trae ya las Skills de mentira.
+
+\subsection{Sin moverse: que la entienda}
+
+Con la demo corriendo, pide la misión \cod{understand} y di «say hello to the person sitting in the kitchen». Debe
+contestar \emph{I will greet the person sitting at the kitchen. Is that right?}
+
+Si no la escoge, es un problema de palabras y no de código. La sección \emph{Entiende mal una Task} del
+capítulo~\ref{cap:interpret} dice en qué orden arreglarlo. Cuando funcione, agrega dos o tres frases distintas a
+\archivo{src/justina_capabilities/justina_reasoning/tools/orders_biorobotics_lab.yaml} y corre \cod{measure_interpret.py}: así
+sabes que tu Task nueva no le estorba a las otras.
+
+\subsection{En Gazebo}
+
+Pon a una persona, porque el mundo no tiene:
+
+\begin{lstlisting}[language=consola]
+ros2 run ros_gz_sim create -name person -file model://person_standing -x -2.0 -y 1.2
+\end{lstlisting}
+
+y pídelo con la misión \cod{gpsr}. Para no hablar cada vez, escribe una misión corta que llame a tu Task directo. Es
+la forma más cómoda de trabajar en un árbol:
+
+\begin{lstlisting}[language=XML]
+<?xml version="1.0"?>
+<!-- Tries GreetPerson without asking for it by voice. -->
+<root BTCPP_format="4" main_tree_to_execute="TryGreet">
+  <include path="../tasks/greet_person.xml"/>
+
+  <BehaviorTree ID="TryGreet">
+    <SubTree ID="GreetPerson" person="" location="living room"/>
+  </BehaviorTree>
+</root>
+\end{lstlisting}
+
+Guárdala en \cod{trees/missions/try_greet.xml}, compila y pídela con \texttt{"\{mission: try\_greet\}"}. No hay que registrarla: el
+nombre del archivo es el nombre de la misión.
+
+\section{Verla en vivo con Groot2}
+
+Groot2 es un programa que dibuja el árbol y pinta cada nodo según su estado. Se instala en tu computadora, no en el
+contenedor, desde la página de BehaviorTree.CPP.
+
+\begin{enumerate}
+  \item Corre una misión. El árbol existe desde que se pide.
+  \item En Groot2, abre el modo de monitoreo y conéctate a \cod{localhost}, puerto 1667. Es \cod{groot_port}, en
+    \cod{config/executive.yaml}.
+  \item Verde es éxito, rojo es fallo y naranja es que sigue corriendo.
+\end{enumerate}
+
+Con \cod{gpsr} verás \cod{RunPlan} como una sola caja, porque el plan es otro árbol que se construye al momento. Otra
+razón para tener una misión como \cod{try_greet}: ahí se ve todo.
+
+\section{Cuando falla}
+
+\begin{longtable}{@{}P{6.4cm}P{8.6cm}@{}}
+\toprule
+\textbf{Qué ves} & \textbf{Qué revisar} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+El ejecutivo no arranca & El mensaje dice la Task y el argumento de \cod{tasks.yaml} que está mal \\
+\cod{cannot load the tree: ...} & Un puerto o un nodo mal escrito. Lo habría dicho \cod{EveryTaskBuilds} \\
+\cod{rejected 'try_greet': no .../try_greet.xml} & No compilaste \cod{justina_executive}, o el nombre no es igual \\
+Cambiaste el XML y hace lo mismo & Cada misión se construye la primera vez y se reutiliza: reinicia el ejecutivo \\
+La Skill funciona sola, pero en el árbol no & Busca en el log del ejecutivo \cod{answered code}. El número está en el \cod{.action} \\
+Se queda en un nodo para siempre & Un \cod{Parallel} esperando a una rama que nunca acaba, como \cod{KeepLooking} \\
+Un puerto llega vacío & Los subárboles no comparten variables: hay que pasarlas (sección~\ref{sec:arboles}) \\
+\end{longtable}
+
+\section{Ejercicios}
+
+\begin{enumerate}
+  \item Agrega la Task de este capítulo y llega hasta Gazebo.
+  \item Haz que, después de saludar, regrese con quien dio la orden y le avise. Pista:
+    \archivo{subtrees/report.xml}.
+  \item Haz que pregunte el nombre y salude con él. Mira cómo lo hace \cod{missions/meet_person.xml}, y usa
+    la frase \cod{greet.person}.
+  \item Pide «say hello to Alex in the kitchen and then go to the fridge». ¿Cuántas Tasks salen, y en qué orden?
+\end{enumerate}
+
+\section{Mapa de archivos}
+
+\begin{longtable}{@{}P{9.2cm}P{5.8cm}@{}}
+\toprule
+\textbf{Archivo} & \textbf{Qué tiene} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\archivo{src/justina_behavior/justina_executive/config/tasks.yaml} & El catálogo \\
+\archivo{src/justina_behavior/justina_executive/trees/tasks/} & Un árbol por Task \\
+\archivo{src/justina_behavior/justina_executive/trees/tasks.xml} & La lista de los que existen \\
+\archivo{src/justina_behavior/justina_executive/trees/subtrees/} & Las piezas compartidas \\
+\archivo{src/justina_behavior/justina_executive/src/task_catalog.cpp} & Lee y revisa el catálogo \\
+\archivo{src/justina_behavior/justina_executive/src/plan_compiler.cpp} & Convierte el plan en un árbol \\
+\archivo{src/justina_behavior/justina_executive/test/test_missions.cpp} & Las pruebas de los árboles \\
+\end{longtable}
