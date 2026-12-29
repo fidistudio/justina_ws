@@ -190,6 +190,20 @@ objects:
     category: snacks
     detector_phrase: pringles can
 
-# Popular English names that Listen expects in HRI (rulebook: guests say
-# their name). The real list comes with the rulebook of the year.
+# Popular English names that Listen expects in an order. The real list comes with
+# the rulebook of the year.
 person_names: [Adam, Alex, Angel, Axel, Charlie, Jane, Jules, Morgan, Paris, Robin, Simone, Sophie]
+
+# In HRI a guest may have any popular English name and like any popular drink
+# (rulebook 5.1), so Listen also expects these. The ones above and the objects of the
+# category drinks are already in.
+guest_names: [Amelia, Andrew, Anna, Anthony, Ashley, Benjamin, Brian, Charlotte, Chris, Daniel,
+              David, Elizabeth, Emily, Emma, Ethan, George, Grace, Hannah, Harry, Helen, Henry,
+              Isabella, Jack, Jacob, James, Jennifer, Jessica, John, Joseph, Julia, Kevin, Laura,
+              Liam, Linda, Lucas, Mark, Mary, Mason, Matthew, Michael, Noah, Oliver, Olivia,
+              Patrick, Paul, Peter, Richard, Robert, Ryan, Samuel, Sarah, Sophia, Susan, Thomas,
+              William]
+drink_names: [apple juice, beer, champagne, chocolate milk, coffee, cranberry juice, energy drink,
+              fanta, ginger ale, grape juice, hot chocolate, iced tea, lemonade, mango juice, milk,
+              milkshake, orange juice, pepsi, pineapple juice, red wine, root beer, smoothie, soda,
+              sprite, tea, tomato juice, tonic water, whiskey, white wine]

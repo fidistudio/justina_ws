@@ -27,9 +27,10 @@
 namespace justina_knowledge
 {
 
-/// What the services ask for. Drinks are the objects of the category
-/// "drinks", so Listen can ask for them alone.
-enum class Kind { Rooms, Locations, Persons, Objects, Drinks };
+/// What the services ask for. Drinks are the objects of the category "drinks"
+/// and the drink names of the arena, so Listen can ask for them alone. Guests
+/// are the persons and many more names: too many to help Listen with an order.
+enum class Kind { Rooms, Locations, Persons, Guests, Objects, Drinks };
 
 /// Reads "location" or "locations" (any case); std::nullopt if unknown.
 [[nodiscard]] std::optional<Kind> kindFromString(std::string_view text);

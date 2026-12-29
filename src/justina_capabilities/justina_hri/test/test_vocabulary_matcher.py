@@ -48,6 +48,12 @@ def test_finds_the_place_in_the_sentence(matcher, heard, expected):
     assert matcher.match(heard, 'locations').entity_id == expected
 
 
+def test_a_name_inside_a_longer_one_is_not_that_one(matcher):
+    matcher.update('drinks', [VocabEntry(name, (name,)) for name in ('tonic water', 'water')])
+    assert matcher.match('Water.', 'drinks').entity_id == 'water'
+    assert matcher.match('tonic water', 'drinks').entity_id == 'tonic water'
+
+
 def test_unknown_words_or_kinds_do_not_match(matcher):
     assert matcher.match('the kitchen', 'locations') is None
     assert matcher.match('', 'locations') is None

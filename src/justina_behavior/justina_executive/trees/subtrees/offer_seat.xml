@@ -1,0 +1,72 @@
+<?xml version="1.0"?>
+<!--
+  Takes the guest who is in front of her to the living room, looks for a free seat and
+  points at it:
+
+    <include path="../subtrees/offer_seat.xml"/>
+    ...
+    <SubTree ID="OfferSeat" guest_name="{name}" seat="{seat}"/>
+
+  living_room is a room of the knowledge base; its search pose has to see the seats from
+  1 to 3 m, because the arm stretches some 70 cm. Without a free seat in sight, the guest
+  takes any, and seat stays empty.
+-->
+<root BTCPP_format="4">
+  <include path="go_to_place.xml"/>
+
+  <BehaviorTree ID="OfferSeat">
+    <Sequence>
+      <SubTree ID="ResolvePlace" place="living_room" pose="{goal}" display_name="{place}"/>
+      <Script code="where := 'location=' .. place; slots := 'name=' .. guest_name"/>
+      <Say template_key="guide.start" slots="{where}"/>
+      <Fallback>
+        <SubTree ID="Navigate" goal="{goal}"/>
+        <ForceSuccess>
+          <Say template_key="nav.failed" slots="{where}"/>
+        </ForceSuccess>
+      </Fallback>
+      <Fallback>
+        <Sequence>
+          <Fallback>
+            <SubTree ID="LookForSeat" pan="0.0" seat="{seat}"/>
+            <SubTree ID="LookForSeat" pan="0.8" seat="{seat}"/>
+            <SubTree ID="LookForSeat" pan="-0.8" seat="{seat}"/>
+          </Fallback>
+          <SubTree ID="PointAtSeat" seat="{seat}" slots="{slots}"/>
+        </Sequence>
+        <Say template_key="guest.any_seat" slots="{slots}"/>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="LookForSeat">
+    <Sequence>
+      <Gaze mode="fixed" pan="{pan}" tilt="-0.35"/>
+      <PerceivePlacement mode="free_seat" position="{seat}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- The arm only points ahead, so the base turns to the seat. She folds it before
+       leaving: somebody may be beside her. -->
+  <BehaviorTree ID="PointAtSeat">
+    <Sequence>
+      <ForceSuccess>
+        <Sequence>
+          <GetRobotPose pose="{robot}"/>
+          <FacePoint robot="{robot}" point="{seat}" pose="{facing}"/>
+          <NavigateTo goal="{facing}"/>
+        </Sequence>
+      </ForceSuccess>
+      <ForceSuccess>
+        <Gaze mode="look_at_point" point="{seat}"/>
+      </ForceSuccess>
+      <ForceSuccess>
+        <MoveToNamedPose pose="point" arm="right"/>
+      </ForceSuccess>
+      <Say template_key="guest.seat" slots="{slots}"/>
+      <ForceSuccess>
+        <MoveToNamedPose pose="navigate" arm="right"/>
+      </ForceSuccess>
+    </Sequence>
+  </BehaviorTree>
+</root>

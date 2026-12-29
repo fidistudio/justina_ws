@@ -4,7 +4,7 @@ uint8 CLOSED_SET=1
 uint8 YES_NO=2
 
 uint8 mode
-string vocabulary_kind               # locations, persons, objects, drinks: the answers of
+string vocabulary_kind               # locations, persons, guests, objects, drinks: the answers of
                                      # CLOSED_SET; in FREE_TEXT, one or more kinds (objects
                                      # locations) whose names help the recognizer
 float32 timeout_s

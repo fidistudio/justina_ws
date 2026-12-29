@@ -14,7 +14,8 @@
 
 """PerceivePeople Skill: who is in front of the robot, where and what they are doing."""
 
-from collections.abc import Callable, Sequence
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 import threading
@@ -115,6 +116,7 @@ class PerceivePeopleServer(LifecycleNode):
         self.declare_parameter('min_face_score', 0.6)
         self.declare_parameter('min_face_px', 28)
         self.declare_parameter('register_samples', 10)
+        self.declare_parameter('describe_samples', 5)
         self._source = source
         self._view = view
         self._estimator: PoseEstimator | None = None
@@ -268,6 +270,7 @@ class PerceivePeopleServer(LifecycleNode):
             PerceivePeople.Goal.FIND: partial(self._find, goal, result),
             PerceivePeople.Goal.REGISTER: partial(self._register, goal, result, []),
             PerceivePeople.Goal.MATCH: partial(self._match, goal, result),
+            PerceivePeople.Goal.DESCRIBE: partial(self._describe, goal, result, []),
         }
         if goal.mode not in modes:
             self.get_logger().error(f'mode {goal.mode} is not supported yet')
@@ -374,6 +377,26 @@ class PerceivePeopleServer(LifecycleNode):
             self._answer(result, sighting, found, goal.want_attributes)
         return bool(found)
 
+    def _describe(self, goal: PerceivePeople.Goal, result: PerceivePeople.Result,
+                  looks: list[dict[str, str]], sighting: Sighting) -> bool:
+        """
+        Say what one person wears, with the colors that most of a few images agree on.
+
+        ``looks`` has the clothes of each image so far. A wrong color is worse
+        than none, so what is not clear is left out.
+        """
+        person = _target(sighting, goal)
+        if person is None:
+            return False
+        goal.track_id = person.track.track_id  # the same person in the next images
+        looks.append(_clothes(sighting.frame.color, person.pose))
+        if len(looks) < self._param('describe_samples'):
+            return False
+        result.description = _in_words(looks)
+        if result.description:
+            self._answer(result, sighting, [person], goal.want_attributes)
+        return True
+
     def _photograph(self, sighting: Sighting, people: Sequence[SeenPerson],
                     ) -> dict[SeenPerson, tuple[float, np.ndarray]]:
         """Return the sharpness and the embedding of each visible face."""
@@ -466,6 +489,36 @@ def _give_names(sighting: Sighting,
 
 def _label(person: Person) -> str:
     return person.person_id or f'person {person.track_id}'
+
+
+def _in_words(looks: Sequence[Mapping[str, str]]) -> str:
+    """Return the clothes that most looks agree on: 'a red shirt and blue trousers'."""
+    votes = Counter(garment for look in looks for garment in look.items())
+    phrases = {'shirt': 'a {} shirt', 'trousers': '{} trousers'}
+    return ' and '.join(
+        phrase.format(color) for name, phrase in phrases.items()
+        for (garment, color), count in votes.items()
+        if garment == name and count > len(looks) / 2)
+
+
+def _clothes(image: np.ndarray, pose: BodyPose) -> dict[str, str]:
+    """Return the color of each garment that is visible."""
+    colors = {'shirt': _shirt_color(image, pose), 'trousers': _trousers_color(image, pose)}
+    return {garment: color for garment, color in colors.items() if color is not None}
+
+
+def _trousers_color(image: np.ndarray, pose: BodyPose) -> str | None:
+    """Return the color along the thighs, if they are visible."""
+    thighs = [(Keypoint.LEFT_HIP, Keypoint.LEFT_KNEE), (Keypoint.RIGHT_HIP, Keypoint.RIGHT_KNEE)]
+    if pose.confidence[np.ravel(thighs)].min() < 0.5:
+        return None
+    pixels = pose.pixels.round().astype(int)
+    hips = np.linalg.norm(pose.pixels[Keypoint.LEFT_HIP] - pose.pixels[Keypoint.RIGHT_HIP])
+    mask = np.zeros(image.shape[:2], np.uint8)
+    for hip, knee in thighs:
+        cv2.line(mask, pixels[hip].tolist(), pixels[knee].tolist(), 1, max(int(hips / 2), 1))
+    thigh_pixels = image[mask.astype(bool)]
+    return dominant_color(thigh_pixels, light_gains(image)) if len(thigh_pixels) else None
 
 
 def _shirt_color(image: np.ndarray, pose: BodyPose) -> str | None:

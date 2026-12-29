@@ -164,7 +164,7 @@ KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_activate(
       std::shared_ptr<Trigger::Response> response) {onForgetPeople(*response);});
 
   KnowledgeChanged changed;
-  changed.kinds = {"rooms", "locations", "persons", "objects", "drinks"};
+  changed.kinds = {"rooms", "locations", "persons", "guests", "objects", "drinks"};
   changed.revision = ++m_revision;
   m_changedPublisher->publish(changed);
 

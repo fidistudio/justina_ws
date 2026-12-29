@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<!--
+  Tells a guest the name and the favorite drink of another one, looking at who listens:
+
+    <include path="../subtrees/introduce_guest.xml"/>
+    ...
+    <SubTree ID="IntroduceGuest" listener="first_guest" listener_name="{name_1}"
+             seat="{seat_1}" guest_name="{name_2}" drink="{drink_2}"/>
+
+  The guests may have changed seats, so she looks for the face of the listener, and only if
+  she does not find it for whoever is in the seat that she offered.
+-->
+<root BTCPP_format="4">
+  <include path="go_to_person.xml"/>
+  <include path="look_around.xml"/>
+
+  <BehaviorTree ID="IntroduceGuest">
+    <Sequence>
+      <Script code="person := '';
+                    slots := 'listener=' .. listener_name .. ';name=' .. guest_name ..
+                             ';drink=' .. drink"/>
+      <Fallback>
+        <SubTree ID="LookAround" mode="match" who="{listener}" person="{person}"/>
+        <SubTree ID="FindAgain" person_id="{person}" position="{seat}"/>
+      </Fallback>
+      <Parallel success_count="1" failure_count="1">
+        <SubTree ID="KeepLooking" _skipIf="person == ''" person_id="{person}"/>
+        <Say template_key="guest.introduce" slots="{slots}"/>
+      </Parallel>
+    </Sequence>
+  </BehaviorTree>
+</root>

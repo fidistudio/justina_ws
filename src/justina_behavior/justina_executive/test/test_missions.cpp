@@ -988,3 +988,160 @@ TEST_F(Gpsr, AsksForAnotherOperatorAndThenSkipsTheOrder)
   EXPECT_EQ(times("plan.skipped"), 1);
   EXPECT_EQ(m_plans, 2);
 }
+
+class Hri : public PeopleTasks
+{
+protected:
+  using Point = geometry_msgs::msg::PointStamped;
+
+  Hri()
+  {
+    m_factory.addSubstitutionRule("*ForgetPeople*", BT::TestNodeConfig{});
+    m_see = [this](int) {return m_guests < 2 ? std::vector{personAt(1.0)} : std::vector<Person>{};};
+    replace(
+      "RememberPerson",
+      {BT::InputPort<std::string>("person_name"),
+        BT::InputPort<std::vector<float>>("face_embedding"), BT::InputPort<std::string>("role"),
+        BT::InputPort<std::string>("favorite_drink"), BT::InputPort<std::string>("description")},
+      [this](BT::TreeNode & self) {
+        m_known.push_back(self.getInput<std::string>("person_name").value());
+        return BT::NodeStatus::SUCCESS;
+      });
+    replace(
+      "PerceivePlacement",
+      {BT::InputPort<std::string>("mode"), BT::OutputPort<Point>("position")},
+      [this](BT::TreeNode & self) {
+        self.setOutput("position", Point{});
+        return m_hasSeats ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+      });
+    replace(
+      "Listen",
+      {BT::InputPort<std::string>("mode"), BT::InputPort<std::string>("vocabulary"),
+        BT::OutputPort<std::string>("entity_id")},
+      [this](BT::TreeNode & self) {
+        const bool isName = self.getInput<std::string>("vocabulary").value() == "guests";
+        const bool isFirst = m_guests == 1;
+        const std::string name{isFirst ? "Emma" : "Liam"};
+        const std::string drink{isFirst ? "milk" : "tea"};
+        self.setOutput("entity_id", !m_canHear ? std::string{} : isName ? name : drink);
+        return m_canHear ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+      });
+    replace(
+      "PerceivePeople",
+      {BT::InputPort<std::string>("mode"), BT::InputPort<std::string>("who"),
+        BT::InputPort<std::string>("track_id"), BT::InputPort<float>("timeout_s"),
+        BT::InputPort<bool>("want_attributes"), BT::OutputPort<std::string>("person_id"),
+        BT::OutputPort<std::vector<Person>>("people"),
+        BT::OutputPort<std::string>("description"),
+        BT::OutputPort<std::vector<float>>("face_embedding")},
+      [this](BT::TreeNode & self) {return perceive(self);});
+    replace(
+      "Say",
+      {BT::InputPort<std::string>("template_key"), BT::InputPort<std::string>("slots")},
+      [this](BT::TreeNode & self) {
+        const auto key = self.getInput<std::string>("template_key").value();
+        const auto slots = self.getInput<std::string>("slots").value_or("");
+        m_said.push_back(key + '|' + slots);
+        if (key == "guest.introduce") {
+          m_introductions.push_back(m_gazePerson + '|' + slots);
+        }
+        return BT::NodeStatus::SUCCESS;
+      });
+  }
+
+  BT::NodeStatus runMission()
+  {
+    if (!m_tree.rootNode()) {
+      m_tree = m_factory.createTreeFromFile(
+        std::filesystem::path{MISSIONS_DIR} / "hri.xml", m_blackboard);
+    }
+    return m_tree.tickWhileRunning();
+  }
+
+  [[nodiscard]] auto times(const std::string & phrase) const
+  {
+    return std::ranges::count(m_said, phrase);
+  }
+
+  int m_guests{0};  // who have come to the entrance so far
+  bool m_canHear{true};
+  bool m_hasSeats{true};
+  std::vector<std::string> m_known;
+  std::vector<std::string> m_introductions;  // who she was looking at, and what she said
+
+private:
+  BT::NodeStatus perceive(BT::TreeNode & self)
+  {
+    const auto mode = self.getInput<std::string>("mode").value();
+    if (mode == "match") {
+      const auto who = self.getInput<std::string>("who").value();
+      self.setOutput("person_id", who);
+      return std::ranges::count(m_known, who) > 0 ? BT::NodeStatus::SUCCESS :
+             BT::NodeStatus::FAILURE;
+    }
+    if (mode == "register") {
+      self.setOutput("face_embedding", std::vector<float>{1.0F});
+    } else if (mode == "describe") {
+      ++m_guests;
+      self.setOutput("description", std::string{"a red shirt"});
+    } else {
+      const auto people = m_see(0);
+      self.setOutput("people", people);
+      return people.empty() ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
+    }
+    return BT::NodeStatus::SUCCESS;
+  }
+
+  BT::Tree m_tree;
+};
+
+TEST_F(Hri, IntroducesTheGuestsLookingAtWhoListens)
+{
+  const std::vector<std::string> expected{
+    "first_guest|listener=Emma;name=Liam;drink=tea",
+    "second_guest|listener=Liam;name=Emma;drink=milk"};
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_introductions, expected);
+  EXPECT_EQ(times("guest.describe|name=Emma;description=a red shirt"), 1);
+  EXPECT_EQ(times("guest.seat|name=Emma"), 1);
+  EXPECT_EQ(times("guest.seat|name=Liam"), 1);
+}
+
+TEST_F(Hri, RunsAgainWithGuestsInTheSamePlace)
+{
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  m_guests = 0;
+  m_introductions.clear();
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_introductions.size(), 2U);
+}
+
+TEST_F(Hri, NeverSaysANameThatSheDidNotHear)
+{
+  m_canHear = false;
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  ASSERT_EQ(m_introductions.size(), 2U);
+  EXPECT_EQ(
+    m_introductions[0],
+    "first_guest|listener=our first guest;name=our second guest;drink=a secret");
+}
+
+TEST_F(Hri, WithoutAFreeSeatInSightAnyWillDo)
+{
+  m_hasSeats = false;
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(times("guest.any_seat|name=Emma"), 1);
+  EXPECT_EQ(m_introductions.size(), 2U);
+}
+
+TEST_F(Hri, IntroducesNobodyIfTheSecondGuestDoesNotCome)
+{
+  BT::TestNodeConfig wait;
+  wait.complete_func = [this] {
+      return m_guests == 0 ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+    };
+  m_factory.addSubstitutionRule("*WaitForGuest*", wait);
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(times("person.not_found|"), 1);
+  EXPECT_TRUE(m_introductions.empty());
+}

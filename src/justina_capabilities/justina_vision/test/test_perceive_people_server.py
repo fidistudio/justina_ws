@@ -25,7 +25,7 @@ from justina_interfaces.srv import MatchPerson
 from justina_vision import perceive_people_server
 from justina_vision.face_recognizer import Face
 from justina_vision.perceive_people_server import (
-    _give_names, ESTIMATOR_GROUP, MATCH_SERVICE, PerceivePeopleServer, RECOGNIZER_GROUP,
+    _give_names, _in_words, ESTIMATOR_GROUP, MATCH_SERVICE, PerceivePeopleServer, RECOGNIZER_GROUP,
     SeenPerson, Sighting)
 from justina_vision.person_tracker import Track
 from justina_vision.pose_estimator import BodyPose, Keypoint
@@ -281,9 +281,29 @@ def test_two_people_are_not_the_same_one():
     assert [person.message.person_id for person in sighting.people] == ['', 'alex', '']
 
 
-@pytest.mark.parametrize('mode', [Goal.DESCRIBE, Goal.HANDS])
-def test_a_mode_that_is_not_ready(harness, mode):
-    response = harness.run(mode=mode)
+def test_describes_the_clothes_of_a_person(harness):
+    result = harness.run(mode=Goal.DESCRIBE).result
+    assert result.code == Result.OK
+    assert result.description == 'a red shirt and red trousers'
+    person, = result.people
+    assert person.pose.pose.position.x == pytest.approx(0.0, abs=0.01)
+
+
+def test_hidden_clothes_are_not_described(harness, monkeypatch):
+    monkeypatch.setattr(perceive_people_server, '_clothes', lambda image, pose: {})
+    result = harness.run(mode=Goal.DESCRIBE).result
+    assert (result.code, result.description) == (Result.NOT_FOUND, '')
+
+
+def test_only_the_colors_of_most_images_are_said():
+    looks = [{'shirt': 'red', 'trousers': 'blue'}, {'shirt': 'red', 'trousers': 'black'},
+             {'shirt': 'pink'}]
+    assert _in_words(looks) == 'a red shirt'
+    assert _in_words([{'trousers': 'blue'}]) == 'blue trousers'
+
+
+def test_a_mode_that_is_not_ready(harness):
+    response = harness.run(mode=Goal.HANDS)
     assert response.status == GoalStatus.STATUS_ABORTED
     assert response.result.code == Result.UNAVAILABLE
 
