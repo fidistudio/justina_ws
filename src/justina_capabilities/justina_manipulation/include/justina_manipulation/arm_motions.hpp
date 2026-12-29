@@ -34,7 +34,6 @@ inline constexpr auto kFoldedPose = "navigate";
 inline constexpr auto kRaisedPose = "raised";
 inline constexpr auto kEdgePose = "over_edge";
 inline constexpr auto kCarryPose = "carry";
-inline constexpr auto kTorsoJoint = "torso_joint";
 
 inline constexpr double kHighestTorso{0.30};
 inline constexpr double kApproach{0.07};    // m of the straight line to the object
