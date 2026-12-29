@@ -19,14 +19,19 @@ Hardware layer that runs on the PC of the Robotino, inside its own image.
 
 It serves the hardware contract (see the README) to the main computer, which
 starts main_computer.launch.py: the base with its brake, the laser, the model
-and the controllers, which move the arms and the head. The torso and the
-grippers are still mock ones: they echo their commands back and move nothing.
+and the controllers, which move the torso, the arms and the head. The grippers
+are still mock ones: they echo their commands back and move nothing.
 """
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import IfCondition
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import (
+    EqualsSubstitution,
+    IfElseSubstitution,
+    LaunchConfiguration,
+    PathJoinSubstitution,
+)
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
@@ -39,6 +44,8 @@ def include(package: str, launch_file: str, **arguments) -> IncludeLaunchDescrip
 
 
 def generate_launch_description() -> LaunchDescription:
+    joints = LaunchConfiguration('joints')
+
     return LaunchDescription([
         DeclareLaunchArgument(
             'base', default_value='true', choices=['true', 'false'],
@@ -47,8 +54,9 @@ def generate_launch_description() -> LaunchDescription:
             'laser', default_value='true', choices=['true', 'false'],
             description='Start the Hokuyo; false where there is none'),
         DeclareLaunchArgument(
-            'joints', default_value='real', choices=['real', 'mock'],
-            description='mock where there are no motors: the joints echo their commands'),
+            'joints', default_value='real', choices=['real', 'passive', 'mock'],
+            description='passive only reads the motors, to move them by hand; mock where '
+                        'there are none, the joints echo their commands'),
         Node(
             package='justina_base',
             executable='robotino_driver',
@@ -63,11 +71,15 @@ def generate_launch_description() -> LaunchDescription:
             output='screen',
         ),
         include('justina_description', 'robot_state_publisher.launch.py',
-                hardware=LaunchConfiguration('joints')),
+                hardware=IfElseSubstitution(EqualsSubstitution(joints, 'mock'), 'mock', 'real')),
         Node(
             package='controller_manager',
             executable='ros2_control_node',
-            parameters=[{'update_rate': 100}],
+            parameters=[PathJoinSubstitution([
+                FindPackageShare('justina_bringup'), 'config',
+                IfElseSubstitution(
+                    EqualsSubstitution(joints, 'passive'),
+                    'controller_manager_passive.yaml', 'controller_manager.yaml')])],
             output='screen',
         ),
         include('justina_controller_configuration', 'default_controllers.launch.py'),

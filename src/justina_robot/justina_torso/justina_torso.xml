@@ -1,0 +1,7 @@
+<library path="justina_torso">
+  <class name="justina_torso/TorsoSystem"
+         type="justina_torso::TorsoSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>The torso, moved by a Pololu Jrk</description>
+  </class>
+</library>

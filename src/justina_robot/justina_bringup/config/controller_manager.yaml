@@ -1,0 +1,4 @@
+# The controller_manager of the Robotino.
+/controller_manager:
+  ros__parameters:
+    update_rate: 100  # Hz
