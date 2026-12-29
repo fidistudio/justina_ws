@@ -1,0 +1,337 @@
+\chapter{La base de conocimientos}
+\label{cap:conocimiento}
+
+¿Dónde está la cocina? ¿Cómo más le dicen al refrigerador? ¿Dónde suelen estar las bebidas? ¿De quién es esa
+cara? Todo eso lo contesta un solo nodo, \cod{/knowledge}.
+
+\section{El problema que resuelve}
+
+Antes había un diccionario de lugares en la voz y otro en la navegación. Agregar un lugar era escribirlo dos
+veces, y si se te olvidaba uno, Justina entendía a dónde ir y no sabía llegar. Ahora hay \textbf{una
+sola fuente de verdad}, y todos le preguntan a ella:
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.35cm]
+  \node[bloque, minimum width=4.9cm] (y) {\texttt{biorobotics\_lab.yaml}\\ la arena: lo escribes tú};
+  \node[resalta, right=1.5cm of y, minimum height=2.2cm] (k) {\texttt{/knowledge}};
+  \node[bloque, minimum width=5.4cm, right=1.5cm of k, yshift=1.35cm] (l) {Listen: ¿qué nombres puedo oír?};
+  \node[bloque, minimum width=5.4cm, below=of l] (i) {Interpret: ¿existe la «banana»?};
+  \node[bloque, minimum width=5.4cm, below=of i] (t) {Tasks: ¿dónde está? ¿dónde busco?};
+  \node[bloque, minimum width=5.4cm, below=of t] (p) {Personas: ¿de quién es esta cara?};
+  \draw[flecha] (y) -- node[above, dato] {configure} (k);
+  \foreach \n in {l,i,t,p} \draw[flecha] (\n.west) -- (k.east);
+\end{tikzpicture}
+\end{center}
+
+No es una Skill: no hace nada, sólo contesta, y siempre tiene que estar. Por eso arranca sola, usa servicios en
+lugar de acciones y no aparece en el \cod{SkillRegistry}.
+
+\section{Lo que sabe siempre y lo que aprende}
+
+Esta es la distinción más importante del capítulo:
+
+\begin{tabularx}{\linewidth}{@{}P{3.7cm}LL@{}}
+\toprule
+ & \textbf{De dónde sale} & \textbf{Cuándo se olvida} \\
+\midrule
+La arena: cuartos, lugares, objetos, nombres & Del archivo YAML & Nunca; cambia si editas el archivo \\
+Dónde vio cada objeto & Lo anotan las Tasks al ver, tomar o dejar algo & Al volver a activar el nodo \\
+Las personas que conoció & Las registra una Task, con su cara & Al pedirlo, o al detener el nodo \\
+\bottomrule
+\end{tabularx}
+
+La razón: que las bebidas \emph{suelen} estar en la mesa blanca es cierto hoy y mañana. Que la coca
+\emph{quedó} en el escritorio sólo es cierto hasta que alguien la mueva. Nada de lo que aprende se escribe en disco, y las
+caras se guardan como números, nunca como fotos.
+
+Para empezar una prueba desde cero:
+
+\begin{lstlisting}[language=consola]
+ros2 lifecycle set /knowledge deactivate     # forgets where the objects are
+ros2 lifecycle set /knowledge activate
+ros2 service call /knowledge/forget_people std_srvs/srv/Trigger   # forgets the people
+\end{lstlisting}
+
+\section{El archivo de la arena}
+
+Es \archivo{src/justina_knowledge/config/arenas/biorobotics_lab.yaml}. Hay uno por sede, y es el
+archivo que más se edita en una competencia.
+
+\subsection{Cuartos y lugares}
+
+\begin{lstlisting}[language=yaml]
+rooms:
+  - id: kitchen
+    display_name: kitchen
+    part_of: lab                     # what is in the kitchen is also in the lab
+    search_poses:
+      - [1.3, 1.45, 0.0]             # where to stand to look at the whole room
+
+locations:
+  - id: dining_table
+    display_name: dining table       # how she says it
+    aliases: [kitchen table, dinner table]   # how people may say it
+    room: kitchen
+    class: table
+    nav_poses:
+      - [2.05, 1.08, -1.5708]        # where to stand: x, y, yaw in the map
+    surface: [2.05, 0.5, 0.75]       # a point on top of it: x, y, z
+\end{lstlisting}
+
+Un \textbf{cuarto} es una zona, y tiene dónde pararse a mirarla completa. Un \textbf{lugar} es algo concreto: un mueble, una
+puerta, un punto. Cada lugar está en un cuarto.
+
+Hay tres preguntas distintas sobre un lugar, y cada una tiene su campo:
+
+\begin{tabularx}{\linewidth}{@{}P{4.6cm}P{3.6cm}L@{}}
+\toprule
+\textbf{Pregunta} & \textbf{Campo} & \textbf{Si falta} \\
+\midrule
+¿Dónde me paro? & \cod{nav_poses} & El archivo no carga: es obligatorio \\
+¿Dónde pongo o tomo cosas? & \cod{surface} & Puede ir ahí, pero no tomar ni dejar nada \\
+¿Dónde suele estar un objeto? & \cod{usual_locations}, en el objeto o su categoría & No sabe dónde buscarlo \\
+\bottomrule
+\end{tabularx}
+
+Puede haber varias \cod{nav_poses}, pero hoy los árboles usan sólo la primera. \cod{class} es informativo: nadie lo lee
+todavía.
+
+\subsection{Objetos, categorías y nombres}
+
+\begin{lstlisting}[language=yaml]
+categories:
+  - id: drinks
+    display_name: drinks
+    aliases: [drink, beverage, beverages]
+    usual_locations: [white_table]   # best place first
+
+objects:
+  - id: coke
+    display_name: coke
+    aliases: [coca cola, cola]
+    category: drinks                 # takes the usual_locations of drinks
+    detector_phrase: red soda can    # how it looks, for the detector
+
+person_names: [Adam, Alex, Angel, ...]
+\end{lstlisting}
+
+Un objeto usa los \cod{usual_locations} de su categoría, salvo que tenga los suyos. \cod{person_names} son los nombres
+que Listen espera oír, no personas que ya conozca.
+
+\section{Las preguntas que contesta}
+
+\begin{longtable}{@{}P{5.2cm}P{9.8cm}@{}}
+\toprule
+\textbf{Servicio} & \textbf{Qué contesta} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\cod{/knowledge/resolve} & De un nombre o alias, el identificador, dónde pararse y su superficie \\
+\cod{/knowledge/get_vocabulary} & Todos los nombres de un tipo, para Listen e Interpret \\
+\cod{/knowledge/search_plan} & Dónde buscar un objeto, el mejor lugar primero \\
+\cod{/knowledge/update_object} & Anota dónde está un objeto, quién lo tiene, o que ya no está ahí \\
+\cod{/knowledge/query_objects} & Lo que recuerda de los objetos \\
+\cod{/knowledge/remember_person} & Registra a una persona con su cara \\
+\cod{/knowledge/match_person} & De una cara, quién es \\
+\cod{/knowledge/forget_people} & Olvida a todas las personas \\
+\end{longtable}
+
+Los puedes llamar a mano, y es la mejor forma de revisar tu archivo:
+
+\begin{lstlisting}[language=consola]
+ros2 service call /knowledge/resolve justina_interfaces/srv/Resolve \
+    "{kind: location, spoken: the refrigerator}"
+ros2 service call /knowledge/search_plan justina_interfaces/srv/SearchPlan \
+    "{object_or_category: coke}"
+\end{lstlisting}
+
+\subsection{Cómo busca un nombre}
+
+Sin distinguir mayúsculas ni guiones, y sin el «the» del principio, el nombre tiene que ser \textbf{igual} al
+identificador, al nombre o a un alias. No adivina:
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Se pregunta} & \textbf{Tipo} & \textbf{Contesta} \\
+\midrule
+\cod{The Refrigerator} & \cod{location} & \cod{fridge} \\
+\cod{kitchen table} & \cod{location} & \cod{dining_table} \\
+\cod{fridg} & \cod{location} & no lo conoce \\
+\cod{kitchen} & \cod{location} & no lo conoce: es un cuarto \\
+\cod{the kitchen} & \cod{room} & \cod{kitchen} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Perdonar errores es trabajo de Listen y de Interpret, que saben qué se oyó. Aquí ya se trabaja con hechos. Los
+árboles que aceptan los dos tipos, como \cod{GoToPlace}, preguntan primero por el lugar y después por el cuarto.
+
+\subsection{Cómo decide dónde buscar}
+
+\cod{search_plan} pone primero donde \emph{vio} el objeto por última vez y luego donde \emph{suele} estar. Así cambia la
+respuesta para la coca mientras Justina trabaja:
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Qué pasó} & \textbf{Dónde buscar} \\
+\midrule
+Nada todavía & mesa blanca \\
+La dejó en el escritorio & escritorio, mesa blanca \\
+Fue al escritorio y no estaba & mesa blanca \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Es una pista, no una certeza. Por eso, si no la encuentra, lo olvida y sigue con el siguiente lugar. Recuerda un
+solo lugar por objeto, así que dos cocas cuentan como una.
+
+\section{Cómo le muevo}
+
+\subsection{Agregar un lugar}
+
+Supongamos una mesa nueva junto a la ventana.
+
+\textbf{1. Consigue las coordenadas.} Con la navegación corriendo y RViz abierto, usa \textbf{Publish Point} y
+lee el punto:
+
+\begin{lstlisting}[language=consola]
+ros2 topic echo /clicked_point
+\end{lstlisting}
+
+Haz clic donde debe pararse, sobre el piso libre. El yaw es hacia dónde mira, en radianes:
+
+\begin{center}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Hacia & $+x$ & $+y$ & $-x$ & $-y$ \\
+\midrule
+yaw & 0 & 1.5708 & 3.1416 & $-1.5708$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{2. Escríbelo} en \cod{locations}:
+
+\begin{lstlisting}[language=yaml]
+- id: window_table
+  display_name: window table
+  aliases: [table by the window]
+  room: office
+  class: table
+  nav_poses:
+    - [1.20, -1.50, -1.5708]
+  surface: [1.20, -2.05, 0.75]       # only if she takes or leaves things there
+\end{lstlisting}
+
+La \cod{surface} es un punto \emph{encima} del mueble, a menos de 35~cm de la orilla y enfrente de la
+\cod{nav_pose}: es hasta donde llega el brazo. La \cod{nav_pose} va tan cerca del mueble como la base se
+pueda parar.
+
+\textbf{3. Compila, reinicia y revisa} con \cod{resolve}. Además, cada lugar aparece en RViz como un marco
+\cod{nav/<lugar>}, y cada cuarto como \cod{room/<cuarto>}. Agrega un display de TF y mira si cayeron donde querías.
+
+\textbf{4. Manda a Justina}: «go to the window table», con la misión \cod{gpsr}. No hay que avisarle a nadie más: Listen e
+Interpret ya conocen el nombre.
+
+\subsection{Agregar un objeto}
+
+\begin{enumerate}
+  \item Agrégalo en \cod{objects}, con su categoría. En \cod{detector_phrase} describe \emph{cómo se ve}, no la marca:
+    \cod{red soda can}, y no «coke». Es lo que busca el detector.
+  \item Exporta el detector otra vez. Sus clases quedan fijas al exportarlo, así que \textbf{un objeto nuevo no se
+    puede ver hasta entonces}. Los comandos están en el README, en \emph{DetectObjects}.
+  \item Para probar en Gazebo, pon el objeto en
+    \archivo{src/justina_simulation/justina_gazebo/config/objects.yaml}.
+\end{enumerate}
+
+Si se te olvida el segundo paso, DetectObjects avisa en el log qué objetos le faltan.
+
+\subsection{Cambiar dónde suele estar algo}
+
+Es \cod{usual_locations}, en la categoría. En la competencia lo anuncian los jueces, y es lo primero que se llena.
+
+\subsection{Usar otra sede}
+
+Crea \cod{config/arenas/<sede>.yaml} y arranca con \cod{venue:=<sede>}. Ese mismo nombre elige el mapa de
+Nav2, para que los dos siempre vayan juntos. Para probar un archivo sin compilar:
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_knowledge knowledge.launch.py arena_file:=/justina_ws/mi_arena.yaml
+\end{lstlisting}
+
+\begin{cuidado}[Si haces un mapa nuevo, revisa las poses]
+  Las coordenadas de la arena son del mapa con el que se escribieron. Un mapa nuevo tiene otro origen, y todos los
+  lugares quedan corridos.
+\end{cuidado}
+
+\section{Cuando falla}
+
+El archivo se revisa completo al cargar. Si algo no cuadra, el nodo no se configura y dice exactamente qué,
+después de \cod{cannot load the arena:}. Es a propósito: es mejor enterarse al arrancar que a media prueba.
+
+\begin{longtable}{@{}P{7.2cm}P{7.8cm}@{}}
+\toprule
+\textbf{Mensaje} & \textbf{Qué pasa} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\cod{location 'x' is in unknown room 'y'} & Escribiste mal el cuarto, o no existe \\
+\cod{'x' is usually in unknown location 'y'} & Lo mismo, en \cod{usual_locations} \\
+\cod{object 'x' has unknown category 'y'} & Falta la categoría \\
+\cod{location 'x' has no nav_poses} & Falta dónde pararse \\
+\cod{room 'x' cannot be part of 'y'} & El cuarto no existe, o ya es parte de otro: sólo hay un nivel \\
+\cod{location id 'x' repeats} & Dos lugares con el mismo \cod{id} \\
+\cod{a pose is written [x, y, yaw]} & Sobran o faltan números \\
+\end{longtable}
+
+Y cuando carga bien pero Justina no hace lo que esperas:
+
+\begin{longtable}{@{}P{5.6cm}P{9.4cm}@{}}
+\toprule
+\textbf{Qué ves} & \textbf{Qué revisar} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Dice que no hay dónde dejarlo & Ese lugar no tiene \cod{surface} \\
+Dice que no sabe dónde conseguirlo & Ni el objeto ni su categoría tienen \cod{usual_locations} con superficie \\
+Busca en un lugar viejo & Lo vio ahí antes. Pregunta \cod{query_objects}, o empieza de cero \\
+Va al lugar correcto, pero el brazo no alcanza & La \cod{surface} está muy adentro, o la \cod{nav_pose} muy lejos \\
+Cambiaste el archivo y no se nota & Falta compilar \cod{justina_knowledge} y reiniciarlo \\
+\end{longtable}
+
+\section{Lo que todavía no hace}
+
+En \cod{justina_interfaces} están definidos \cod{GetFacts} (lo que se anuncia el día de la prueba) y
+\cod{GetCapabilities} (lo que el robot puede cargar o alcanzar), pero nadie los atiende aún. Tampoco se guardan las
+poses exactas de los objetos ni los atributos, como el color. Los comentarios de cada archivo \cod{.srv} y \cod{.msg} dicen qué campos no
+se usan.
+
+\section{Ejercicios}
+
+\begin{enumerate}
+  \item Agrega un lugar tuyo y haz que Justina vaya por voz.
+  \item Escribe mal un cuarto a propósito y busca el error en el log.
+  \item Corre \cod{carry_object} y después llama a \cod{query_objects} y a \cod{search_plan} para la coca. ¿Qué cambió?
+\end{enumerate}
+
+\section{Mapa de archivos}
+
+\begin{longtable}{@{}P{8.6cm}P{6.4cm}@{}}
+\toprule
+\textbf{Archivo} & \textbf{Qué tiene} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\archivo{src/justina_knowledge/config/arenas/} & Una arena por sede \\
+\archivo{src/justina_knowledge/config/knowledge.yaml} & Los parámetros: TF y qué tan parecida debe ser una cara \\
+\archivo{src/justina_knowledge/src/arena.cpp} & Lee y revisa el archivo \\
+\archivo{src/justina_knowledge/src/world_state_service.cpp} & La lógica, sin nada de ROS: se prueba sola \\
+\archivo{src/justina_knowledge/src/person_registry.cpp} & Las personas y sus caras \\
+\archivo{src/justina_knowledge/src/knowledge_manager_node.cpp} & El nodo: sólo traduce entre ROS y la lógica \\
+\end{longtable}

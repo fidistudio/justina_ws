@@ -1,0 +1,175 @@
+\chapter{Poner a andar a Justina}
+\label{cap:andar}
+
+Al final de este capítulo vas a tener a Justina en Gazebo saludando y manejando al pasillo.
+Todavía no hace falta entender nada; eso empieza en el capítulo~\ref{cap:tutoriales}.
+
+\section{Qué necesitas}
+
+\begin{tabularx}{\linewidth}{@{}P{4.2cm}L@{}}
+\toprule
+\textbf{Qué} & \textbf{Para qué} \\
+\midrule
+Linux con Docker y Docker Compose & Todo lo demás ya viene dentro de la imagen: ROS~2 Lyrical, Gazebo, Nav2, MoveIt, Whisper, Piper y el modelo de lenguaje. No instales ROS en tu computadora para esto. \\
+Espacio en disco & La imagen pesa varios GB, por los modelos y las bibliotecas de CUDA. \\
+Tarjeta NVIDIA (opcional) & Acelera los modelos. Hace falta el \emph{NVIDIA Container Toolkit} instalado en tu computadora. \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Si no tienes tarjeta NVIDIA}
+
+Se puede trabajar en casi todo. Cada Skill busca una GPU al cargar y, si no la hay, usa el
+procesador:
+
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}L@{}}
+\toprule
+\textbf{Parte} & \textbf{Qué pasa en CPU} \\
+\midrule
+Navegación, brazos, Say & Igual: siempre usan el procesador. \\
+Listen & Funciona con un modelo más chico (\cod{base.en}), que se equivoca más. \\
+DetectObjects & Funciona, a unos 0.4~s por imagen. \\
+Interpret & Funciona, pero una orden tarda muchos segundos. \\
+\bottomrule
+\end{tabularx}
+
+\section{La primera vez}
+
+\textbf{1. Baja el código y construye la imagen.} Tarda bastante, y sólo se repite si cambia el
+\cod{Dockerfile} o algún \cod{package.xml}:
+
+\begin{lstlisting}[language=consola]
+git clone https://github.com/fidistudio/justina_ws.git
+cd justina_ws
+docker compose build
+\end{lstlisting}
+
+\textbf{2. Deja que el contenedor abra ventanas.} Se hace una vez por sesión, en tu computadora:
+
+\begin{lstlisting}[language=consola]
+xhost +local:docker
+\end{lstlisting}
+
+\textbf{3. Entra al contenedor.} Usa el primer comando, o el segundo si tienes tarjeta NVIDIA:
+
+\begin{lstlisting}[language=consola]
+docker compose run --rm dev
+docker compose -f compose.yaml -f compose.nvidia.yaml run --rm dev
+\end{lstlisting}
+
+\textbf{4. Compila}, ya adentro:
+
+\begin{lstlisting}[language=consola]
+colcon build --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo
+source install/setup.bash
+\end{lstlisting}
+
+\begin{idea}[Qué se guarda y qué se pierde]
+  El repositorio está \emph{montado} en \cod{/justina_ws}: es la misma carpeta de tu computadora. Lo que
+  edites, y también \cod{build/} e \cod{install/}, se conserva. Todo lo demás del contenedor se borra al salir, por el
+  \cod{--rm}. Si instalas algo a mano, desaparece: si hace falta de verdad, va en el \cod{Dockerfile}.
+\end{idea}
+
+Para abrir otra terminal en el mismo contenedor, busca su nombre con \cod{docker ps} y entra:
+
+\begin{lstlisting}[language=consola]
+docker exec -it <nombre> bash
+\end{lstlisting}
+
+Cada terminal nueva ya carga ROS y tu workspace. Si estaba abierta \emph{antes} de compilar por primera vez, corre
+\cod{source install/setup.bash}.
+
+\section{La primera misión}
+
+\textbf{1. Arranca todo}: el simulador, la navegación, las Skills, la base de conocimientos y el
+ejecutivo.
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_executive demo.launch.py
+\end{lstlisting}
+
+Espera a que el log diga \cod{Managed nodes are active}. Es Nav2 avisando que ya puede navegar.
+
+\textbf{2. Dile dónde está.} En otra terminal, abre RViz:
+
+\begin{lstlisting}[language=consola]
+rviz2 -d src/justina_capabilities/justina_navigation/rviz/navDebug.rviz \
+    --ros-args -p use_sim_time:=true
+\end{lstlisting}
+
+En el mapa del laboratorio, Justina empieza en $(-0.5,\ 0)$ mirando hacia $-x$, pero la navegación
+cree que está en el origen. Usa \textbf{2D Pose Estimate}: haz clic donde está el robot y arrastra
+hacia donde mira. Los puntos del láser deben caer sobre las paredes del mapa.
+
+\begin{cuidado}[Si te saltas este paso]
+  Justina va a planear desde un lugar en el que no está. Se nota porque el láser no coincide con las
+  paredes. Es la causa más común de «no navega» o «choca» en la simulación.
+\end{cuidado}
+
+\needspace{6\baselineskip}
+\textbf{3. Pídele la misión \cod{demo}}, en una tercera terminal:
+
+\begin{lstlisting}[language=consola]
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: demo}"
+\end{lstlisting}
+
+Saluda, dice que va al pasillo mientras maneja, y avisa que llegó.
+
+\section{Otras misiones para probar}
+
+Todas se piden igual; sólo cambia el nombre. Cada nombre es un archivo de
+\archivo{src/justina_behavior/justina_executive/trees/missions/}, y su primer comentario explica qué
+hace.
+
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}LP{4.4cm}@{}}
+\toprule
+\textbf{Misión} & \textbf{Qué hace} & \textbf{Además necesita} \\
+\midrule
+\cod{voice_goto} & Pregunta a dónde ir y va & Micrófono \\
+\cod{understand} & Escucha una orden y dice qué haría, sin moverse & Micrófono \\
+\cod{find_object} & Va a la mesa blanca y encuentra la coca & Detector \\
+\cod{carry_object} & Toma la coca y la deja en el escritorio & Detector \\
+\cod{find_person} & Busca a alguien y lo sigue con la cabeza & Modelos de personas y una persona en Gazebo \\
+\cod{gpsr} & La prueba completa: hasta tres órdenes por voz & Micrófono y, según la orden, los modelos \\
+\bottomrule
+\end{tabularx}
+
+Los modelos de visión no vienen en la imagen, por su licencia. El README explica cómo
+exportarlos una vez a la carpeta \cod{models/}, en \emph{DetectObjects} y \emph{PerceivePeople}.
+
+Para detener una misión, presiona \cod{Ctrl+C} en la terminal donde la pediste: eso cancela el goal, y
+Justina se detiene. Sólo corre una misión a la vez; si pides otra, la rechaza.
+
+\section{El ciclo de todos los días}
+
+\begin{enumerate}
+  \item Edita en tu computadora, con tu editor de siempre.
+  \item Compila sólo lo que tocaste: \cod{colcon build --packages-select justina_hri}.
+  \item Reinicia lo que lo usa. Un YAML o un árbol también se \emph{instala}: sin compilar, el cambio no
+    llega.
+  \item Prueba lo más pequeño posible: primero la Skill sola, con \cod{ros2 action send_goal}, y después la
+    misión.
+  \item Corre las pruebas del paquete antes de hacer el pull request:
+\end{enumerate}
+
+\begin{lstlisting}[language=consola]
+colcon test --packages-select justina_hri && colcon test-result --verbose
+\end{lstlisting}
+
+\section{Cuando no arranca}
+
+\begin{longtable}{@{}P{5.3cm}P{9.7cm}@{}}
+\toprule
+\textbf{Qué ves} & \textbf{Qué hacer} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+No se abre la ventana de Gazebo & Repite \cod{xhost +local:docker} en tu computadora. \\
+\cod{Package 'justina_...' not found} & No has compilado, o falta \cod{source install/setup.bash}. \\
+Falta una dependencia al compilar & Alguien cambió un \cod{package.xml}: \cod{docker compose build}. \\
+Cambiaste un YAML y todo sigue igual & Compila ese paquete y reinicia. \\
+No se oye a Justina & Dentro del contenedor: \cod{speaker-test -t wav -c 1 -l 1}. \\
+La misión se rechaza & El nombre no existe, o ya hay otra corriendo. El log del ejecutivo dice cuál de las dos. \\
+La misión falla enseguida & Busca en el log la primera línea en rojo, no la última. Lo de abajo suele ser consecuencia. \\
+\end{longtable}

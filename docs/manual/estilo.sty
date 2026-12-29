@@ -38,6 +38,8 @@
 
 \titleformat{\chapter}[display]{\sffamily\bfseries\color{jazul}}
   {\large\chaptertitlename\ \thechapter}{0.3em}{\Huge}
+\titleformat{\part}[display]{\sffamily\bfseries\color{jazul}\centering}
+  {\LARGE\partname\ \thepart}{0.6em}{\Huge}
 \titlespacing*{\chapter}{0pt}{0pt}{1.5em}
 \titleformat*{\section}{\sffamily\bfseries\Large\color{jazul}}
 \titleformat*{\subsection}{\sffamily\bfseries\large\color{jazul}}
@@ -66,7 +68,7 @@
 \DeclareUrlCommand\archivo{\urlstyle{tt}\color{jazul}}
 
 % --- Cajas ------------------------------------------------------------------
-\newtcolorbox{caja}[2]{enhanced, breakable, colback=#1!5, colframe=#1, boxrule=0pt,
+\newtcolorbox{caja}[2]{enhanced, colback=#1!5, colframe=#1, boxrule=0pt,
   leftrule=3pt, arc=0pt, title={#2}, coltitle=#1, colbacktitle=#1!5,
   fonttitle=\sffamily\bfseries, attach title to upper={\par\smallskip},
   before skip=1em, after skip=1em, parbox=false}
@@ -84,4 +86,9 @@
   proceso/.style={draw=jgris, dashed, rounded corners=4pt, inner sep=9pt},
   flecha/.style={-{Stealth[length=2mm]}, thick, draw=jgris},
 }
+
+% Un título nunca se queda solo al final de la página.
+\RequirePackage{needspace}
+\AddToHook{cmd/section/before}{\needspace{7\baselineskip}}
+\AddToHook{cmd/subsection/before}{\needspace{6\baselineskip}}
 \endinput

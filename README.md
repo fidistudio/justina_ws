@@ -44,7 +44,7 @@ filter of `justina_perception`, DetectObjects and PerceivePeople in
 
 `docs/manual` has the manual for new members of the laboratory, in Spanish and in LaTeX: how the
 architecture works and where to change each thing. It is written chapter by chapter; so far it
-has the introduction and Listen. To build `docs/manual/build/manual.pdf`:
+has the part on the architecture and the chapter on Listen. To build `docs/manual/build/manual.pdf`:
 
 ```bash
 sudo apt install latexmk texlive-luatex texlive-latex-extra texlive-pictures \
