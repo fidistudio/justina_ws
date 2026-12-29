@@ -28,18 +28,15 @@ namespace
 
 using justina_interfaces::msg::ManipulationOutcome;
 
-// Between the body and the surface, as in Pick. Always straight from one pose to
-// the next, so the arm never opens to the side.
-const Route kToSurface{.poses = {kCarryPose, kEdgePose}, .isDirect = true};
-const Route kToBody{.poses = {kEdgePose, kCarryPose}, .isDirect = true};
-const Route kOverEdge{.poses = {kEdgePose}, .isDirect = true};
 const Route kToFold{.poses = {kFoldedPose}, .isDirect = true};
 
 }  // namespace
 
 Place::Place(
-  ArmController & arms, GripperController & grippers, SceneEditor & scene, NamedPoses poses)
-: m_arms{arms}, m_grippers{grippers}, m_scene{scene}, m_motions{arms, std::move(poses)}
+  ArmController & arms, GripperController & grippers, SceneEditor & scene, NamedPoses poses,
+  ManipulationConfig config)
+: m_arms{arms}, m_grippers{grippers}, m_scene{scene}, m_config{std::move(config)},
+  m_toSurface{closeRoute(m_config)}, m_motions{arms, std::move(poses), m_config}
 {
 }
 
@@ -75,7 +72,8 @@ ManipulationOutcome Place::run(
       std::ignore = m_scene.allowContact(side, false);
       // With the torso down the arm would meet the edge of the table.
       if (isDone(m_motions.moveTorso(plan->torsoAbove, shouldStop))) {
-        std::ignore = m_motions.goAlong(kToBody, side, shouldStop, kCarrySpeed);
+        std::ignore =
+          m_motions.goAlong(reversed(m_toSurface), side, shouldStop, m_config.carrySpeed);
       }
     }
     return outcome;
@@ -84,7 +82,7 @@ ManipulationOutcome Place::run(
   onStep("release");
   // Closing again does not move the fingers unless the object is gone.
   const auto angle = m_grippers.close(side, shouldStop);
-  const bool isGone = angle && *angle < kClosedAngle;
+  const bool isGone = angle && *angle < m_config.closedAngle;
   onReleased();
   if (!m_grippers.open(side, object.opening, shouldStop)) {
     return shouldStop() ?
@@ -111,13 +109,15 @@ std::optional<Place::Plan> Place::findPlan(
   const RobotPosture & posture, const ShouldStop & shouldStop, Outcome & outcome)
 {
   for (const double torso : torsoHeights(posture, spot.z() + 0.5 * object.box.size.z())) {
-    const double torsoAbove = std::max(torso + kLift, torsoToCarry(posture, spot.z()));
+    const double torsoAbove = std::max(torso + m_config.lift, torsoToCarry(posture, spot.z()));
     if (torsoAbove > kHighestTorso + kSameHeight) {
       continue;
     }
     Eigen::Vector3d shoulder = posture.shoulders.at(side);
     shoulder.z() += torso - posture.torso;
-    for (const Grasp & placement : planPlacements(object.box, object.opening, spot, shoulder)) {
+    const auto placements =
+      planPlacements(object.box, object.opening, spot, shoulder, m_config.drop);
+    for (const Grasp & placement : placements) {
       if (shouldStop()) {
         return std::nullopt;
       }
@@ -137,15 +137,16 @@ std::optional<Place::Plan> Place::check(
 {
   // On the surface, the object touches it.
   std::ignore = m_scene.allowContact(side, true);
+  const auto & poses = m_toSurface.poses;
   const auto joints =
-    m_arms.solveIk(side, placement.frame, m_motions.jointsAt(kEdgePose, side, torso));
+    m_arms.solveIk(side, placement.frame, m_motions.jointsAt(poses.back(), side, torso));
   if (!joints) {
     return std::nullopt;
   }
   auto onSurface = *joints;
   onSurface[kTorsoJoint] = torso;
   const auto back = m_arms.planLine(
-    side, onSurface, movedBy(placement.frame, -kApproach * placement.approach), true);
+    side, onSurface, movedBy(placement.frame, -m_config.approach * placement.approach), true);
   if (!back) {
     return std::nullopt;
   }
@@ -160,9 +161,10 @@ std::optional<Place::Plan> Place::check(
   const JointTarget up{.group = "torso", .positions = {{kTorsoJoint, torsoAbove}}};
   bool isFree = m_arms.canMove(above, down, false) && m_arms.canMove(behind, up, false);
   std::ignore = m_scene.allowContact(side, false);
-  auto overEdge = m_motions.jointsAt(kEdgePose, side, torsoAbove);
+  const Route fromBody{.poses = {poses.begin() + 1, poses.end()}, .isDirect = true};
+  auto overEdge = m_motions.jointsAt(poses.back(), side, torsoAbove);
   isFree = isFree && m_motions.isFree(
-    m_motions.jointsAt(kCarryPose, side, torsoAbove), kOverEdge, side, torsoAbove) &&
+    m_motions.jointsAt(poses.front(), side, torsoAbove), fromBody, side, torsoAbove) &&
     m_arms.canMove(overEdge, targetOf(side, *joints), true);
   overEdge[fingerJoint(side)] = placement.opening;
   isFree = isFree && m_arms.canMove(overEdge, targetOf(side, lastPoint(*back)), true);
@@ -180,10 +182,10 @@ ManipulationOutcome Place::lower(
   // The torso first: with it down, the arm touches the base in carry.
   auto outcome = m_motions.moveTorso(plan.torsoAbove, shouldStop);
   if (isDone(outcome)) {
-    outcome = m_motions.goAlong(kToSurface, side, shouldStop, kCarrySpeed);
+    outcome = m_motions.goAlong(m_toSurface, side, shouldStop, m_config.carrySpeed);
   }
   if (isDone(outcome)) {
-    outcome = m_arms.moveDirectly(targetOf(side, plan.joints), shouldStop, kCarrySpeed);
+    outcome = m_arms.moveDirectly(targetOf(side, plan.joints), shouldStop, m_config.carrySpeed);
   }
   if (isDone(outcome)) {
     onStep("lower");
@@ -202,7 +204,7 @@ ManipulationOutcome Place::retreat(
     outcome = m_motions.moveTorso(plan.torsoAbove, shouldStop);
   }
   if (isDone(outcome)) {
-    outcome = m_motions.goAlong(kToBody, side, shouldStop);
+    outcome = m_motions.goAlong(reversed(m_toSurface), side, shouldStop);
   }
   if (isDone(outcome)) {
     m_grippers.rest(side);

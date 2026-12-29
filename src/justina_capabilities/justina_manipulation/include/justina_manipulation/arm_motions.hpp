@@ -24,6 +24,7 @@
 #include "justina_interfaces/msg/manipulation_outcome.hpp"
 #include "justina_manipulation/arm_controller.hpp"
 #include "justina_manipulation/grasp_planner.hpp"
+#include "justina_manipulation/manipulation_config.hpp"
 #include "justina_manipulation/named_poses.hpp"
 
 namespace justina_manipulation
@@ -31,15 +32,9 @@ namespace justina_manipulation
 
 // The poses of poses.yaml that Pick and Place go through.
 inline constexpr auto kFoldedPose = "navigate";
-inline constexpr auto kRaisedPose = "raised";
-inline constexpr auto kEdgePose = "over_edge";
-inline constexpr auto kCarryPose = "carry";
 
 inline constexpr double kHighestTorso{0.30};
-inline constexpr double kApproach{0.07};    // m of the straight line to the object
-inline constexpr double kLift{0.05};        // m between the object and the surface
 inline constexpr double kSameHeight{0.01};  // m; the torso does not move for less
-inline constexpr double kCarrySpeed{0.4};   // of the full speed, so the object does not slip
 
 /// What the robot needs to know about itself before it moves an arm.
 struct RobotPosture
@@ -56,6 +51,15 @@ struct Route
   bool isDirect;
 };
 
+/// The two ways from the folded arm to the front of an object. Close to the body, the
+/// arm moves straight from one pose to the next. The open one is for MoveIt to find,
+/// up to 25 cm out of the body.
+[[nodiscard]] Route closeRoute(const ManipulationConfig & config);
+[[nodiscard]] Route openRoute(const ManipulationConfig & config);
+
+/// The way back.
+[[nodiscard]] Route reversed(Route route);
+
 [[nodiscard]] bool isDone(const justina_interfaces::msg::ManipulationOutcome & outcome);
 
 [[nodiscard]] Eigen::Isometry3d movedBy(Eigen::Isometry3d pose, const Eigen::Vector3d & motion);
@@ -68,7 +72,7 @@ struct Route
 /// Where the torso may work with something at `height` (m), best first.
 [[nodiscard]] std::vector<double> torsoHeights(const RobotPosture & posture, double height);
 
-/// The torso for what the hand holds to pass over a surface in the pose over_edge.
+/// The torso for what the hand holds to pass over a surface at the end of the close route.
 [[nodiscard]] double torsoToCarry(const RobotPosture & posture, double surface);
 
 /// The motions that Pick and Place share. They block until they end.
@@ -78,7 +82,7 @@ public:
   using Outcome = justina_interfaces::msg::ManipulationOutcome;
 
   /// The controller belongs to the caller and outlives it.
-  ArmMotions(ArmController & arms, NamedPoses poses);
+  ArmMotions(ArmController & arms, NamedPoses poses, ManipulationConfig config);
 
   /// The joints of the arm in a pose, with the torso at `torso`.
   [[nodiscard]] JointPositions jointsAt(
@@ -96,7 +100,7 @@ public:
   [[nodiscard]] Outcome carryThrough(
     const std::vector<std::string> & poses, Side side, const ShouldStop & shouldStop);
   /// Folds the empty arm the way it came. If it cannot, MoveIt looks for another
-  /// way, also through the raised pose.
+  /// way, also through the open route.
   [[nodiscard]] Outcome fold(Side side, const ShouldStop & shouldStop);
   [[nodiscard]] Outcome moveTorso(double height, const ShouldStop & shouldStop);
   /// It does not look for collisions.
@@ -108,6 +112,7 @@ private:
 
   ArmController & m_arms;
   NamedPoses m_poses;
+  ManipulationConfig m_config;
 };
 
 }  // namespace justina_manipulation

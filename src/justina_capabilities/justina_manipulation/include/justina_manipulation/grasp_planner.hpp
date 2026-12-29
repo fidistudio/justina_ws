@@ -19,6 +19,8 @@
 
 #include <vector>
 
+#include "justina_manipulation/manipulation_config.hpp"
+
 namespace justina_manipulation
 {
 
@@ -45,15 +47,15 @@ struct Grasp
 /// side the arm comes. The best grasps go first: from the front for what stands
 /// up, from above for what is low. Empty if the object is too wide.
 [[nodiscard]] std::vector<Grasp> planGrasps(
-  const Box & object, const Eigen::Vector3d & shoulder);
+  const Box & object, const Eigen::Vector3d & shoulder, const GraspConfig & config = {});
 
 /// The ways to leave upright on a surface what a gripper holds, best first: the
 /// same grasp turned around the vertical. `held` is in the grasping frame and
-/// `spot` is where its base goes. approach is that of the empty hand, which
-/// leaves the other way.
+/// `spot` is where its base goes; the hand lets go `drop` metres over it. approach is
+/// that of the empty hand, which leaves the other way.
 [[nodiscard]] std::vector<Grasp> planPlacements(
   const Box & held, double opening, const Eigen::Vector3d & spot,
-  const Eigen::Vector3d & shoulder);
+  const Eigen::Vector3d & shoulder, double drop);
 
 }  // namespace justina_manipulation
 

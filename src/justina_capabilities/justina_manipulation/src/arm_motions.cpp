@@ -81,6 +81,22 @@ std::vector<double> torsoHeights(const RobotPosture & posture, double height)
   return heights;
 }
 
+Route closeRoute(const ManipulationConfig & config)
+{
+  return {.poses = config.closeRoute, .isDirect = true};
+}
+
+Route openRoute(const ManipulationConfig & config)
+{
+  return {.poses = config.openRoute, .isDirect = false};
+}
+
+Route reversed(Route route)
+{
+  std::ranges::reverse(route.poses);
+  return route;
+}
+
 double torsoToCarry(const RobotPosture & posture, double surface)
 {
   const double shoulder = posture.shoulders.begin()->second.z();
@@ -88,8 +104,8 @@ double torsoToCarry(const RobotPosture & posture, double surface)
     posture.torso + surface + kShoulderOverSurface - shoulder, kLowestCarry, kHighestTorso);
 }
 
-ArmMotions::ArmMotions(ArmController & arms, NamedPoses poses)
-: m_arms{arms}, m_poses{std::move(poses)}
+ArmMotions::ArmMotions(ArmController & arms, NamedPoses poses, ManipulationConfig config)
+: m_arms{arms}, m_poses{std::move(poses)}, m_config{std::move(config)}
 {
 }
 
@@ -136,12 +152,12 @@ ManipulationOutcome ArmMotions::carryThrough(
 {
   for (const auto & pose : poses) {
     const auto target = poseOf(pose, side);
-    auto outcome = m_arms.moveDirectly(target, shouldStop, kCarrySpeed);
+    auto outcome = m_arms.moveDirectly(target, shouldStop, m_config.carrySpeed);
     if (!isDone(outcome) && outcome.code != ManipulationOutcome::PREEMPTED) {
       RCLCPP_WARN(
         rclcpp::get_logger("manipulation"), "no direct way to %s (%s): looking for another",
         pose.c_str(), outcome.message.c_str());
-      outcome = m_arms.moveTo(target, shouldStop, kCarrySpeed);
+      outcome = m_arms.moveTo(target, shouldStop, m_config.carrySpeed);
     }
     if (!isDone(outcome)) {
       return outcome;
@@ -153,7 +169,10 @@ ManipulationOutcome ArmMotions::carryThrough(
 ManipulationOutcome ArmMotions::fold(Side side, const ShouldStop & shouldStop)
 {
   // From the first of these poses that it can reach, which depends on where it is.
-  for (const std::string pose : {kFoldedPose, kEdgePose, kCarryPose, kFoldedPose}) {
+  std::vector<std::string> poses = reversed(closeRoute(m_config)).poses;
+  poses.insert(poses.begin(), kFoldedPose);
+  poses.emplace_back(kFoldedPose);
+  for (const std::string & pose : poses) {
     const auto direct = m_arms.moveDirectly(poseOf(pose, side), shouldStop);
     const bool isFolded = isDone(direct) && pose == kFoldedPose;
     if (isFolded || direct.code == ManipulationOutcome::PREEMPTED) {
@@ -164,7 +183,7 @@ ManipulationOutcome ArmMotions::fold(Side side, const ShouldStop & shouldStop)
   if (isDone(outcome) || outcome.code == ManipulationOutcome::PREEMPTED) {
     return outcome;
   }
-  outcome = m_arms.moveTo(poseOf(kRaisedPose, side), shouldStop);
+  outcome = goAlong(reversed(openRoute(m_config)), side, shouldStop);
   return isDone(outcome) ? m_arms.moveTo(poseOf(kFoldedPose, side), shouldStop) : outcome;
 }
 

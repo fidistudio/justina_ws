@@ -12,12 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from functools import partial
 import math
 
-from justina_vision.gesture_rules import Gesture, Posture, read_arms, read_posture, WaveDetector
+from justina_vision import gesture_rules
+from justina_vision.gesture_rules import Gesture, Posture, WaveDetector
 import numpy as np
 from people import body, from_points, NOT_SEEN, standing_points
 import pytest
+
+read_posture = partial(gesture_rules.read_posture, low_head=0.9, standing_head=1.45)
+read_arms = partial(gesture_rules.read_arms, low_head=0.9)
 
 
 def turned(points, about, angle):

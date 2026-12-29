@@ -44,9 +44,7 @@ class Gesture(enum.Enum):
 
 
 _LYING_TRUNK = math.radians(60)  # from the vertical
-_LOW_HEAD_HEIGHT = 0.9  # metres; lower than somebody on a chair
 _SITTING_THIGH = math.radians(45)  # from the vertical
-_STANDING_HEAD_HEIGHT = 1.45  # metres; higher than somebody on a chair
 
 _STRAIGHT_ELBOW = math.radians(145)
 _POINTING_ARM = (math.radians(40), math.radians(120))  # from hanging down
@@ -59,14 +57,18 @@ _ARMS = (
 )
 
 
-def read_posture(body: Body3D) -> Posture:
-    """Tell whether the person is standing, sitting or lying."""
+def read_posture(body: Body3D, low_head: float, standing_head: float) -> Posture:
+    """
+    Tell whether the person is standing, sitting or lying.
+
+    The head of somebody on a chair is between ``low_head`` and ``standing_head`` metres.
+    """
     trunk = (body.middle(Kp.LEFT_SHOULDER, Kp.RIGHT_SHOULDER)
              - body.middle(Kp.LEFT_HIP, Kp.RIGHT_HIP))
-    if body.head[2] < _LOW_HEAD_HEIGHT:
+    if body.head[2] < low_head:
         # Without the trunk, the thighs alone may be those of somebody lying.
         return Posture.LYING if _tilt(trunk) > _LYING_TRUNK else Posture.UNKNOWN
-    if body.head[2] > _STANDING_HEAD_HEIGHT:
+    if body.head[2] > standing_head:
         return Posture.STANDING  # even if a table hides the legs
     thighs = [_tilt(body.points[hip] - body.points[knee])
               for hip, knee in ((Kp.LEFT_HIP, Kp.LEFT_KNEE), (Kp.RIGHT_HIP, Kp.RIGHT_KNEE))]
@@ -76,10 +78,10 @@ def read_posture(body: Body3D) -> Posture:
     return Posture.UNKNOWN
 
 
-def read_arms(body: Body3D) -> Gesture:
+def read_arms(body: Body3D, low_head: float) -> Gesture:
     """Tell whether an arm is raised or points at something; see WaveDetector for waving."""
     pointing = Gesture.NONE
-    if body.head[2] < _LOW_HEAD_HEIGHT:
+    if body.head[2] < low_head:
         return pointing  # the arms of somebody lying are level, but do not point
     for shoulder, elbow, wrist, raising, pointing_side in _ARMS:
         upper = body.points[elbow] - body.points[shoulder]

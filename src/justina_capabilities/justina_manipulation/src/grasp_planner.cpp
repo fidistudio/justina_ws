@@ -30,18 +30,12 @@ using Eigen::AngleAxisd;
 using Eigen::Vector3d;
 
 // Shape of the gripper, measured on its meshes, in metres.
-constexpr double kMaxWidth{0.12};     // of the object between the fingers
-constexpr double kClearance{0.025};   // between each finger and the object, open
 constexpr double kReachIn{0.045};     // how far the fingers go past the near side
 constexpr double kGraspDepth{0.02};   // from the grasping frame to where they hold
 constexpr double kTipLength{0.025};   // of the fingers past where they hold
 constexpr double kHandHalfHeight{0.05};
-constexpr double kHighestHold{0.07};  // over the surface, from the front
 constexpr double kMargin{0.005};      // to the surface under the object
 
-// What stands higher than this is taken from the front.
-constexpr double kTallHeight{0.08};
-constexpr double kDrop{0.005};  // m over the surface where the hand lets go
 // rad from the line between the shoulder and the object
 constexpr std::array kTurns{0.0, 0.3, -0.3, 0.6, -0.6};
 
@@ -62,15 +56,16 @@ constexpr std::array kTurns{0.0, 0.3, -0.3, 0.6, -0.6};
 /// The grasp that holds the object at that point. The gripper advances along
 /// its -z axis and closes along y.
 [[nodiscard]] std::optional<Grasp> makeGrasp(
-  const Box & object, const Vector3d & point, const Vector3d & approach, const Vector3d & closing)
+  const Box & object, const Vector3d & point, const Vector3d & approach, const Vector3d & closing,
+  const GraspConfig & config)
 {
   const double width = extentAlong(object, closing);
-  if (width > kMaxWidth) {
+  if (width > config.maxWidth) {
     return std::nullopt;
   }
   Grasp grasp{
     .frame = Eigen::Isometry3d::Identity(), .approach = approach,
-    .opening = fingerAngle(width + 2.0 * kClearance)};
+    .opening = fingerAngle(width + 2.0 * config.fingerRoom)};
   grasp.frame.linear().col(0) = approach.cross(closing);
   grasp.frame.linear().col(1) = closing;
   grasp.frame.linear().col(2) = -approach;
@@ -78,14 +73,16 @@ constexpr std::array kTurns{0.0, 0.3, -0.3, 0.6, -0.6};
   return grasp;
 }
 
-void addFrontGrasps(const Box & object, const Vector3d & shoulder, std::vector<Grasp> & grasps)
+void addFrontGrasps(
+  const Box & object, const Vector3d & shoulder, const GraspConfig & config,
+  std::vector<Grasp> & grasps)
 {
   const Vector3d center = object.pose.translation();
   const double bottom = center.z() - 0.5 * object.size.z();
   const double top = center.z() + 0.5 * object.size.z();
   // Low, so what is tall passes over the table on the way back.
   const double height = std::max(
-    std::min(center.z(), bottom + kHighestHold), bottom + kHandHalfHeight + kMargin);
+    std::min(center.z(), bottom + config.holdHeight), bottom + kHandHalfHeight + kMargin);
   if (height > top - kMargin) {
     return;  // the hand would hit the surface
   }
@@ -101,13 +98,14 @@ void addFrontGrasps(const Box & object, const Vector3d & shoulder, std::vector<G
     // Always with the hand level: from a tilted one the object turns while it moves
     // and later falls when it is left. Nor with the hand upside down (-left): the
     // wrist almost never gets there.
-    if (const auto grasp = makeGrasp(object, point, level, left)) {
+    if (const auto grasp = makeGrasp(object, point, level, left, config)) {
       grasps.push_back(*grasp);
     }
   }
 }
 
-void addTopGrasps(const Box & object, std::vector<Grasp> & grasps)
+void addTopGrasps(
+  const Box & object, const GraspConfig & config, std::vector<Grasp> & grasps)
 {
   const Vector3d center = object.pose.translation();
   const double bottom = center.z() - 0.5 * object.size.z();
@@ -126,7 +124,7 @@ void addTopGrasps(const Box & object, std::vector<Grasp> & grasps)
     [&object](const Vector3d & direction) {return extentAlong(object, direction);});
   for (const Vector3d & closing : directions) {
     for (const Vector3d & side : {closing, Vector3d{-closing}}) {
-      if (const auto grasp = makeGrasp(object, point, -Vector3d::UnitZ(), side)) {
+      if (const auto grasp = makeGrasp(object, point, -Vector3d::UnitZ(), side, config)) {
         grasps.push_back(*grasp);
       }
     }
@@ -135,23 +133,24 @@ void addTopGrasps(const Box & object, std::vector<Grasp> & grasps)
 
 }  // namespace
 
-std::vector<Grasp> planGrasps(const Box & object, const Vector3d & shoulder)
+std::vector<Grasp> planGrasps(
+  const Box & object, const Vector3d & shoulder, const GraspConfig & config)
 {
   std::vector<Grasp> grasps;
-  if (object.size.z() > kTallHeight) {
-    addFrontGrasps(object, shoulder, grasps);
+  if (object.size.z() > config.tallHeight) {
+    addFrontGrasps(object, shoulder, config, grasps);
     if (grasps.empty()) {
-      addTopGrasps(object, grasps);  // too wide from the front
+      addTopGrasps(object, config, grasps);  // too wide from the front
     }
   } else {
-    addTopGrasps(object, grasps);
-    addFrontGrasps(object, shoulder, grasps);
+    addTopGrasps(object, config, grasps);
+    addFrontGrasps(object, shoulder, config, grasps);
   }
   return grasps;
 }
 
 std::vector<Grasp> planPlacements(
-  const Box & held, double opening, const Vector3d & spot, const Vector3d & shoulder)
+  const Box & held, double opening, const Vector3d & spot, const Vector3d & shoulder, double drop)
 {
   // The hand seen from the object, which stands upright.
   const Eigen::Isometry3d hand = held.pose.inverse();
@@ -160,7 +159,7 @@ std::vector<Grasp> planPlacements(
   const bool isFromTop = approach.head<2>().norm() < 0.5;
   const Vector3d heading = isFromTop ? Vector3d{hand.linear().col(0)} : approach;
   const double straight = std::atan2(spot.y() - shoulder.y(), spot.x() - shoulder.x());
-  const Eigen::Translation3d center{spot + (0.5 * held.size.z() + kDrop) * Vector3d::UnitZ()};
+  const Eigen::Translation3d center{spot + (0.5 * held.size.z() + drop) * Vector3d::UnitZ()};
 
   std::vector<Grasp> placements;
   for (const double turn : kTurns) {

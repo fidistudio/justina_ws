@@ -141,11 +141,13 @@ En \cod{vision.yaml}, en \cod{/perception/perceive_people}:
 \cod{forget_s} & 3 & Cuánto recuerda a quien se tapó. Más alto aguanta más, y confunde más \\
 \cod{max_rate_hz} & 15 & Cuántas veces por segundo publica, a lo más \\
 \cod{min_face_px} & 28 & La cara más chica que intenta, en pixeles \\
+\cod{standing_head_m} & 1.45 & Con la cabeza más alta que esto, en metros, está de pie. Más baja decide por los muslos \\
+\cod{low_head_m} & 0.9 & Con la cabeza más baja que esto, sólo puede estar acostada \\
 \cod{register_samples} & 10 & Cuántas fotos toma al conocer a alguien \\
 \bottomrule
 \end{tabularx}
 
-\cod{register_samples} se aplica en el siguiente goal, \cod{forget_s} y \cod{max_rate_hz} al activar, y los demás al configurar.
+\cod{register_samples} y las dos alturas se aplican al momento, \cod{forget_s} y \cod{max_rate_hz} al activar, y los demás al configurar.
 
 \subsection{Confunde a la gente, o no la reconoce}
 

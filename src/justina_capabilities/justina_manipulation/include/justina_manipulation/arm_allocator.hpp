@@ -27,8 +27,6 @@
 namespace justina_manipulation
 {
 
-constexpr double kClosedAngle{0.05};  // rad; with less there is nothing between the fingers
-
 /// What a gripper has, to know if it is still there and to put it down.
 struct HeldObject
 {
@@ -50,10 +48,10 @@ public:
   void hold(Side side, const HeldObject & object);
   void release(Side side);
 
-  /// Forgets the object if the fingers closed, because it fell or somebody took
-  /// it, or if they opened. Returns whether that happened. It takes five calls in a
-  /// row to believe it, because the fingers shake while the arm moves.
-  bool checkFingers(Side side, double fingerAngle);
+  /// Forgets the object if the fingers closed (below `closedAngle`), because it fell
+  /// or somebody took it, or if they opened. Returns whether that happened. It takes
+  /// five calls in a row to believe it, because the fingers shake while the arm moves.
+  bool checkFingers(Side side, double fingerAngle, double closedAngle);
 
   /// std::nullopt if the gripper is free.
   [[nodiscard]] std::optional<HeldObject> held(Side side) const;

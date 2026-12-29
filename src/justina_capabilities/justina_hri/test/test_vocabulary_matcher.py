@@ -74,5 +74,5 @@ def test_prompt_lists_every_name_with_the_display_names_last(matcher):
     ('That is not right.', None),
 ])
 def test_yes_or_no(heard, expected):
-    match = match_yes_no(heard)
+    match = match_yes_no(heard, ('yes', 'right'), ('no', 'nope', 'not'))
     assert (match.entity_id if match else None) == expected

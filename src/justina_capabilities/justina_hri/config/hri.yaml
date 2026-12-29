@@ -20,11 +20,15 @@
     language: en
     beam_size: 1              # greedy: short commands, lowest latency
     vad_threshold: 0.5        # Silero speech probability that starts an utterance
+    min_speech_ms: 120        # less voice than this is a knock or a beep; a short "no" has 250
     min_silence_ms: 700       # silence that ends it (a goal may ask for more)
     max_utterance_s: 15.0
     default_timeout_s: 8.0    # when a goal says 0: wait this long for speech to start
     denoise_strength: 0.7     # how much noise noisereduce removes: 0 nothing, 1 all (and some voice)
     match_threshold: 0.75     # below this a closed-set answer is NO_MATCH
+    # The answers to a yes or no question. In quotes: without them, yes and no are booleans.
+    yes_words: ['yes', 'yeah', 'yep', 'correct', 'right', 'sure', 'affirmative']
+    no_words: ['no', 'nope', 'wrong', 'incorrect', 'negative', 'not', "isn't"]
     ready_earcon: true        # two short tones when the robot starts listening
     earcon_volume: 0.6
     post_speech_margin_ms: 300  # ignore the microphone this long after Say talks

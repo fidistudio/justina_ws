@@ -28,6 +28,7 @@
 #include "justina_manipulation/arm_motions.hpp"
 #include "justina_manipulation/grasp_planner.hpp"
 #include "justina_manipulation/gripper_controller.hpp"
+#include "justina_manipulation/manipulation_config.hpp"
 #include "justina_manipulation/scene_editor.hpp"
 
 namespace justina_manipulation
@@ -43,7 +44,7 @@ public:
   /// The controllers and the scene belong to the caller and outlive it.
   Pick(
     ArmController & arms, GripperController & grippers, SceneEditor & scene,
-    NamedPoses poses);
+    NamedPoses poses, ManipulationConfig config);
 
   /// Called when a step begins: approach, grasp, lift or retreat.
   using OnStep = std::function<void(const std::string & step, Side side)>;
@@ -64,10 +65,6 @@ public:
     const ShouldStop & shouldStop);
 
 private:
-  /// Between the folded arm and the front of the object.
-  static const Route kCloseRoute;
-  static const Route kOpenRoute;
-
   struct Candidate
   {
     Side side;
@@ -88,8 +85,8 @@ private:
   };
 
   /// The grasps that have a chance, best first.
-  [[nodiscard]] static std::vector<Candidate> listCandidates(
-    const Box & object, const std::vector<Side> & sides, const RobotPosture & posture);
+  [[nodiscard]] std::vector<Candidate> listCandidates(
+    const Box & object, const std::vector<Side> & sides, const RobotPosture & posture) const;
   /// Puts the object in the scene and looks for the straight line that ends in the
   /// grasp. The answer goes backwards, from the grasp to the front of the object,
   /// so the arm that does it in reverse ends exactly there.
@@ -116,6 +113,7 @@ private:
   ArmController & m_arms;
   GripperController & m_grippers;
   SceneEditor & m_scene;
+  ManipulationConfig m_config;
   ArmMotions m_motions;
 };
 

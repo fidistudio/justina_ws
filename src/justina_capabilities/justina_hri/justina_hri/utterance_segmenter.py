@@ -23,7 +23,6 @@ import numpy as np
 
 _HYSTERESIS = 0.15  # speech ends below threshold - 0.15, as Silero recommends
 _PRE_ROLL_S = 0.3  # audio kept from before the start, so no syllable is lost
-_MIN_SPEECH_S = 0.12  # less voice than this is a knock or a beep; a short "no" has 0.25
 _NOISE_S = 1.0  # last second of non-speech, the noise profile for noisereduce
 
 
@@ -46,17 +45,18 @@ class UtteranceSegmenter:
 
     An utterance starts when the speech probability reaches ``threshold``
     and ends after ``min_silence_ms`` below ``threshold - 0.15``, or when it
-    reaches ``max_utterance_s``. A sound too short to be a word is dropped, and
-    the wait goes on. No ROS: it is tested with recorded WAVs.
+    reaches ``max_utterance_s``. A sound with less voice than ``min_speech_ms`` is a
+    knock or a beep: it is dropped, and the wait goes on. No ROS: it is tested with recorded WAVs.
     One segmenter serves one Listen goal.
     """
 
     def __init__(self, detector: VoiceDetector, sample_rate: int, threshold: float,
-                 min_silence_ms: int, max_utterance_s: float) -> None:
+                 min_silence_ms: int, max_utterance_s: float, min_speech_ms: int) -> None:
         self._detector = detector
         self._sample_rate = sample_rate
         self._threshold = threshold
         self._min_silence = int(sample_rate * min_silence_ms / 1000)
+        self._min_speech = int(sample_rate * min_speech_ms / 1000)
         self._max_samples = int(sample_rate * max_utterance_s)
         self._pre_roll: deque[np.ndarray] = deque()
         self._noise: deque[np.ndarray] = deque()
@@ -96,7 +96,7 @@ class UtteranceSegmenter:
             return None
         frames, self._frames = self._frames, []
         self._pre_roll.clear()
-        if self._speech < _MIN_SPEECH_S * self._sample_rate:
+        if self._speech < self._min_speech:
             for frame in frames:  # the next word may start right now
                 _keep_last(self._pre_roll, frame, int(self._sample_rate * _PRE_ROLL_S))
             return None

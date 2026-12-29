@@ -107,6 +107,8 @@ class PerceivePeopleServer(LifecycleNode):
         self.declare_parameter('max_rate_hz', 15.0)
         self.declare_parameter('forget_s', 3.0)
         self.declare_parameter('default_timeout_s', 5.0)
+        self.declare_parameter('low_head_m', 0.9)
+        self.declare_parameter('standing_head_m', 1.45)
         self.declare_parameter('face_backend', 'opencv')
         self.declare_parameter('face_detector_model', '')
         self.declare_parameter('face_embedder_model', '')
@@ -238,6 +240,9 @@ class PerceivePeopleServer(LifecycleNode):
 
     def _to_message(self, pose: BodyPose, body: Body3D, track: Track, stamp: Time) -> Person:
         is_waving = track.wave.update(stamp.nanoseconds * 1e-9, body)
+        low_head = self._param('low_head_m')
+        posture = read_posture(body, low_head, self._param('standing_head_m'))
+        gesture = Gesture.WAVING if is_waving else read_arms(body, low_head)
         message = Person(
             track_id=track.track_id,
             person_id=track.person_id,
@@ -247,8 +252,8 @@ class PerceivePeopleServer(LifecycleNode):
                 Keypoint3D() if np.isnan(point[2])  # score 0: not seen
                 else Keypoint3D(position=_to_point(point), score=float(confidence))
                 for point, confidence in zip(body.points, pose.confidence)],
-            posture=_POSTURES[read_posture(body)],
-            gesture=_GESTURES[Gesture.WAVING if is_waving else read_arms(body)])
+            posture=_POSTURES[posture],
+            gesture=_GESTURES[gesture])
         message.pose.header.frame_id = self._param('map_frame')
         message.pose.header.stamp = stamp.to_msg()
         message.pose.pose.position = _to_point(body.torso)

@@ -15,7 +15,7 @@
 
 """Map what was heard to a knowledge base entity: 'the fridge' -> fridge."""
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 import re
 
@@ -23,9 +23,6 @@ from rapidfuzz import fuzz
 
 YES = 'yes'
 NO = 'no'
-_YES_WORDS = frozenset({'yes', 'yeah', 'yep', 'correct', 'right', 'sure', 'affirmative'})
-# 'not right' has a word of each: it is unclear, and never a yes.
-_NO_WORDS = frozenset({'no', 'nope', 'wrong', 'incorrect', 'negative', 'not', "isn't"})
 _NOT_A_LETTER = re.compile(r"[^a-z0-9' ]+")
 
 
@@ -102,10 +99,15 @@ class VocabularyMatcher:
         return Match(best[2], best[0])
 
 
-def match_yes_no(text: str) -> Match | None:
-    """Return yes or no when exactly one of them was said."""
+def match_yes_no(text: str, yes_words: Collection[str],
+                 no_words: Collection[str]) -> Match | None:
+    """
+    Return yes or no when only words of one of them were said.
+
+    'Not right' has a word of each: it is unclear, and never a yes.
+    """
     words = set(normalize(text).split())
-    said_yes, said_no = bool(words & _YES_WORDS), bool(words & _NO_WORDS)
+    said_yes, said_no = not words.isdisjoint(yes_words), not words.isdisjoint(no_words)
     if said_yes == said_no:
         return None
     return Match(YES if said_yes else NO, 1.0)

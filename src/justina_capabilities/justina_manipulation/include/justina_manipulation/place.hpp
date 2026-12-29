@@ -28,6 +28,7 @@
 #include "justina_manipulation/arm_motions.hpp"
 #include "justina_manipulation/grasp_planner.hpp"
 #include "justina_manipulation/gripper_controller.hpp"
+#include "justina_manipulation/manipulation_config.hpp"
 #include "justina_manipulation/scene_editor.hpp"
 
 namespace justina_manipulation
@@ -44,7 +45,7 @@ public:
   /// The controllers and the scene belong to the caller and outlive it.
   Place(
     ArmController & arms, GripperController & grippers, SceneEditor & scene,
-    NamedPoses poses);
+    NamedPoses poses, ManipulationConfig config);
 
   /// Called when a step begins: approach, lower, release or retreat.
   using OnStep = std::function<void(const std::string &)>;
@@ -89,6 +90,9 @@ private:
   ArmController & m_arms;
   GripperController & m_grippers;
   SceneEditor & m_scene;
+  ManipulationConfig m_config;
+  // The close route of Pick, so the arm never opens to the side.
+  Route m_toSurface;
   ArmMotions m_motions;
 };
 

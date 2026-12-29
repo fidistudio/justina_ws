@@ -25,6 +25,7 @@ using justina_manipulation::Side;
 namespace
 {
 
+constexpr double kClosed{0.05};  // rad
 const HeldObject kCoke{
   .id = "coke", .fingerAngle = 0.25, .opening = 0.4,
   .box = {Eigen::Isometry3d::Identity(), Eigen::Vector3d{0.065, 0.065, 0.12}}};
@@ -33,7 +34,7 @@ const HeldObject kCoke{
 [[nodiscard]] bool isGone(ArmAllocator & allocator, double fingerAngle)
 {
   for (int i = 0; i < 10; ++i) {
-    if (allocator.checkFingers(Side::Left, fingerAngle)) {
+    if (allocator.checkFingers(Side::Left, fingerAngle, kClosed)) {
       return true;
     }
   }
@@ -75,7 +76,7 @@ TEST(ArmAllocator, OffersAnArmThatLetTheObjectGo)
 TEST(ArmAllocator, NoticesThatTheObjectIsGone)
 {
   ArmAllocator allocator;
-  EXPECT_FALSE(allocator.checkFingers(Side::Left, 0.0));  // it held nothing
+  EXPECT_FALSE(allocator.checkFingers(Side::Left, 0.0, kClosed));  // it held nothing
 
   allocator.hold(Side::Left, kCoke);
   EXPECT_FALSE(isGone(allocator, 0.2));  // they press a soft object
@@ -92,7 +93,7 @@ TEST(ArmAllocator, DoesNotTrustASingleReading)
   allocator.hold(Side::Left, kCoke);
 
   for (int i = 0; i < 10; ++i) {
-    EXPECT_FALSE(allocator.checkFingers(Side::Left, 0.01));
-    EXPECT_FALSE(allocator.checkFingers(Side::Left, 0.25));
+    EXPECT_FALSE(allocator.checkFingers(Side::Left, 0.01, kClosed));
+    EXPECT_FALSE(allocator.checkFingers(Side::Left, 0.25, kClosed));
   }
 }

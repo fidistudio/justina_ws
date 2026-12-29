@@ -60,11 +60,16 @@ class ListenServer(LifecycleNode):
         self.declare_parameter('language', 'en')
         self.declare_parameter('beam_size', 1)
         self.declare_parameter('vad_threshold', 0.5)
+        self.declare_parameter('min_speech_ms', 120)
         self.declare_parameter('min_silence_ms', 700)
         self.declare_parameter('max_utterance_s', 15.0)
         self.declare_parameter('default_timeout_s', 8.0)
         self.declare_parameter('denoise_strength', 0.7)
         self.declare_parameter('match_threshold', 0.75)
+        self.declare_parameter('yes_words', [
+            'yes', 'yeah', 'yep', 'correct', 'right', 'sure', 'affirmative'])
+        self.declare_parameter('no_words', [
+            'no', 'nope', 'wrong', 'incorrect', 'negative', 'not', "isn't"])
         self.declare_parameter('ready_earcon', True)
         self.declare_parameter('earcon_volume', 0.6)
         self.declare_parameter('post_speech_margin_ms', 300)
@@ -208,7 +213,8 @@ class ListenServer(LifecycleNode):
         segmenter = UtteranceSegmenter(
             self._vad, SAMPLE_RATE, self._param('vad_threshold'),
             goal.min_silence_ms or self._param('min_silence_ms'),
-            goal.max_utterance_s or self._param('max_utterance_s'))
+            goal.max_utterance_s or self._param('max_utterance_s'),
+            self._param('min_speech_ms'))
         self._publish_state(ListenState.LISTEN_PREPARING)
         self._play_earcon(goal_handle)
         self._frames = queue.Queue()
@@ -249,7 +255,8 @@ class ListenServer(LifecycleNode):
             result.code = Listen.Result.OK if transcript.text else Listen.Result.NO_MATCH
             return
         if goal.mode == Listen.Goal.YES_NO:
-            match = match_yes_no(transcript.text)
+            match = match_yes_no(
+                transcript.text, self._param('yes_words'), self._param('no_words'))
         else:
             match = self._matcher.match(transcript.text, goal.vocabulary_kind)
         if match is None:

@@ -74,6 +74,7 @@ if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   ament_lint_auto_find_test_dependencies()
 
+  find_package(ament_cmake_gmock REQUIRED)
   find_package(ament_cmake_gtest REQUIRED)
   find_package(justina_bringup REQUIRED)
   set(poses_file "${justina_bringup_DIR}/../config/poses.yaml")
@@ -88,7 +89,7 @@ if(BUILD_TESTING)
   ament_add_gtest(test_arm_allocator test/test_arm_allocator.cpp)
   target_link_libraries(test_arm_allocator manipulation_component)
 
-  ament_add_gtest(test_pick test/test_pick.cpp)
+  ament_add_gmock(test_pick test/test_pick.cpp)
   target_link_libraries(test_pick manipulation_component)
   target_compile_definitions(test_pick PRIVATE "POSES_FILE=\"${poses_file}\"")
 
