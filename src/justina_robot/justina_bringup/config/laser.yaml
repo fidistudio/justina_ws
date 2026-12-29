@@ -1,0 +1,10 @@
+# Hokuyo URG of the base, as the driver of the laboratory configures it. The
+# angles are those of the hardware contract; the sensor sees further, but there
+# it sees the body of the robot.
+urg_node:
+  ros__parameters:
+    serial_port: /dev/lidar
+    serial_baud: 115200
+    laser_frame_id: laser_link
+    angle_min: -1.5708  # rad
+    angle_max: 1.5708

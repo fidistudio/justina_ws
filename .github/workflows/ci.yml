@@ -1,5 +1,6 @@
 # Build and test every package on each pull request and on main:
-# colcon build, then colcon test (GTest, pytest and the ament linters).
+# colcon build, then colcon test (GTest, pytest and the ament linters). The image
+# of the Robotino is built and tried apart.
 name: CI
 
 on:
@@ -56,3 +57,15 @@ jobs:
           path: |
             log/
             build/*/test_results/
+
+  # The image of the Robotino, and the two computers over a network of their own.
+  robotino-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build the image
+        run: docker build -f docker/robotino/Dockerfile -t justina-robotino:lyrical .
+
+      - name: Cut the network between the two computers
+        run: docker/robotino/test_network.sh

@@ -14,7 +14,9 @@
 
 
 r"""
-Everything the missions need in Gazebo: simulation, Nav2, the Skills and the executive.
+Everything the missions need: the robot, Nav2, the Skills and the executive.
+
+The robot is Gazebo, unless hardware:=real (see the README).
 
     ros2 launch justina_executive demo.launch.py
     # once Nav2 is active (the robot shows up localized in RViz or the log
@@ -55,7 +57,11 @@ active, like Nav2.
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import (
+    LaunchConfiguration,
+    NotEqualsSubstitution,
+    PathJoinSubstitution,
+)
 from launch_ros.actions import SetParameter
 from launch_ros.substitutions import FindPackageShare
 
@@ -68,7 +74,13 @@ def include(package: str, launch_file: str, **arguments) -> IncludeLaunchDescrip
 
 
 def generate_launch_description() -> LaunchDescription:
+    hardware = LaunchConfiguration('hardware')
+    use_sim_time = NotEqualsSubstitution(hardware, 'real')
+
     return LaunchDescription([
+        DeclareLaunchArgument('hardware', default_value='gazebo',
+                              choices=['gazebo', 'remote_gazebo', 'real'],
+                              description='Where the hardware layer runs, see navigation'),
         DeclareLaunchArgument('world', default_value='biorobotics_lab',
                               description='Gazebo world'),
         DeclareLaunchArgument('venue', default_value='biorobotics_lab',
@@ -78,30 +90,33 @@ def generate_launch_description() -> LaunchDescription:
         # Scoped, so that navigation's own launch arguments stay inside.
         GroupAction([
             include('justina_navigation', 'navigation.launch.py',
-                    world=LaunchConfiguration('world'), venue=LaunchConfiguration('venue')),
+                    hardware=hardware, world=LaunchConfiguration('world'),
+                    venue=LaunchConfiguration('venue')),
         ]),
         GroupAction([
-            SetParameter('use_sim_time', True),
+            SetParameter('use_sim_time', use_sim_time),
             include('justina_hri', 'hri.launch.py', autostart='false'),
         ]),
         GroupAction([
             include('justina_reasoning', 'reasoning.launch.py', autostart='false',
-                    use_sim_time='true'),
+                    use_sim_time=use_sim_time),
         ]),
         GroupAction([
-            include('justina_gaze', 'gaze.launch.py', autostart='false', use_sim_time='true'),
+            include('justina_gaze', 'gaze.launch.py', autostart='false',
+                    use_sim_time=use_sim_time),
         ]),
         GroupAction([
             include('justina_manipulation', 'manipulation.launch.py', autostart='false',
-                    use_sim_time='true'),
+                    use_sim_time=use_sim_time),
         ]),
         GroupAction([
-            include('justina_vision', 'vision.launch.py', autostart='false', use_sim_time='true'),
+            include('justina_vision', 'vision.launch.py', autostart='false',
+                    use_sim_time=use_sim_time),
         ]),
         GroupAction([
             include('justina_knowledge', 'knowledge.launch.py',
-                    venue=LaunchConfiguration('venue'), use_sim_time='true'),
+                    venue=LaunchConfiguration('venue'), use_sim_time=use_sim_time),
         ]),
-        include('justina_executive', 'executive.launch.py', use_sim_time='true',
+        include('justina_executive', 'executive.launch.py', use_sim_time=use_sim_time,
                 profile=LaunchConfiguration('profile')),
     ])

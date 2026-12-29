@@ -1,0 +1,7 @@
+# What the image of the Robotino copies; the rest never reaches the build.
+**
+!docker/fastdds.xml
+!docker/robotino/entrypoint.sh
+!src/justina_robot/justina_bringup
+!src/justina_robot/justina_controller_configuration
+!src/justina_robot/justina_description

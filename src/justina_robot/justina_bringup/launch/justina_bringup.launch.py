@@ -77,17 +77,10 @@ def generate_launch_description():
                 ),
                 pose=LaunchConfiguration('initial_pose'),
             ),
-            Node(
-                package='twist_mux',
-                executable='twist_mux',
-                parameters=[
-                    PathJoinSubstitution(
-                        [FindPackageShare('justina_bringup'), 'config', 'twist_mux.yaml']
-                    ),
-                    {'use_sim_time': LaunchConfiguration('use_sim_time')},
-                ],
-                remappings=[('cmd_vel_out', '/base/cmd_vel')],
-                output='screen',
+            include(
+                'justina_bringup',
+                'twist_mux.launch.py',
+                use_sim_time=LaunchConfiguration('use_sim_time'),
             ),
         ]
     )

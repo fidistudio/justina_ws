@@ -13,7 +13,7 @@ services:
       - ${XDG_RUNTIME_DIR:-/run/user/1000}/pulse:/run/pulse:ro  # speaker (Say)
     environment:
       - DISPLAY=${DISPLAY:-:0}
-      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}  # as the image of the Robotino; 0 is the lab's
       - JUSTINA_MAPS_DIR=/justina_ws/maps  # save_map writes here; it survives --rm
       - JUSTINA_MODELS_DIR=/justina_ws/models  # the ONNX models, see the README
       - PULSE_SERVER=unix:/run/pulse/native  # host PulseAudio or PipeWire
