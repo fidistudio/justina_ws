@@ -1,0 +1,105 @@
+# Interruptions to measure Interpret in mode AMEND with tools/measure_interpret.py, in
+# the arena biorobotics_lab. As with the orders, none of them is an example of the prompt.
+#
+# doing is what Justina is doing, with the ids of the knowledge base, and change what the
+# person wants: {argument: new value}; or unknown, unsupported or finished.
+
+# The object
+- doing: [{task: BringObject, object: coke, destination: desk}]
+  say: bring me the chips instead of the coke
+  change: {object: chips}
+- doing: [{task: BringObject, object: coke, source: fridge, destination: desk}]
+  say: I changed my mind, I want the water
+  change: {object: water}
+- doing: [{task: BringObject, object: chips, source: shelf, destination: white_table}]
+  say: please take the coke from the shelf to the white table
+  change: {object: coke}
+- doing: [{task: BringObject, object: drinks, destination: desk}]
+  say: "not a drink, a snack"
+  change: {object: snacks}
+- doing: [{task: PickObject, object: water, source: desk}]
+  say: pick up the pringles instead
+  change: {object: chips}
+- doing: [{task: CountObjects, object: drinks, location: shelf}]
+  say: count the snacks instead
+  change: {object: snacks}
+- doing: [{task: GoTo, location: hallway}, {task: FindObject, object: chips, location: hallway}]
+  say: look for the coke instead
+  change: {object: coke}
+
+# The place
+- doing: [{task: BringObject, object: coke, destination: desk}]
+  say: take it to the shelf instead
+  change: {destination: shelf}
+- doing: [{task: BringObject, object: water, source: fridge, destination: desk}]
+  say: put it on the white table
+  change: {destination: white_table}
+- doing: [{task: BringObject, object: water, source: fridge, destination: desk}]
+  say: "sorry, the water is on the shelf"
+  change: {source: shelf}
+- doing: [{task: BringObject, object: coke, source: shelf, destination: desk}]
+  say: take the coke from the white table to the desk
+  change: {source: white_table}
+- doing: [{task: BringObject, object: coke, source: shelf, destination: desk}]
+  say: take the coke from the shelf to the entrance
+  change: {destination: entrance}
+- doing: [{task: GoTo, location: fridge}]
+  say: go to the living room instead
+  change: {location: living_room}
+- doing: [{task: GoTo, location: hallway}, {task: FindObject, object: chips, location: hallway}]
+  say: go to the office instead of the hallway
+  change: {location: office}
+- doing: [{task: GuidePerson, person: Alex, source: hallway, destination: desk}]
+  say: guide them to the entrance instead
+  change: {destination: entrance}
+- doing: [{task: GuidePerson, person: Alex, source: hallway, destination: desk}]
+  say: Alex is in the living room
+  change: {source: living_room}
+- doing: [{task: CountPeople, location: hallway}]
+  say: count them in the lab
+  change: {location: lab}
+- doing: [{task: FindPerson, person: Jane, location: lab}]
+  say: look in the office instead
+  change: {location: office}
+- doing: [{task: AnswerQuestion, person: raising_the_left_arm, location: hallway}]
+  say: the person is at the entrance now
+  change: {location: entrance}
+
+# The person
+- doing: [{task: FindPerson, person: Jane, location: lab}]
+  say: "no, find Robin"
+  change: {person: Robin}
+- doing: [{task: GuidePerson, person: waving, source: hallway, destination: desk}]
+  say: guide the person sitting instead
+  change: {person: sitting}
+- doing: [{task: GuidePerson, person: wearing_red, source: hallway, destination: desk}]
+  say: it is the one in the blue shirt
+  change: {person: wearing_blue}
+- doing: [{task: CountPeople, description: standing, location: hallway}]
+  say: tell me how many are waving
+  change: {description: waving}
+- doing: [{task: GiveInformation, information: the time, person: Alex, location: desk}]
+  say: tell it to Jane instead
+  change: {person: Jane}
+
+# What to tell
+- doing: [{task: GiveInformation, information: the time, person: waving, location: desk}]
+  say: tell them what day it is instead
+  change: {information: what day it is}
+
+# What she cannot do, does not know or does not have to do
+- doing: [{task: BringObject, object: coke, destination: desk}]
+  say: bring the sponge instead
+  unknown: sponge
+- doing: [{task: GoTo, location: fridge}]
+  say: go to the garden instead
+  unknown: garden
+- doing: [{task: GuidePerson, person: Alex, source: hallway, destination: desk}]
+  say: clean the windows instead
+  unsupported: true
+- doing: [{task: BringObject, object: coke, destination: desk}]
+  say: "never mind, continue"
+  finished: true
+- doing: [{task: GoTo, location: fridge}]
+  say: "nothing, thank you"
+  finished: true

@@ -1,0 +1,114 @@
+<?xml version="1.0"?>
+<!--
+  Does the plan of an order, and lets a person change one thing of it on the way, as in the
+  dynamic adaptation of GPSR ("bring the chips instead"):
+
+    <include path="../subtrees/do_plan.xml"/>
+    ...
+    <SubTree ID="AskForPlan" plan="{plan}" tree="{tree}" finished="{finished}"/>
+    <SubTree ID="DoPlan" plan="{plan}" tree="{tree}"/>
+
+  It ends like the plan. While DetectSound does not exist, a person is called by hand:
+
+    ros2 topic pub -1 /hri/attention justina_interfaces/msg/Attention "{phrase: Justina}"
+
+  When somebody calls, she stops where she is and asks. Only while she takes or leaves an
+  object she answers, but finishes first: with the arm over a table it is not safe to stop.
+  Then AmendPlan writes what is left of the order, with the change. If nothing changes, or
+  she does not understand, she goes on with the same order.
+
+  Only one call for each order: the rulebook allows one in the whole test.
+-->
+<root BTCPP_format="4">
+  <include path="ask_for_plan.xml"/>
+  <include path="confirm_plan.xml"/>
+  <include path="../tasks/place_object.xml"/>
+
+  <BehaviorTree ID="DoPlan">
+    <Sequence>
+      <Script code="is_called := false; has_failed := false;
+                    @step := 0; @taken := ''; @guided := ''; @is_handling := false"/>
+      <ForceSuccess>
+        <Parallel success_count="1" failure_count="1">
+          <RunPlan tree="{tree}" _onFailure="has_failed := true"/>
+          <SubTree ID="HearCall" is_called="{is_called}"/>
+        </Parallel>
+      </ForceSuccess>
+      <!-- Also if the plan ended after the call: she said that she would listen. -->
+      <SubTree ID="ChangeAndGoOn" _skipIf="!is_called" plan="{plan}"/>
+      <ScriptCondition code="is_called || !has_failed"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- It ends when somebody has called and it is safe to stop. -->
+  <BehaviorTree ID="HearCall">
+    <Sequence>
+      <WaitForCall/>
+      <Script code="is_called := true"/>
+      <ForceSuccess _skipIf="!@is_handling">
+        <Say template_key="call.wait"/>
+      </ForceSuccess>
+      <RetryUntilSuccessful num_attempts="-1">
+        <Sequence>
+          <Sleep msec="50"/>
+          <ScriptCondition code="!@is_handling"/>
+        </Sequence>
+      </RetryUntilSuccessful>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="ChangeAndGoOn">
+    <Sequence>
+      <Parallel success_count="-1" failure_count="1">
+        <ForceSuccess>
+          <PrepareSkill skill="interpret" state="active"/>
+        </ForceSuccess>
+        <Fallback>
+          <SubTree ID="AskForChange" _autoremap="true"/>
+          <Sequence>
+            <AmendPlan plan="{plan}" tree="{rest}" leftover="{leftover}"
+                       leftover_place="{leftover_place}"/>
+            <Say template_key="change.none"/>
+          </Sequence>
+        </Fallback>
+      </Parallel>
+      <Parallel success_count="-1" failure_count="1">
+        <ReleaseSkill skill="interpret"/>
+        <ReleaseSkill skill="listen"/>
+      </Parallel>
+      <!-- If she cannot put it back, she still has another arm. -->
+      <ForceSuccess _skipIf="leftover == ''">
+        <SubTree ID="PlaceObject" object="{leftover}" destination="{leftover_place}"/>
+      </ForceSuccess>
+      <RunPlan tree="{rest}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- As AskForPlan, but silence, or that nothing changes, ends it: then it fails. -->
+  <BehaviorTree ID="AskForChange">
+    <Sequence>
+      <RetryUntilSuccessful num_attempts="3">
+        <Fallback>
+          <Sequence>
+            <Script code="code := 3; explanation := ''"/>
+            <SubTree ID="HearOrder" question="ask.change" tries="2" order="{said}"
+                     _onFailure="code := 5"/>
+            <Interpret mode="amend" text="{said}" current_plan="{plan}" patch="{patch}"
+                       code="{code}" explanation="{explanation}"/>
+            <AmendPlan plan="{plan}" patch="{patch}" checks="{checks}" tree="{rest}"
+                       summary="{summary}" leftover="{leftover}"
+                       leftover_place="{leftover_place}" code="{code}"
+                       explanation="{explanation}"/>
+            <RunPlan tree="{checks}" _onFailure="code := 4"/>
+            <SubTree ID="ConfirmPlan" summary="{summary}"/>
+          </Sequence>
+          <ScriptCondition code="code == 5"/>
+          <ForceFailure>
+            <SubTree ID="ExplainFailure" code="{code}" explanation="{explanation}"/>
+          </ForceFailure>
+        </Fallback>
+      </RetryUntilSuccessful>
+      <ScriptCondition code="code != 5"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

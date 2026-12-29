@@ -8,14 +8,15 @@
 
   object is an id, not a category, so that the knowledge base remembers where it is. to
   is a place of the knowledge base with a surface, and arm_used comes from TakeObject or
-  IsHolding. If there is no way, she keeps the object.
+  IsHolding. If there is no way, she keeps the object. {@is_handling}, as in TakeObject,
+  from when she is in front of the table until the end.
 -->
 <root BTCPP_format="4">
   <include path="put_down.xml"/>
   <include path="resolve_table.xml"/>
 
   <BehaviorTree ID="LeaveObject">
-    <Sequence>
+    <Sequence _post="@is_handling := false">
       <SubTree ID="ResolveTable" spoken="{to}" pose="{place}" surface="{surface}"
                display_name="{to_name}"/>
       <Script code="goto_slots := 'location=' .. to_name;
@@ -28,6 +29,7 @@
             <Say template_key="plan.goto" slots="{goto_slots}"/>
             <SubTree ID="CarryTo" goal="{place}"/>
           </Parallel>
+          <Script code="@is_handling := true"/>
           <SubTree ID="PutDown" place="{place}" surface="{surface}" arm_used="{arm_used}"/>
         </Sequence>
         <ForceFailure>

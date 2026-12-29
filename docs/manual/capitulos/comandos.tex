@@ -39,6 +39,9 @@ ls src/justina_behavior/justina_executive/trees/missions      # which ones there
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: demo}"    # Ctrl+C cancels it
 ros2 topic echo /executive/status
+# Call her while she does an order, to change it
+ros2 topic pub --once /hri/attention justina_interfaces/msg/Attention \
+    "{phrase: Justina}"
 \end{lstlisting}
 
 \section{Una Skill sola}

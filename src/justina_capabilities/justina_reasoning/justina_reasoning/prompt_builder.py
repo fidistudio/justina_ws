@@ -33,6 +33,8 @@ _MAX_NAME_CHARS = 60
 # One Task as TaskCatalog::toJsonSchema() writes it: name, description,
 # parameters (a JSON Schema) and examples.
 Tool = Mapping[str, Any]
+# One Task of a plan as the model writes it: 'task' and its arguments, None if not said.
+Step = Mapping[str, str | None]
 
 
 class PromptBuilder:
@@ -41,6 +43,8 @@ class PromptBuilder:
     def __init__(self, prompts_dir: Path) -> None:
         self._plan_system = (prompts_dir / 'plan_system.md').read_text()
         self._plan_examples = yaml.safe_load((prompts_dir / 'plan_examples.yaml').read_text())
+        self._amend_system = (prompts_dir / 'amend_system.md').read_text()
+        self._amend_examples = yaml.safe_load((prompts_dir / 'amend_examples.yaml').read_text())
 
     def plan_messages(self, order: str, tools: Sequence[Tool],
                       vocabulary: Vocabulary) -> list[Message]:
@@ -51,15 +55,21 @@ class PromptBuilder:
         so the backend reads it only once.
         """
         messages = [_message('system', self._plan_system.format(
-            tasks='\n'.join(map(_signature, tools)),
-            locations=_names(vocabulary['location']),
-            objects=_names(vocabulary['object']),
-            people=_names(vocabulary['person']),
-            descriptions=', '.join(entity.names[0] for entity in DESCRIPTIONS)))]
+            tasks='\n'.join(map(_signature, tools)), **_known_names(vocabulary)))]
         for say, plan in self._examples(tools):
             messages.append(_message('user', say))
             messages.append(_message('assistant', json.dumps({'plan': plan})))
         messages.append(_message('user', order))
+        return messages
+
+    def amend_messages(self, said: str, plan: Sequence[Step],
+                       vocabulary: Vocabulary) -> list[Message]:
+        """Return the conversation whose next answer is what to change of the plan."""
+        messages = [_message('system', self._amend_system.format(**_known_names(vocabulary)))]
+        for example in self._amend_examples:
+            messages.append(_message('user', _interruption(example['plan'], example['say'])))
+            messages.append(_message('assistant', json.dumps(example['answer'])))
+        messages.append(_message('user', _interruption(plan, said)))
         return messages
 
     def _examples(self, tools: Sequence[Tool]) -> Iterable[tuple[str, list[dict[str, Any]]]]:
@@ -96,6 +106,23 @@ def plan_schema(tools: Sequence[Tool]) -> dict[str, Any]:
                              'items': {'anyOf': tasks}}})
 
 
+def amend_schema(plan: Sequence[Step]) -> dict[str, Any]:
+    """
+    Return the JSON Schema of a change: one argument of the plan and its new value.
+
+    The model chooses among what the plan has, so it cannot change anything else. The new
+    value is free text, for the same reason as in plan_schema().
+    """
+    name = {'type': 'string', 'maxLength': _MAX_NAME_CHARS}
+    arguments = {(arg, value) for step in plan for arg, value in step.items() if arg != 'task'}
+    changes = [_object({'change': {'const': arg}, 'from': {'const': value}, 'to': name})
+               for arg, value in sorted(arguments, key=str)]
+    return {'anyOf': [
+        *changes,
+        _object({'change': {'const': UNSUPPORTED}, 'reason': name}),
+        _object({'change': {'const': FINISH}})]}
+
+
 def _task_schema(task: str, args: Mapping[str, Any]) -> dict[str, Any]:
     return _object({'task': {'const': task}, **args})
 
@@ -121,6 +148,17 @@ def _step(tool: Tool, args: Mapping[str, str]) -> dict[str, str | None]:
     """One Task of an example, with its arguments in order and null for the missing ones."""
     return {'task': tool['name'],
             **{arg: args.get(arg) for arg in tool['parameters']['properties']}}
+
+
+def _interruption(plan: Sequence[Step], said: str) -> str:
+    return f'Order: {json.dumps(plan)}\nPerson: {said}'
+
+
+def _known_names(vocabulary: Vocabulary) -> dict[str, str]:
+    return {'locations': _names(vocabulary['location']),
+            'objects': _names(vocabulary['object']),
+            'people': _names(vocabulary['person']),
+            'descriptions': ', '.join(entity.names[0] for entity in DESCRIPTIONS)}
 
 
 def _names(entities: Iterable[Entity]) -> str:

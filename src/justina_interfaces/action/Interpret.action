@@ -8,7 +8,7 @@ uint8 ANSWER=3
 string text                          # what the operator said
 uint8 mode
 string task_schema_json              # TaskCatalog.to_json_schema(): enabled Tasks only
-string current_plan_json             # AMEND only
+PlannedTask[] current_plan           # AMEND only: what the robot is doing
 string[] slots                       # EXTRACT only: names to extract, e.g. [name, drink]
 ---
 uint8 OK=0
@@ -16,7 +16,7 @@ uint8 UNSUPPORTED=1
 uint8 UNKNOWN_ENTITY=2
 uint8 PARSE_ERROR=3
 uint8 UNAVAILABLE=4
-uint8 FINISHED=5                     # PLAN only: the person wants nothing else
+uint8 FINISHED=5                     # PLAN: the person wants nothing else; AMEND: no change
 
 uint8 AMEND_REPLACE=0
 uint8 AMEND_PREPEND=1
@@ -26,7 +26,7 @@ uint8 AMEND_PATCH=3
 uint8 code
 PlannedTask[] plan
 uint8 amend_mode
-ParamPatch patch                     # AMEND_PATCH only
+ParamPatch patch                     # AMEND_PATCH only, the one that AMEND gives today
 diagnostic_msgs/KeyValue[] extracted # EXTRACT only
 string answer                        # ANSWER only, ready for Say
 string explanation                   # what failed and why, for PlanNarrator

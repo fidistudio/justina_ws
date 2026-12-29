@@ -16,6 +16,7 @@ set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
 
 # The part that only takes the messages of ROS, so that its tests do not need a node.
 add_library(executive_core STATIC
+  src/plan_amender.cpp
   src/plan_compiler.cpp
   src/plan_narrator.cpp
   src/task_catalog.cpp
@@ -76,6 +77,12 @@ if(BUILD_TESTING)
   target_link_libraries(test_missions executive_component nlohmann_json::nlohmann_json)
   target_compile_definitions(test_missions PRIVATE
     MISSIONS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/trees/missions"
+    TASKS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/tasks.yaml"
+  )
+
+  ament_add_gtest(test_plan_amender test/test_plan_amender.cpp)
+  target_link_libraries(test_plan_amender executive_core)
+  target_compile_definitions(test_plan_amender PRIVATE
     TASKS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/tasks.yaml"
   )
 

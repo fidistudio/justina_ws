@@ -25,6 +25,7 @@ namespace
 {
 
 using Interpret = justina_interfaces::action::Interpret;
+using ParamPatch = justina_interfaces::msg::ParamPatch;
 using PlannedTask = justina_interfaces::msg::PlannedTask;
 
 }  // namespace
@@ -39,15 +40,19 @@ InterpretAction::InterpretAction(
 BT::PortsList InterpretAction::providedPorts()
 {
   return providedBasicPorts({
-      BT::InputPort<std::string>("mode", "plan", "plan or answer"),
+      BT::InputPort<std::string>("mode", "plan", "plan, amend or answer"),
       BT::InputPort<std::string>("text", "What the person said"),
       BT::InputPort<std::string>(
-        "task_schema", "{@task_schema}", "plan: the enabled Tasks, as TaskCatalog writes them"),
+        "task_schema", "{@task_schema}",
+        "plan and amend: the enabled Tasks, as TaskCatalog writes them"),
+      BT::InputPort<std::vector<PlannedTask>>("current_plan", "amend: what she is doing"),
       BT::OutputPort<std::vector<PlannedTask>>("plan", "The Tasks to do, in order"),
+      BT::OutputPort<ParamPatch>("patch", "amend: the argument that changes"),
       BT::OutputPort<std::string>("answer", "answer: the sentences to say"),
       BT::OutputPort<std::string>("explanation", "What it could not do or does not know"),
       BT::OutputPort<std::uint8_t>(
-        "code", "Interpret result code: 0 OK, 1 UNSUPPORTED, 2 UNKNOWN_ENTITY, 3 PARSE_ERROR"),
+        "code",
+        "Interpret result code: 0 OK, 1 UNSUPPORTED, 2 UNKNOWN_ENTITY, 3 PARSE_ERROR, 5 FINISHED"),
   });
 }
 
@@ -55,8 +60,8 @@ bool InterpretAction::setGoal(Goal & goal)
 {
   const auto mode = getInput<std::string>("mode").value_or("");
   const auto text = getInput<std::string>("text");
-  if (!text || (mode != "plan" && mode != "answer")) {
-    RCLCPP_ERROR(logger(), "%s: it needs a text, and mode plan or answer", name().c_str());
+  if (!text || (mode != "plan" && mode != "amend" && mode != "answer")) {
+    RCLCPP_ERROR(logger(), "%s: it needs a text, and mode plan, amend or answer", name().c_str());
     return false;
   }
   goal.text = *text;
@@ -69,8 +74,17 @@ bool InterpretAction::setGoal(Goal & goal)
     RCLCPP_ERROR(logger(), "%s: %s", name().c_str(), schema.error().c_str());
     return false;
   }
-  goal.mode = Goal::PLAN;
   goal.task_schema_json = *schema;
+  goal.mode = Goal::PLAN;
+  if (mode == "amend") {
+    const auto plan = getInput<std::vector<PlannedTask>>("current_plan");
+    if (!plan) {
+      RCLCPP_ERROR(logger(), "%s: %s", name().c_str(), plan.error().c_str());
+      return false;
+    }
+    goal.mode = Goal::AMEND;
+    goal.current_plan = *plan;
+  }
   return true;
 }
 
@@ -78,6 +92,7 @@ BT::NodeStatus InterpretAction::onResultReceived(const WrappedResult & result)
 {
   const auto & answer = *result.result;
   setOutput("plan", answer.plan);
+  setOutput("patch", answer.patch);
   setOutput("answer", answer.answer);
   setOutput("explanation", answer.explanation);
   setOutput("code", answer.code);

@@ -157,6 +157,15 @@ ask.order:
   - "What can I do for you?"
   - "How can I help you?"
 
+ask.change:
+  - "Yes? How can I help you?"
+
+call.wait:
+  - "Yes? One moment, please."
+
+change.none:
+  - "Okay, I will go on with the order."
+
 ask.one_by_one:
   - "Hello, I am Justina. Please tell me what to do, one order at a time."
 

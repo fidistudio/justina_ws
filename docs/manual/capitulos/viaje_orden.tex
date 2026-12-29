@@ -341,6 +341,83 @@ Si cancelas la misión, en el siguiente tick el ejecutivo detiene el árbol (\em
 ramas, y cada nodo que tenía un goal corriendo lo cancela. Por eso todas las Skills tienen que
 revisar seguido si las cancelaron.
 
+\section{Cambiar la orden a medio camino}
+\label{sec:cambio}
+
+En GPSR, el árbitro llama a Justina una vez mientras cumple una orden y le cambia una cosa: «bring the chips instead».
+Vale 300 puntos. De eso se encarga \cod{DoPlan}, en
+\archivo{src/justina_behavior/justina_executive/trees/subtrees/do_plan.xml}, que envuelve al paso 6:
+
+\begin{enumerate}
+  \item \textbf{Oír la llamada.} Mientras corre el plan, \cod{WaitForCall} espera un mensaje en \cod{/hri/attention}.
+  \item \textbf{Detenerse donde se pueda.} Casi siempre es ahí mismo: se detiene el árbol del plan, y con él la base y los
+    brazos.
+  \item \textbf{Preguntar.} «Yes? How can I help you?», y escucha.
+  \item \textbf{Entender.} Interpret, en modo \cod{AMEND}, dice qué dato cambia (sección~\ref{sec:amend}).
+  \item \textbf{Rehacer el plan.} \cod{AmendPlan} pone el cambio y quita lo que ya está hecho.
+  \item \textbf{Confirmar y seguir}, igual que con una orden nueva.
+\end{enumerate}
+
+Si nadie habla, si no hay nada que cambiar, o si no entiende en tres intentos, sigue con la misma orden. Una llamada
+en falso no la echa a perder.
+
+\subsection{Pruébalo}
+
+La Skill que va a reconocer su nombre, DetectSound, todavía no existe. Mientras, tú la llamas a mano. Corre \cod{gpsr}, pide
+«take the coke to the desk», y cuando vaya en camino:
+
+\begin{lstlisting}[language=consola]
+ros2 topic pub --once /hri/attention justina_interfaces/msg/Attention \
+    "{phrase: Justina}"
+\end{lstlisting}
+
+Di «bring the chips instead». Repítelo llamándola en otros momentos: esto es lo que debe pasar.
+
+\begin{tabularx}{\linewidth}{@{}P{4.4cm}LL@{}}
+\toprule
+\textbf{Cuándo la llamas} & \textbf{Cambia el objeto} & \textbf{Cambia el destino} \\
+\midrule
+Va por la coca & Va por las papas & Va por la coca, y luego al destino nuevo \\
+La está tomando & Dice «one moment», termina, la regresa y va por las papas & Dice «one moment», termina y va al destino nuevo \\
+Ya la lleva en la mano & La regresa a donde la tomó y va por las papas & Va directo al destino nuevo \\
+La está dejando & Dice «one moment», la deja y va por las papas & Dice «one moment», la deja, la vuelve a tomar y la lleva \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Por qué a veces no se detiene}
+
+Con el brazo encima de una mesa, detenerse es peligroso: lo siguiente que haría la base es moverse, y se llevaría la mesa
+con el brazo. Por eso \cod{TakeObject} pone \texttt{\{@is\_handling\}} en \cod{true} desde que está frente al objeto hasta que se
+separa de la mesa, y \cod{LeaveObject} hace lo mismo al dejarlo. Mientras valga \cod{true}, Justina contesta de inmediato, pero termina antes de
+detenerse.
+
+\begin{idea}[Si escribes una Task que mueve el brazo]
+  Haz lo mismo: un \cod{Script} que lo ponga en \cod{true} antes de la parte delicada, y
+  \cod{_post="@is_handling := false"} en el \cod{Sequence} que la contiene. \cod{_post} corre al terminar, salga bien o mal.
+\end{idea}
+
+\subsection{Cómo sabe dónde iba}
+
+El plan deja tres notas en variables globales, y \cod{AmendPlan} las lee:
+
+\begin{tabularx}{\linewidth}{@{}P{3.0cm}P{4.4cm}L@{}}
+\toprule
+\textbf{Variable} & \textbf{Ejemplo} & \textbf{Quién la escribe} \\
+\midrule
+\texttt{\{@step\}} & \cod{1} & \cod{CompilePlan}, antes de cada Task \\
+\texttt{\{@taken\}} & \cod{0,coke,white_table;} & \cod{TakeObject}: en qué Task, qué tomó y de dónde \\
+\texttt{\{@guided\}} & \cod{person Alex from hallway} & \cod{GuidePerson}: a quién lleva. Si sólo cambia el destino, no regresa a buscarlo \\
+\bottomrule
+\end{tabularx}
+
+Las reglas están en \archivo{src/justina_behavior/justina_executive/src/plan_amender.cpp}. Es código sin ROS, y sus pruebas,
+en \cod{test/test_plan_amender.cpp}, se leen como una lista de casos.
+
+\begin{cuidado}[Lo que todavía no hace]
+  Atiende una llamada por orden; el rulebook sólo permite una en toda la prueba. Tampoco voltea a ver a quien la llamó, porque
+  una llamada no dice de dónde viene.
+\end{cuidado}
+
 \section{Cómo lo veo pasar}
 
 \begin{itemize}
@@ -370,6 +447,7 @@ Cómo dice cada Task al confirmar & \cod{narration}, en \cod{config/tasks.yaml} 
 Que ya no ofrezca una Task & \cod{enabled: false}, en \cod{config/tasks.yaml} \\
 Que entienda mejor una Task & Su \cod{description} y sus \cod{examples}, ahí mismo \\
 En qué orden hace las cosas al traer algo & \cod{tasks/bring_object.xml} y los subárboles que usa \\
+Qué puede cambiar alguien a medio camino, y cómo sigue & \cod{subtrees/do_plan.xml} y \cod{src/plan_amender.cpp} \\
 Dónde recibe las órdenes & El lugar \cod{instruction_point} de la arena (capítulo~\ref{cap:conocimiento}) \\
 \end{longtable}
 
@@ -393,4 +471,6 @@ grep -rn "Navigate" src/justina_behavior/justina_executive/trees
   \item Cambia la \cod{narration} de \cod{GoTo} y comprueba la nueva frase con \cod{understand}.
   \item Busca en \cod{take_object.xml} el \cod{Fallback} que intenta tomar por segunda vez. ¿Qué hace antes, y por
     qué?
+  \item Pide «take the coke to the desk» y llámala cuando ya traiga la coca. Cambia el objeto y mira
+    \cod{ros2 topic echo /manipulation/status}: ¿en qué momento deja de tenerla?
 \end{enumerate}

@@ -147,13 +147,18 @@ class LlmServer(LifecycleNode):
                 result = self._planner.plan(
                     goal.text, json.loads(goal.task_schema_json), self._load_vocabulary())
                 generation = self._planner.last_generation
+            case Interpret.Goal.AMEND:
+                result = self._planner.amend(
+                    goal.text, goal.current_plan, json.loads(goal.task_schema_json),
+                    self._load_vocabulary())
+                generation = self._planner.last_generation
             case Interpret.Goal.ANSWER:
                 result = Interpret.Result(
                     code=Interpret.Result.OK,
                     answer=self._answerer.answer(goal.text, datetime.now()))
                 generation = self._answerer.last_generation
             case _:
-                raise ValueError(f'mode {goal.mode} is not implemented yet, only PLAN and ANSWER')
+                raise ValueError(f'mode {goal.mode} is not implemented yet')
         self.get_logger().info(
             f'{goal.text!r} -> code {result.code} {result.explanation!r} {generation.text} '
             f'({generation.seconds:.2f} s, {generation.prompt_tokens} + {generation.tokens} '
