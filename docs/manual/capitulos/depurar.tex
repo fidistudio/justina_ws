@@ -1,0 +1,269 @@
+\chapter{Probar y depurar}
+\label{cap:depurar}
+
+Algo no funciona. Este capítulo es para encontrar \emph{qué parte}, sin adivinar. Después explica cómo dejar una prueba, para
+no volver a encontrar lo mismo.
+
+\section{El método: parte el camino a la mitad}
+
+Una orden pasa por muchas manos. Si no llega al final, no leas todo el código: pregunta a la mitad si ahí todavía iba bien.
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.5cm]
+  \node[bloque] (a) {Micrófono};
+  \node[bloque, right=of a] (b) {Listen};
+  \node[bloque, right=of b] (c) {Interpret};
+  \node[bloque, right=of c] (d) {Plan};
+  \node[bloque, right=of d] (e) {Task};
+  \node[bloque, right=of e] (f) {Skill};
+  \node[bloque, right=of f] (g) {Motores};
+  \foreach \x/\y in {a/b,b/c,c/d,d/e,e/f,f/g} \draw[flecha] (\x) -- (\y);
+  \node[dato, below=0.45cm of b] (h) {heard '...'};
+  \node[dato, below=0.45cm of d] (i) {plan: ...};
+  \node[dato, below=0.45cm of f] (j) {code};
+  \draw[flecha] (h) -- (b); \draw[flecha] (i) -- (d); \draw[flecha] (j) -- (f);
+\end{tikzpicture}
+\end{center}
+
+¿El log dice \cod{plan:} con lo que pediste? Entonces la voz y el lenguaje están bien, y el problema está a la derecha. ¿El goal
+directo a la Skill falla igual que en la misión? Entonces no es el árbol.
+
+\begin{idea}
+  Antes de cambiar algo, haz que falle \textbf{dos veces seguidas} de la misma forma. Si no sabes provocarlo, no podrás saber si
+  lo arreglaste.
+\end{idea}
+
+\section{Las cinco preguntas}
+
+En este orden. Casi siempre la respuesta está en las primeras tres.
+
+\begin{longtable}{@{}P{4.4cm}P{10.6cm}@{}}
+\toprule
+\textbf{Pregunta} & \textbf{Cómo se contesta} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+1. ¿Está corriendo? & \cod{ros2 node list} \\
+2. ¿Está Active? & \cod{ros2 lifecycle get /hri/listen} \\
+3. ¿Cargó \emph{tu} configuración? & \cod{ros2 param get /hri/listen min_silence_ms} \\
+4. ¿Le llegan datos? & \cod{ros2 topic hz /base/scan} \\
+5. ¿Qué contesta, sola? & \cod{ros2 action send_goal ...}, y mira el \cod{code} \\
+\end{longtable}
+
+El \cod{code} es un número. Lo que significa está arriba, en el archivo \cod{.action}, y también lo dice la terminal:
+
+\begin{lstlisting}[language=consola]
+ros2 interface show justina_interfaces/action/Pick
+\end{lstlisting}
+
+\section{Leer los logs}
+
+El launch junta todo en una terminal. Cada línea dice de qué \emph{proceso} viene, el nivel, la hora y el \emph{nodo}:
+
+\begin{lstlisting}[language=salida]
+[hri-1] [INFO] [1798514530.325156860] [hri.say]: 55 phrases, voice ready
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Busca el primer error, no el último.} Uno provoca a los demás.
+  \item Guarda una copia y busca en ella con calma:
+\begin{lstlisting}[language=consola]
+ros2 launch justina_executive demo.launch.py 2>&1 | tee demo.log
+grep -nE "ERROR|FATAL|died" demo.log | head
+\end{lstlisting}
+  \item \textbf{\cod{process has died}} quiere decir que se cayó un proceso completo, con todos los nodos que vivían en él. Lo
+    importante son las líneas de arriba.
+\end{itemize}
+
+
+
+Las líneas más útiles que escribe nuestro código:
+
+\begin{longtable}{@{}P{6.7cm}P{8.3cm}@{}}
+\toprule
+\textbf{En el log} & \textbf{Quiere decir} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\cod{skill listen: keep warm} & Lo que el perfil le pide a cada Skill. Sale al arrancar \\
+\cod{mission 'gpsr' started} & La aceptó y construyó su árbol \\
+\cod{heard '...' -> code 0} & Lo que Listen transcribió, y su respuesta \\
+\cod{plan: ...} & Lo que va a hacer, en palabras \\
+\cod{... answered code 1} & Una Skill no pudo. Busca ese número en su \cod{.action} \\
+\cod{mission 'gpsr' failed: ...} & Cómo terminó \\
+\end{longtable}
+
+\section{Verlo}
+
+\begin{tabularx}{\linewidth}{@{}P{3.4cm}L@{}}
+\toprule
+\textbf{Herramienta} & \textbf{Para qué} \\
+\midrule
+RViz & El mapa, el láser, el camino, los marcos y la nube de puntos. \cod{navDebug.rviz}, en \cod{justina_navigation}, ya trae todo, y
+  la foto de lo que vio el detector \\
+Groot2 & En qué nodo del árbol va (capítulo~\ref{cap:crear-task}) \\
+\cod{rqt_graph} & Quién le habla a quién. Sirve cuando un tópico tiene mal el nombre. No viene en la imagen: \cod{apt install ros-lyrical-rqt-graph} \\
+\cod{ros2 run tf2_tools view_frames} & Un PDF con el árbol de marcos. Debe ser uno solo; si hay dos, falta quien los una \\
+\cod{nvidia-smi} & Quién ocupa la memoria de video \\
+\cod{htop}, fuera de Docker & Si algo se come un núcleo completo \\
+\bottomrule
+\end{tabularx}
+
+\section{Grabar y repetir}
+
+En la competencia no se puede depurar: se graba, y se depura en la noche. Un \emph{rosbag} guarda los mensajes con su hora y luego los
+vuelve a publicar.
+
+\subsection{Grabar}
+
+\begin{lstlisting}[language=consola]
+ros2 bag record -o bags/gpsr_intento1 --topics \
+    /tf /tf_static /base/scan /base/odom /base/cmd_vel \
+    /hri/audio /hri/audio_info /hri/said /hri/listen/state \
+    /executive/status /perception/result_image/compressed /rosout
+\end{lstlisting}
+
+Es poca información, y basta para reconstruir la prueba: \cod{/rosout} trae todos los logs. Las imágenes crudas de la cámara pesan
+decenas de megabytes por segundo. Grábalas sólo cuando el problema sea de visión, y pocos segundos:
+
+\begin{lstlisting}[language=consola]
+ros2 bag record -o bags/no_ve_la_lata --topics /tf /tf_static \
+    /camera/color/image_raw /camera/depth/image_raw /camera/color/camera_info
+\end{lstlisting}
+
+Git ignora los \cod{.mcap}, así que copia los importantes a otro lado. Se detiene con \cod{Ctrl+C}. \cod{ros2 bag info bags/gpsr_intento1} dice cuánto dura y cuántos mensajes hay de cada tópico.
+Revísalo \emph{antes} de la prueba: un tópico con 0 mensajes no se arregla después.
+
+\subsection{Repetir}
+
+La idea es quitar al que publica de verdad y poner la grabación en su lugar. Para saber por qué Listen no entendió:
+
+\begin{lstlisting}[language=consola]
+ros2 lifecycle get /hri/listen                          # must be active
+ros2 action send_goal /hri/listen \
+    justina_interfaces/action/Listen "{mode: 0}"        # terminal 2
+ros2 bag play bags/gpsr_intento1 --topics /hri/audio    # terminal 3, right after
+\end{lstlisting}
+
+El nodo del micrófono debe estar callado, o se mezclan los dos: arranca \cod{hri} con \cod{device} en \cod{"null"} para
+\cod{/hri/audio_capture}. Ahora puedes cambiar \cod{vad_threshold} y repetir \textbf{la misma} frase las veces que quieras.
+
+\begin{cuidado}[La hora de la grabación]
+  Los mensajes traen la hora de cuando se grabaron, y TF rechaza lo que es viejo. Con visión o navegación, reproduce con
+  \cod{--clock} y arranca los nodos con \cod{use_sim_time:=true}: así todos creen que es esa hora. El audio no lo necesita.
+\end{cuidado}
+
+\section{Las pruebas automáticas}
+
+Una prueba automática es una falla que ya no puede regresar. Hay de tres tamaños, y conviene la más chica que
+alcance:
+
+\begin{longtable}{@{}P{2.5cm}P{6.3cm}P{6.2cm}@{}}
+\toprule
+\textbf{Tamaño} & \textbf{Qué prueba} & \textbf{Un ejemplo para copiar} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Lógica & Una clase, sin ROS. Milisegundos & \archivo{justina_hri/test/test_utterance_segmenter.py}, \archivo{justina_knowledge/test/test_world_state.cpp} \\
+Skill & El nodo real, con su ciclo de vida, y un sensor o un modelo de mentira & \archivo{justina_hri/test/test_listen_server.py},
+  \archivo{justina_gaze/test/test_gaze_server.cpp} \\
+Árbol & El árbol real, con Skills de mentira & \archivo{justina_executive/test/test_missions.cpp} \\
+\end{longtable}
+
+No hay pruebas automáticas con Gazebo: tardan mucho y fallan por razones que no son tuyas. Eso se prueba a mano, y se dice en el
+pull request.
+
+\subsection{Correrlas}
+
+\begin{lstlisting}[language=consola]
+colcon build --packages-select justina_hri                      # always build first
+colcon test --packages-select justina_hri
+colcon test-result --verbose                                    # what failed, and why
+colcon test --executor sequential                               # everything
+\end{lstlisting}
+
+Con \cod{--executor sequential} los paquetes van de uno en uno. Es necesario, porque sus nodos se oirían entre ellos. Para repetir
+sólo la que falla:
+
+\begin{lstlisting}[language=consola]
+python3 -m pytest src/justina_capabilities/justina_hri/test/test_listen_server.py \
+    -k timeout                                                  # Python
+build/justina_executive/test_missions --gtest_filter="FindObject.*"   # C++
+\end{lstlisting}
+
+
+
+\begin{cuidado}[\texttt{colcon test} no te avisa solo]
+  \cod{colcon test} termina con «finished» aunque algo falle. El que da los detalles es \cod{colcon test-result}. Y no borra los
+  resultados viejos: si un error ya corregido sigue saliendo, usa \cod{colcon test-result --delete-yes}, y corre otra vez.
+\end{cuidado}
+
+\subsection{El estilo también se prueba}
+
+Entre las pruebas están los revisores de estilo de ROS~2. Para no esperar al CI:
+
+\begin{lstlisting}[language=consola]
+ament_uncrustify --reformat src/justina_behavior/justina_bt_nodes     # C++: fixes it
+ament_cpplint src/justina_behavior/justina_bt_nodes                   # C++: only tells
+ament_flake8 src/justina_capabilities/justina_hri                     # Python
+ament_pep257 src/justina_capabilities/justina_hri                     # Python docstrings
+\end{lstlisting}
+
+
+
+Cada archivo nuevo empieza con el aviso de licencia. Cópialo de otro: si falta, el error es de \cod{copyright}.
+
+\section{El CI}
+
+En cada pull request, GitHub construye todo desde cero y corre todas las pruebas, con
+\archivo{.github/workflows/ci.yml}. Es lo mismo que haces tú, en una máquina limpia, sin tarjeta gráfica ni sonido. Si pasa en tu
+computadora y no ahí, casi siempre es:
+
+\begin{itemize}
+  \item Una dependencia que tú tienes instalada y no está en el \cod{package.xml}.
+  \item Un archivo que no agregaste a Git, o que falta en el \cod{CMakeLists.txt} o en el \cod{setup.py}.
+  \item Una prueba que depende del tiempo. La máquina del CI es más lenta: espera a que \emph{pase algo}, con un límite largo, y no a que pasen
+    200~ms.
+\end{itemize}
+
+\section{De la falla al pull request}
+
+\begin{enumerate}
+  \item Provócala dos veces, y anota cómo.
+  \item Encuentra en qué mitad está, hasta llegar a una Skill o a un árbol.
+  \item Escribe la prueba más chica que falle.
+  \item Arréglalo. La prueba pasa.
+  \item Corre las del paquete, y prueba en Gazebo lo que se vea.
+  \item En el pull request: qué pasaba, por qué, y qué probaste. Si algo quedó sin probar, dilo.
+\end{enumerate}
+
+\section{Los fantasmas conocidos}
+
+Problemas que parecen de tu código y no lo son:
+
+\begin{longtable}{@{}P{6.6cm}P{8.4cm}@{}}
+\toprule
+\textbf{Qué ves} & \textbf{Qué es} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Un nodo no ve a otro que sí existe & \cod{ROS_DOMAIN_ID} distinto, o te falta \cod{FASTDDS_DEFAULT_PROFILES_FILE}, si corres fuera de
+  Docker \\
+Aparecen nodos que no arrancaste & Alguien en la misma red usa tu \cod{ROS_DOMAIN_ID}. Ponte de acuerdo en un número por persona \\
+Nodos repetidos, o goals que contesta un nodo viejo & Quedó un proceso de la vez pasada. Con dos Gazebo a la vez, la navegación ni siquiera arranca. Cierra el contenedor y abre otro \\
+\cod{ros2 node list} enseña algo que ya no existe & \cod{ros2 daemon stop}; arranca solo en el siguiente comando \\
+TF dice \cod{extrapolation into the past} & Un nodo con \cod{use_sim_time} y otro sin él \\
+Todo va lento en Gazebo & Mira el \emph{real time factor}. Sin tarjeta gráfica es normal que sea menor a 1 \\
+\end{longtable}
+
+\section{Ejercicios}
+
+\begin{enumerate}
+  \item Graba \cod{voice_goto} con la lista de arriba. Apaga el micrófono y haz que Listen conteste desde la grabación.
+  \item Escribe mal un puerto en un árbol y corre \cod{test_missions}. ¿Qué prueba lo encuentra?
+  \item Mata a propósito el proceso de visión a la mitad de \cod{find_object}. ¿Quién se da cuenta, qué dice y cómo termina la misión?
+\end{enumerate}

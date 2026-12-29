@@ -1,0 +1,233 @@
+\chapter{Say: hacer que hable}
+\label{cap:say}
+
+\section{Qué hace, y qué no}
+
+Say recibe una frase y la dice por la bocina. Casi siempre no recibe la frase completa, sino su \textbf{clave}, como
+\cod{nav.arrived}, y ella pone las palabras.
+
+\begin{itemize}
+  \item No decide \emph{cuándo} hablar. Eso está en los árboles.
+  \item No inventa nada. Las respuestas a preguntas las escribe Interpret, y Say sólo las lee.
+  \item No espera respuesta. Después de preguntar, el árbol llama a Listen.
+\end{itemize}
+
+\section{Pruébala en cinco minutos}
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_hri hri.launch.py        # terminal 1
+\end{lstlisting}
+
+En otra terminal, primero texto libre y después una clave con un hueco:
+
+\begin{lstlisting}[language=consola]
+ros2 action send_goal /hri/say justina_interfaces/action/Say "{text: 'Hello, team.'}"
+ros2 action send_goal /hri/say justina_interfaces/action/Say \
+    "{template_key: nav.arrived, slots: [{key: location, value: kitchen}]}"
+\end{lstlisting}
+
+Repite el segundo varias veces: a veces dice «I have arrived at the kitchen» y a veces «Here I am, at the kitchen».
+
+\section{El contrato: qué recibe y qué contesta}
+
+La definición está en \archivo{src/justina_interfaces/action/Say.action}.
+
+\begin{tabularx}{\linewidth}{@{}P{3.0cm}L@{}}
+\toprule
+\textbf{Goal} & \textbf{Qué significa} \\
+\midrule
+\cod{template_key} & Qué frase del banco. Vacío para decir \cod{text}. \\
+\cod{slots} & Con qué se llenan sus huecos: pares de nombre y valor. \\
+\cod{text} & Texto libre. Si la clave falla, también es lo que dirá en su lugar. \\
+\cod{interrupt} & Corta lo que esté diciendo, vacía la fila y habla ya. \\
+\bottomrule
+\end{tabularx}
+
+\begin{tabularx}{\linewidth}{@{}P{4.3cm}L@{}}
+\toprule
+\textbf{\texttt{code}} & \textbf{Qué pasó} \\
+\midrule
+\cod{OK} (0) & Dijo la frase. \\
+\cod{UNAVAILABLE} (1) & La desactivaron a media frase. \\
+\cod{UNKNOWN_TEMPLATE} (2) & Esa clave no existe. \\
+\cod{MISSING_SLOT} (3) & Faltó llenar un hueco. \\
+\bottomrule
+\end{tabularx}
+
+El result trae además \cod{spoken}, lo que dijo de verdad, y el feedback, \cod{progress}, qué parte lleva.
+
+\begin{idea}[Nunca se queda callada]
+  Con los códigos 2 y 3 Say \textbf{sí habla}: dice \cod{text} o, si está vacío, la frase \cod{fallback}: «Sorry, I
+  lost my words for a moment». Si la oyes en una prueba, hay una clave mal escrita en algún árbol, y el log dice cuál.
+\end{idea}
+
+\section{Si le llegan varias frases}
+
+Listen rechaza un segundo goal. Say no: lo \textbf{forma en una fila}. Así un árbol y la navegación pueden querer
+hablar al mismo tiempo sin encimarse ni perder nada. \cod{interrupt} se salta la fila, y es para avisos urgentes. Las
+frases que tira terminan en \cod{ABORTED}.
+
+\section{Dónde vive y su ciclo de vida}
+
+Vive en el proceso \cod{hri}, junto con Listen y el micrófono (capítulo~\ref{cap:listen}). Usa el procesador, no la
+tarjeta de video: por eso su \cod{vram_mb} es 0 y casi siempre está \emph{hot}.
+
+\begin{tabularx}{\linewidth}{@{}P{3cm}L@{}}
+\toprule
+\cod{on_configure} & Lee y revisa las frases, carga la voz y sintetiza un «Hello» para que la primera frase real no tarde. \\
+\cod{on_activate} & Abre la bocina. Si no puede, el log dice \cod{AUDIO_DEVICE: cannot open}. \\
+\cod{on_deactivate} & Corta lo que esté diciendo y cierra la bocina. \\
+\cod{on_cleanup} & Suelta la voz. \\
+\bottomrule
+\end{tabularx}
+
+\section{El viaje de un goal}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.45cm, m/.style={bloque, minimum height=1.5cm, text width=2.65cm}]
+  \node[m] (a) {\textbf{Componer}\\ clave y huecos dan una frase};
+  \node[m, right=of a] (b) {\textbf{Partir}\\ en oraciones};
+  \node[m, resalta, right=of b] (c) {\textbf{Sintetizar}\\ Piper hace el audio};
+  \node[m, right=of c] (d) {\textbf{Tocar}\\ en pedazos de 0.1 s};
+  \foreach \x/\y in {a/b,b/c,c/d} \draw[flecha] (\x) -- (\y);
+\end{tikzpicture}
+\end{center}
+
+\begin{enumerate}
+  \item \textbf{Compone.} Busca la clave en el banco, elige una variante al azar y llena los huecos.
+  \item \textbf{Parte} el texto donde hay punto, signo de interrogación o de admiración.
+  \item \textbf{Sintetiza y toca a la vez.} Mientras suena una oración, otro hilo ya prepara la siguiente. Por eso
+    una respuesta larga empieza casi tan rápido como una corta.
+  \item \textbf{Avisa.} En \cod{/hri/speaking} dice que está hablando, y Listen deja de oír para no escucharse a sí
+    misma. En \cod{/hri/said} publica cada oración, que sirve para una pantalla o para grabar la prueba.
+\end{enumerate}
+
+Como toca en pedazos de 0.1~s y entre uno y otro revisa si la cancelaron, se calla casi de inmediato.
+
+\section{Cómo le muevo}
+
+\subsection{Cambiar o agregar una frase}
+
+Es lo que más vas a hacer. Están en \archivo{src/justina_capabilities/justina_hri/config/phrases_en.yaml}:
+
+\begin{lstlisting}[language=yaml]
+nav.arrived:
+  - "I have arrived at the {location}."
+  - "Here I am, at the {location}."
+\end{lstlisting}
+
+Para agregar una variante, agrega un renglón. Para una frase nueva, agrega una clave y úsala en un árbol:
+
+\begin{lstlisting}[language=XML]
+<Say template_key="laundry.start" slots="what=towels;location=sofa"/>
+\end{lstlisting}
+
+Tres reglas:
+
+\begin{itemize}
+  \item \textbf{Todas las variantes de una clave usan los mismos huecos.} Se elige al azar: si una pide
+    \texttt{\{name\}} y nadie lo manda, va a fallar sólo a veces, que es la peor forma de fallar.
+  \item El nombre del hueco es una palabra, sin espacios. Si no, Say no se configura y el log dice cuál está mal.
+  \item \cod{fallback} no se borra y no lleva huecos.
+\end{itemize}
+
+En los árboles, el nodo cambia los guiones bajos por espacios: \cod{location=white_table} se dice «white table».
+
+Compila \cod{justina_hri} y configura Say otra vez. Sin compilar, puedes apuntar a otro archivo con \cod{phrases_file} y una ruta
+completa.
+
+\subsection{Los parámetros}
+
+Están en \archivo{src/justina_capabilities/justina_hri/config/hri.yaml}, en \cod{/hri/say}:
+
+\begin{tabularx}{\linewidth}{@{}P{2.9cm}P{3.0cm}LP{2.1cm}@{}}
+\toprule
+\textbf{Parámetro} & \textbf{Hoy} & \textbf{Para qué} & \textbf{Se aplica} \\
+\midrule
+\cod{length_scale} & 1.0 & Velocidad. 1.2 habla más lento; 0.9, más rápido & configure \\
+\cod{volume} & 1.0 & Volumen de la voz & configure \\
+\cod{voice_model} & \cod{en_US-lessac-medium} & Qué voz & configure \\
+\cod{phrases_file} & \cod{phrases_en.yaml} & Qué banco de frases & configure \\
+\cod{audio_device} & \cod{default} & Qué bocina; \cod{null} es ninguna & activate \\
+\cod{backend} & \cod{piper} & Qué sintetizador & configure \\
+\bottomrule
+\end{tabularx}
+
+Para probar la velocidad sin reiniciar nada:
+
+\begin{lstlisting}[language=consola]
+ros2 param set /hri/say length_scale 1.2
+ros2 lifecycle set /hri/say deactivate
+ros2 lifecycle set /hri/say cleanup
+ros2 lifecycle set /hri/say configure
+ros2 lifecycle set /hri/say activate
+\end{lstlisting}
+
+\subsection{Cambiar la voz o el idioma}
+
+Las voces de Piper son archivos que se bajan. Para probar una de México:
+
+\begin{lstlisting}[language=consola]
+mkdir -p models/voices
+python3 -m piper_tts.download_voices es_MX-ald-medium --download-dir models/voices
+\end{lstlisting}
+
+Pon la ruta completa en \cod{voice_model}, por ejemplo \cod{/justina_ws/models/voices/es_MX-ald-medium.onnx}. Para que se quede
+en la imagen, cambia \cod{PIPER_VOICE} en \archivo{docker/Dockerfile}.
+
+La voz no traduce: si lee \cod{phrases_en.yaml} dirá inglés con acento mexicano. Para español, copia el archivo a
+\cod{phrases_es.yaml}, traduce los textos \textbf{sin tocar las claves ni los huecos}, y ponlo en \cod{phrases_file}. Los
+nombres de los lugares, y lo que escribe Interpret, seguirán en inglés.
+
+\subsection{Cambiar el sintetizador}
+
+Igual que en Listen, es una clase que cumple un protocolo, aquí \cod{TtsBackend}, en
+\archivo{src/justina_capabilities/justina_hri/justina_hri/tts.py}: \cod{load}, \cod{synthesize}, que recibe
+una oración y regresa el audio, y \cod{unload}. Se registra en \cod{setup.py}, en
+\cod{justina_hri.tts_backends}, y se elige con \cod{backend}. Los pasos son los de la sección de Listen.
+
+Ya hay dos: \cod{piper} y \cod{silent}, que produce silencio de la misma duración. Con \cod{backend: silent} y
+\cod{audio_device: "null"} corren las pruebas en una computadora sin bocina.
+
+\section{Cuando falla}
+
+\begin{longtable}{@{}P{5.0cm}P{10.0cm}@{}}
+\toprule
+\textbf{Qué ves} & \textbf{Qué hacer} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+El goal termina bien y no se oye & \cod{speaker-test -t wav -c 1 -l 1} en el contenedor. Si tampoco suena, es el audio de la computadora, no Say \\
+\cod{AUDIO_DEVICE: cannot open} & La bocina no existe o está ocupada. Los nombres salen con \cod{python3 -m sounddevice} \\
+\cod{configure failed} con el nombre de una clave & El archivo de frases está mal escrito. El mensaje dice dónde \\
+«I lost my words» & Una clave o un hueco mal escrito. Busca \cod{saying the fallback} en el log \\
+El goal se rechaza & Say no está Active \\
+Dice la misma cosa varias veces & Un \cod{Retry} en el árbol la repite. No es Say \\
+\end{longtable}
+
+\section{Ejercicios}
+
+\begin{enumerate}
+  \item Agrega una tercera variante a \cod{greet.start} y óyela en la misión \cod{demo}.
+  \item Manda \cod{template_key: nav.arrived} sin huecos. ¿Qué dice y qué código contesta?
+  \item Manda una frase larga y, mientras habla, otra con \cod{interrupt: true}. ¿Cómo termina cada una?
+\end{enumerate}
+
+\section{Mapa de archivos}
+
+\begin{longtable}{@{}P{9.0cm}P{6.0cm}@{}}
+\toprule
+\textbf{Archivo} & \textbf{Qué tiene} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\archivo{src/justina_capabilities/justina_hri/config/phrases_en.yaml} & Las frases \\
+\archivo{src/justina_capabilities/justina_hri/config/hri.yaml} & Los parámetros \\
+\archivo{src/justina_capabilities/justina_hri/justina_hri/say_server.py} & El nodo \\
+\archivo{src/justina_capabilities/justina_hri/justina_hri/phrase_bank.py} & Las claves, las variantes y los huecos \\
+\archivo{src/justina_capabilities/justina_hri/justina_hri/tts.py} & Los sintetizadores \\
+\archivo{src/justina_capabilities/justina_hri/justina_hri/audio_sink.py} & La bocina \\
+\archivo{src/justina_behavior/justina_bt_nodes/src/say_action.cpp} & El nodo del árbol \\
+\end{longtable}

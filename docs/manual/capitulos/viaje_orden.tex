@@ -1,0 +1,396 @@
+\chapter{El viaje de una orden}
+\label{cap:viaje}
+
+Alguien le dice a Justina «take the coke to the desk», y un rato después la coca está en
+el escritorio. Este capítulo sigue esa orden paso a paso. Es el capítulo que une a todos los demás.
+
+\section{Vista rápida}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.55cm,
+    s/.style={bloque, minimum width=5.4cm, text width=5.1cm}, r/.style={dato, text width=7.4cm, align=left}]
+  \node[s] (a) {\textbf{1. Escuchar}\\ Listen};
+  \node[s, below=0.75cm of a] (b) {\textbf{2. Entender}\\ Interpret};
+  \node[s, below=0.75cm of b] (c) {\textbf{3. Convertir en árbol}\\ CompilePlan};
+  \node[s, below=0.75cm of c] (d) {\textbf{4. Revisar sin moverse}\\ RunPlan con las revisiones};
+  \node[s, below=0.75cm of d] (e) {\textbf{5. Confirmar}\\ Say y Listen};
+  \node[resalta, minimum width=5.4cm, text width=5.1cm, below=0.75cm of e] (f) {\textbf{6. Hacerlo}\\ RunPlan con el plan};
+  \foreach \x/\y in {a/b, b/c, c/d, d/e, e/f} \draw[flecha] (\x) -- (\y);
+  \node[r, right=0.6cm of a] {"Take the coke to the desk."};
+  \node[r, right=0.6cm of b] {BringObject(object=coke, destination=desk)};
+  \node[r, right=0.6cm of c] {<SubTree ID="BringObject" object="coke"\\\ \ source="" destination="desk"/>};
+  \node[r, right=0.6cm of d] {¿sabe donde buscar la coca? ¿el escritorio\\tiene donde dejarla?};
+  \node[r, right=0.6cm of e] {"I will take the coke to the desk.\\\ Is that right?"  "Yes."};
+  \node[r, right=0.6cm of f] {navegar, ver, tomar, navegar, ver, dejar};
+\end{tikzpicture}
+\end{center}
+
+De los pasos 1 a 5 Justina no se mueve. Todo lo que puede salir mal con las \emph{palabras} se
+resuelve antes de tocar las ruedas.
+
+Los pasos 1 a 5 están en
+\archivo{src/justina_behavior/justina_executive/trees/subtrees/ask_for_plan.xml}, y el 6 en
+\cod{take_orders.xml}, junto a él. Los dos son árboles, así que empecemos por ahí.
+
+\section{Lo mínimo de árboles de comportamiento}
+\label{sec:arboles}
+
+Un árbol se recorre desde la raíz muchas veces por segundo; aquí, cada 50~ms. Cada recorrido es
+un \emph{tick}. Cada nodo que lo recibe contesta una de tres cosas:
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\cod{SUCCESS} & lo logré \\
+\cod{FAILURE} & no pude \\
+\cod{RUNNING} & sigo en eso, pregúntame al rato \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{cuidado}[Nodo del árbol no es nodo de ROS]
+  Comparten el nombre y nada más. Un nodo del árbol es un objeto dentro del ejecutivo. El árbol
+  entero, con sus cientos de nodos, es \emph{un} nodo de ROS: \cod{/executive}.
+\end{cuidado}
+
+\subsection{Los que organizan}
+
+Con estos cinco se lee casi todo lo que hay en el repositorio:
+
+\begin{longtable}{@{}P{4.1cm}P{10.9cm}@{}}
+\toprule
+\textbf{Nodo} & \textbf{Qué hace, en palabras} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\cod{Sequence} & «Haz esto, \textbf{y luego} esto». Se detiene en el primero que falla. \\
+\cod{Fallback} & «Intenta esto; \textbf{si no}, esto otro». Se detiene en el primero que sale bien. Es la forma de recuperarse de un error. \\
+\cod{Parallel} & «Haz todo \textbf{al mismo tiempo}». \cod{success_count} dice cuántos deben salir bien; $-1$ es todos. \\
+\cod{RetryUntilSuccessful} & «Inténtalo hasta $n$ veces». \\
+\cod{SubTree} & «Haz lo que dice \textbf{ese otro árbol}». Es como llamar a una función. \\
+\end{longtable}
+
+Y tres para cambiar una respuesta: \cod{ForceSuccess} («que falle no importa»), \cod{ForceFailure} («di
+esto, pero cuenta como falla») e \cod{Inverter}.
+
+\subsection{Los datos: el blackboard}
+
+Los nodos se pasan datos con variables entre llaves. Aquí \cod{Listen} \emph{escribe} \texttt{\{place\}}, y
+\cod{ResolveLocation} lo \emph{lee}:
+
+\begin{lstlisting}[language=XML]
+<Sequence>
+  <Say template_key="ask.where"/>
+  <Listen mode="closed_set" vocabulary="locations" entity_id="{place}"/>
+  <ResolveLocation spoken="{place}" pose="{goal}"/>
+  <SubTree ID="Navigate" goal="{goal}"/>
+</Sequence>
+\end{lstlisting}
+
+Esas variables viven en el \emph{blackboard}, el pizarrón. Cada \cod{SubTree} tiene el suyo: sólo ve lo que se
+le pasa por sus puertos, igual que una función con sus argumentos. Hay una excepción: un nombre
+con arroba, como \texttt{\{@operator\}}, es global. Se usa muy poco, a propósito.
+
+\begin{idea}[Un ejemplo que lo dice todo]
+  «Pregunta a dónde ir hasta tres veces; si no entiendes, discúlpate»:
+\begin{lstlisting}[language=XML]
+<RetryUntilSuccessful num_attempts="3">
+  <Fallback>
+    <Sequence>
+      <Say template_key="ask.where"/>
+      <Listen mode="closed_set" vocabulary="locations" entity_id="{place}"/>
+    </Sequence>
+    <ForceFailure>
+      <Say template_key="ask.repeat"/>
+    </ForceFailure>
+  </Fallback>
+</RetryUntilSuccessful>
+\end{lstlisting}
+  El \cod{ForceFailure} es la clave. Disculparse sale bien, pero el intento no, y así \cod{Retry} vuelve a
+  preguntar.
+\end{idea}
+
+\section{Antes de la orden: arranca la misión}
+
+Todo empieza con un goal a \cod{/executive/run_mission} que sólo trae un nombre, \cod{gpsr}. El
+ejecutivo busca \cod{trees/missions/gpsr.xml}, construye el árbol y empieza a hacerle tick con un
+temporizador. Si ya hay una misión corriendo, rechaza la nueva.
+
+Lo primero que hace el árbol es ir al punto de instrucciones y, \emph{mientras maneja}, cargar lo que
+va a necesitar:
+
+\begin{lstlisting}[language=XML]
+<Parallel success_count="-1" failure_count="1">
+  <PrepareSkill skill="say" state="active"/>
+  <PrepareSkill skill="listen" state="active"/>
+  <PrepareSkill skill="interpret" state="active"/>
+  <ForceSuccess>
+    <SubTree ID="GoToPlace" place="instruction_point" display_name="{name}"/>
+  </ForceSuccess>
+</Parallel>
+\end{lstlisting}
+
+El modelo de lenguaje tarda segundos en cargar, y nadie lo nota porque Justina iba
+manejando. Eso es lo que se gana con el ciclo de vida y un \cod{Parallel}.
+
+\section{Paso 1: escuchar}
+
+Justina pregunta y Listen escucha en texto libre, con los nombres de objetos, lugares, cuartos y personas como
+pistas. Sale un texto:
+
+\begin{lstlisting}[language=salida]
+{order} = "Take the coke to the desk."
+\end{lstlisting}
+
+El capítulo~\ref{cap:listen} explica esta parte completa.
+
+\section{Paso 2: entender}
+
+Interpret recibe el texto y contesta con una lista de Tasks. Adentro trabaja un modelo de lenguaje,
+pero no se le deja contestar lo que quiera. Hay tres cercas:
+
+\begin{enumerate}
+  \item \textbf{Sólo conoce las Tasks del catálogo.} El ejecutivo le manda
+    \archivo{src/justina_behavior/justina_executive/config/tasks.yaml}, y de sus descripciones y ejemplos se arma
+    el prompt. No puede inventar una Task.
+  \item \textbf{Sólo puede contestar con una forma.} La respuesta tiene que ser un JSON con los argumentos de
+    cada Task; el programa que corre el modelo no lo deja escribir otra cosa.
+  \item \textbf{Los nombres se revisan aparte.} El modelo escribe lo que \emph{oyó}, y el código, no
+    el modelo, lo busca en la base de conocimientos.
+\end{enumerate}
+
+Lo que escribe el modelo es algo así:
+
+\begin{lstlisting}[language=salida]
+{"plan": [{"task": "BringObject", "object": "coke", "source": null, "destination": "desk"}]}
+\end{lstlisting}
+
+\cod{source} es \cod{null} porque nadie dijo de dónde. La tercera cerca es la más importante: si alguien pide
+«take the \emph{banana}», y no hay bananas en la base, Justina contesta que no la conoce, en lugar de llevar
+otra cosa. Estas son todas las respuestas posibles:
+
+\begin{tabularx}{\linewidth}{@{}P{4.4cm}LL@{}}
+\toprule
+\textbf{Código} & \textbf{Qué pasó} & \textbf{Qué hace el árbol} \\
+\midrule
+\cod{OK} (0) & Hay plan & Sigue al paso 3 \\
+\cod{UNSUPPORTED} (1) & Pidieron algo que no sabe hacer & Lo dice y pregunta otra vez \\
+\cod{UNKNOWN_ENTITY} (2) & No conoce ese nombre & Dice cuál fue y pregunta otra vez \\
+\cod{PARSE_ERROR} (3) & La respuesta no sirve & Pide que se la repitan \\
+\cod{UNAVAILABLE} (4) & El modelo no contestó & El goal se aborta y ese intento falla \\
+\cod{FINISHED} (5) & «Nothing, thank you» & Confirma y termina \\
+\bottomrule
+\end{tabularx}
+
+\section{Paso 3: convertir el plan en un árbol}
+
+\cod{CompilePlan} toma la lista de Tasks y escribe un árbol. No hay inteligencia aquí, y así debe ser: son reglas
+fijas, en \cod{plan_compiler.cpp}. Para nuestra orden produce exactamente esto:
+
+\begin{lstlisting}[language=XML]
+<root BTCPP_format="4" main_tree_to_execute="Plan">
+  <include path=".../trees/tasks.xml"/>
+  <BehaviorTree ID="Plan">
+    <Sequence>
+      <SubTree ID="BringObject" object="coke" source="" destination="desk"/>
+    </Sequence>
+  </BehaviorTree>
+</root>
+\end{lstlisting}
+
+Una Task, una línea. Si la orden tuviera tres partes, habría tres \cod{SubTree}, y por el \cod{Sequence} el plan
+se detiene en la primera que falle. Un argumento que nadie dijo queda vacío.
+
+De paso revisa que el plan tenga sentido:
+
+\begin{itemize}
+  \item Que las Tasks y los argumentos existan, y que no falte uno obligatorio.
+  \item Que no deje algo que no tomó. «Pick up the coke and leave the water on the desk» se rechaza, con la
+    explicación \emph{leave the water without taking it first}.
+  \item Que no busque dos veces a la misma persona. «Find Alex in the hallway and guide them to the
+    fridge» queda en un solo \cod{GuidePerson}, que ya incluye buscar.
+\end{itemize}
+
+También arma la frase para decirlo, con la \cod{narration} de cada Task en \cod{tasks.yaml}.
+
+\section{Paso 4: revisar sin moverse}
+
+\cod{CompilePlan} produce además un segundo árbol, sólo de preguntas:
+
+\begin{lstlisting}[language=XML]
+<SubTree ID="CheckTable" object="coke" place=""/>
+<SubTree ID="CheckTable" object="coke" place="desk"/>
+\end{lstlisting}
+
+Hay uno por cada argumento marcado con \cod{needs_surface} en \cod{tasks.yaml}, es decir, donde se toma o se deja
+algo. El primero pregunta si se sabe dónde buscar una coca; el segundo, si el escritorio tiene una superficie
+donde dejarla. Sólo se le pregunta a la base de conocimientos. Si pides «take the coke to the hallway»,
+Justina dice que ahí no hay dónde dejarla \emph{antes} de moverse.
+
+\section{Paso 5: confirmar}
+
+Dice «I will take the coke to the desk. Is that right?» y escucha un sí o un no. Una sola pregunta
+atrapa los errores de Listen y los de Interpret: si oyó «coat» donde dijiste «coke», ahí te enteras.
+Sólo un sí claro continúa. Con un no, vuelve al paso 1, hasta tres veces.
+
+\section{Paso 6: hacerlo}
+
+\subsection{Un árbol dentro de otro}
+
+\cod{RunPlan} recibe el XML del paso 3, construye el árbol en ese momento y le pasa cada tick. Termina
+como termine el plan. La misión \cod{gpsr} se escribió sin saber qué le iban a pedir, y aun así
+corre cualquier plan.
+
+\subsection{Lo que hace BringObject}
+
+Está en \archivo{src/justina_behavior/justina_executive/trees/tasks/bring_object.xml}. Quitando los
+comentarios, es corto:
+
+\begin{lstlisting}[language=XML]
+<Sequence>
+  <SubTree ID="ResolveTable" spoken="{destination}" pose="{place}" surface="{surface}"
+           display_name="{name}"/>
+  <Fallback>
+    <IsHolding object="{object}" arm_used="{arm_used}" _onSuccess="object_id := object"/>
+    <SubTree ID="TakeObject" object="{object}" from="{source}" arm_used="{arm_used}"
+             object_id="{object_id}"/>
+  </Fallback>
+  <SubTree ID="LeaveObject" object="{object_id}" to="{destination}" arm_used="{arm_used}"/>
+</Sequence>
+\end{lstlisting}
+
+Léelo en voz alta: «averigua dónde está el destino; si ya tienes el objeto, bien, y si no, ve por él; déjalo
+en el destino». Ese \cod{Fallback} es muy común: \emph{comprueba si ya está hecho; si no, hazlo}.
+
+\subsection{Los goals que salen}
+
+Bajando por \cod{TakeObject} y \cod{LeaveObject}, esto es lo que las Skills reciben, en orden, si
+todo sale bien:
+
+\begin{longtable}{@{}P{0.5cm}P{4.3cm}P{4.8cm}P{5.1cm}@{}}
+\toprule
+ & \textbf{Qué pasa} & \textbf{A quién se le pide} & \textbf{Al mismo tiempo} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+1 & ¿Dónde busco la coca? & \cod{/knowledge/search_plan} & \\
+2 & Va hacia la mesa blanca & Nav2 & Lo dice; carga el detector; la cabeza mira el camino; baja el torso y recoge los brazos \\
+3 & A menos de 2~m empieza a buscar & Gaze y DetectObjects & Sigue manejando; sube el torso \\
+4 & La ve, y corrige a dónde va & Nav2, con otro goal & La cabeza no la pierde de vista \\
+5 & Ya enfrente, la mira otra vez & DetectObjects & \\
+6 & La toma & Manipulation (Pick) & La cabeza mira al lado del brazo \\
+7 & Anota que la tiene & \cod{/knowledge/update_object} & \\
+8 & Se separa de la mesa & Nav2 (BackUp) & Dice que ya la tiene \\
+9 & Va al escritorio & Nav2 & Lo dice; prepara PerceivePlacement; acomoda el brazo pegado al cuerpo \\
+10 & Busca un lugar libre & Gaze y PerceivePlacement & \\
+11 & La deja & Manipulation (Place) & La cabeza mira al lado del brazo \\
+12 & Anota dónde quedó y lo dice & \cod{update_object} y Say & \\
+\end{longtable}
+
+Fíjate en el paso 4. La pose de la mesa sólo sirve para \emph{acercarse}. Dónde pararse exactamente
+depende de dónde está la lata, y eso se sabe hasta que la ve. Por eso no hay que mover la pose de la
+mesa si alguien cambia la lata de lugar.
+
+Y fíjate en la última columna. Casi todo pasa mientras Justina se mueve. Eso es lo que un árbol hace fácil y un
+programa lleno de \cod{if} hace muy difícil.
+
+\subsection{Un goal por dentro}
+
+Cada fila de la tabla sigue el mismo camino:
+
+\begin{center}
+\begin{tikzpicture}[node distance=1.7cm]
+  \node[bloque] (a) {nodo del árbol\\\texttt{PickAction}};
+  \node[bloque, right=of a] (b) {SkillRegistry\\¿está Active?};
+  \node[resalta, right=of b] (c) {la Skill\\\texttt{/manipulation}};
+  \node[bloque, right=of c] (d) {el hardware o\\el modelo};
+  \draw[flecha] (a) -- (b);
+  \draw[flecha] (b) -- node[above, dato] {goal} (c);
+  \draw[flecha] (c) -- (d);
+  \draw[flecha] (c.south) -- ++(0,-0.6) -| node[near start, below, dato] {result con un code} (a.south);
+\end{tikzpicture}
+\end{center}
+
+Nav2 es la excepción: lo administra su propio \cod{lifecycle_manager} y siempre está Active, así que no
+pasa por el \cod{SkillRegistry}. Tampoco la base de conocimientos.
+
+\section{Cuando algo sale mal}
+
+Hay una red en cada nivel, y la regla es que \textbf{cada uno resuelve lo que puede y le pasa el resto al
+de arriba}:
+
+\begin{tabularx}{\linewidth}{@{}P{2.6cm}LL@{}}
+\toprule
+\textbf{Nivel} & \textbf{Qué intenta} & \textbf{Ejemplo} \\
+\midrule
+Skill & Otra forma de hacer lo mismo & Pick prueba hasta tres agarres distintos \\
+Subárbol & Cambiar la situación y repetir & Retroceder 15~cm, volver a pararse enfrente y tomar otra vez \\
+Task & Probar otro lugar, o decir que no pudo & La coca no está donde la vio: va al siguiente lugar \\
+Misión & Seguir con lo que falta & La orden falló: lo dice y pide la siguiente \\
+\bottomrule
+\end{tabularx}
+
+Una Skill nunca le habla a la persona para explicar un error. Devuelve un \cod{code}, y el árbol decide si vale
+la pena decirlo.
+
+\subsection{Cancelar}
+
+Si cancelas la misión, en el siguiente tick el ejecutivo detiene el árbol (\emph{halt}). El aviso baja por todas las
+ramas, y cada nodo que tenía un goal corriendo lo cancela. Por eso todas las Skills tienen que
+revisar seguido si las cancelaron.
+
+\section{Cómo lo veo pasar}
+
+\begin{itemize}
+  \item \textbf{El log del ejecutivo} dice el plan (\cod{plan: take the coke to the desk}) y cada código distinto de 0.
+  \item \textbf{El log de reasoning} dice qué texto recibió, qué escribió el modelo y cuánto tardó.
+  \item \textbf{Groot2}, conectado al puerto 1667, muestra el árbol en vivo. Del plan sólo muestra \cod{RunPlan}, no
+    lo que hay adentro.
+  \item \cod{ros2 topic echo /executive/status} dice qué misión corre y cómo terminó.
+\end{itemize}
+
+Para probar los pasos 1 a 5 las veces que quieras, sin que se mueva, está la misión \cod{understand}.
+
+\section{Cómo le muevo}
+
+\begin{longtable}{@{}P{6.0cm}P{9.0cm}@{}}
+\toprule
+\textbf{Quiero cambiar} & \textbf{Dónde} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Cuántas órdenes hace & \cod{Repeat num_cycles}, en \cod{subtrees/take_orders.xml} \\
+Cuántas veces pregunta & \cod{RetryUntilSuccessful} de \cod{AskForPlan}, en \cod{subtrees/ask_for_plan.xml} \\
+Cuánto espera a que hablen & \cod{timeout_s} de \cod{Listen}, ahí mismo \\
+Lo que dice & \archivo{src/justina_capabilities/justina_hri/config/phrases_en.yaml} \\
+Cómo dice cada Task al confirmar & \cod{narration}, en \cod{config/tasks.yaml} \\
+Que ya no ofrezca una Task & \cod{enabled: false}, en \cod{config/tasks.yaml} \\
+Que entienda mejor una Task & Su \cod{description} y sus \cod{examples}, ahí mismo \\
+En qué orden hace las cosas al traer algo & \cod{tasks/bring_object.xml} y los subárboles que usa \\
+Dónde recibe las órdenes & El lugar \cod{instruction_point} de la arena (capítulo~\ref{cap:conocimiento}) \\
+\end{longtable}
+
+Los archivos sin ruta completa están en \archivo{src/justina_behavior/justina_executive/}. Después de
+cambiar uno, compila \cod{justina_executive} y reinicia el ejecutivo.
+
+\begin{cuidado}[Los subárboles se comparten]
+  \cod{navigate.xml} lo usan todas las misiones que se mueven. Antes de cambiar un subárbol para arreglar
+  \emph{tu} caso, busca quién más lo usa:
+\begin{lstlisting}[language=consola]
+grep -rn "Navigate" src/justina_behavior/justina_executive/trees
+\end{lstlisting}
+\end{cuidado}
+
+\section{Ejercicios}
+
+\begin{enumerate}
+  \item Con la misión \cod{understand}, pide algo que sepa hacer, algo que no, y algo con un objeto que no existe.
+    Compara el código que da Interpret en cada caso.
+  \item Abre \cod{trees/missions/carry_object.xml} y léelo en voz alta como hicimos con \cod{BringObject}.
+  \item Cambia la \cod{narration} de \cod{GoTo} y comprueba la nueva frase con \cod{understand}.
+  \item Busca en \cod{take_object.xml} el \cod{Fallback} que intenta tomar por segunda vez. ¿Qué hace antes, y por
+    qué?
+\end{enumerate}

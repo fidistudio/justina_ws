@@ -1,0 +1,184 @@
+\chapter{Gaze: hacia dónde mira}
+\label{cap:gaze}
+
+\section{Qué hace, y qué no}
+
+Gaze mueve la cabeza, y es el único nodo que lo hace. Parece un detalle, pero la cámara está en la cabeza: \textbf{lo que
+Justina no mira, no existe} para la navegación, la visión ni los brazos.
+
+\begin{itemize}
+  \item No busca nada en la imagen. Sólo apunta.
+  \item No decide qué mirar. Se lo dicen los árboles.
+\end{itemize}
+
+\section{Pruébala en cinco minutos}
+
+Con Gazebo corriendo:
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_gaze gaze.launch.py use_sim_time:=true      # terminal 1
+ros2 action send_goal --feedback /gaze justina_interfaces/action/Gaze \
+    "{mode: 0, pan: 0.8, tilt: -0.3}"                            # terminal 2
+\end{lstlisting}
+
+La cabeza gira a la izquierda. \cod{pan} es positivo a la izquierda y \cod{tilt} positivo hacia arriba, en radianes. Diez segundos
+después regresa sola al frente. Si ya tienes corriendo la demo, Gaze ya está activa y basta el segundo comando.
+
+\section{Los siete modos}
+
+El contrato está en \archivo{src/justina_interfaces/action/Gaze.action}.
+
+\begin{tabularx}{\linewidth}{@{}P{4.4cm}LP{3.6cm}@{}}
+\toprule
+\textbf{Modo} & \textbf{Qué mira} & \textbf{Cuándo termina} \\
+\midrule
+\cod{FIXED} (0) & Los ángulos que le des & Al llegar \\
+\cod{LOOK_AT_POINT} (1) & Un punto en cualquier marco & Al llegar \\
+\cod{TRACK_PERSON} (2) & La cabeza de una persona & Si la pierde 2~s \\
+\cod{LOOK_AT_NAV_GOAL} (3) & El final de la ruta & Nunca sola \\
+\cod{LOOK_ALONG_PATH} (4) & El piso, 1.5~m adelante en la ruta & Nunca sola \\
+\cod{SCAN} (5) & Un barrido de derecha a izquierda & Al final del barrido \\
+\cod{GUIDE} (6) & La ruta, con una mirada a la persona cada 3~s & Nunca sola \\
+\bottomrule
+\end{tabularx}
+
+Los que «nunca terminan solos» acaban cuando los cancelan o llega otro goal. Por eso en los árboles van en un \cod{Parallel}, junto a lo que sí
+termina, como manejar.
+
+\begin{tabularx}{\linewidth}{@{}P{4.4cm}L@{}}
+\toprule
+\textbf{\texttt{code}} & \textbf{Qué pasó} \\
+\midrule
+\cod{SUCCEEDED} (0) & Está mirando ahí \\
+\cod{TARGET_LOST} (1) & Dejó de ver a la persona, o el marco del punto no existe \\
+\cod{PREEMPTED} (2) & Otro goal tomó la cabeza \\
+\cod{OUT_OF_RANGE} (3) & Está más allá del límite del cuello; miró lo más cerca que pudo \\
+\bottomrule
+\end{tabularx}
+
+En los árboles, el nodo \cod{Gaze} sólo da \cod{SUCCESS} con el código 0.
+
+\section{Quién gana la cabeza}
+
+Hay una cabeza y muchos que la quieren. En vez de formarse, el goal nuevo \textbf{reemplaza} al actual si su prioridad es igual o
+mayor; si es menor, se rechaza. Una conversación usa prioridad 2, para que ver el camino no le quite los ojos de la cara de la
+persona.
+
+Al terminar bien, la cabeza se queda ahí 10~s (\cod{hold_time_s}), para que alcance a trabajar la visión. Después vuelve a su
+pose de descanso. Si la cancelan, vuelve de inmediato.
+
+\section{Dónde vive y cómo funciona}
+
+Es un componente de C++ en su propio proceso, y no usa GPU. Aquí no hay hilos: es el caso del \textbf{temporizador} de la
+sección~\ref{sec:hilos}. Diez veces por segundo repite un ciclo corto:
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.6cm, m/.style={bloque, minimum height=1.6cm, text width=3.9cm}]
+  \node[m, resalta] (a) {\textbf{\texttt{TargetSource}}\\ ¿qué hay que mirar ahora?};
+  \node[m, right=of a] (b) {\textbf{\texttt{HeadCommander}}\\ lo vuelve ángulos, con sus límites};
+  \node[m, right=of b] (c) {\textbf{El controlador}\\ mueve los dos motores};
+  \draw[flecha] (a) -- (b); \draw[flecha] (b) -- (c);
+\end{tikzpicture}
+\end{center}
+
+Cada modo es una clase chica que sólo contesta la primera pregunta. Ninguna mueve la cabeza. Así, los siete modos comparten
+los límites, la velocidad y la detección de que algo se atoró.
+
+\begin{idea}[Un punto que no se mueve]
+  Si la cámara ve una lata y pides mirarla, el punto viene en el marco de la cámara. Al girar la cabeza, ese marco también gira, y
+  la lata parecería huir. Por eso Gaze pasa el punto a \cod{odom} una sola vez, al empezar.
+\end{idea}
+
+Al activarse comprueba que exista el controlador de la cabeza. Si no está, no se activa.
+
+\needspace{14\baselineskip}
+\section{Cómo le muevo}
+
+\subsection{Los parámetros}
+
+En \archivo{src/justina_capabilities/justina_gaze/config/gaze.yaml}:
+
+\begin{tabularx}{\linewidth}{@{}P{4.1cm}P{2.3cm}LP{2.2cm}@{}}
+\toprule
+\textbf{Parámetro} & \textbf{Hoy} & \textbf{Para qué} & \textbf{Se aplica} \\
+\midrule
+\cod{idle_pose} & [0.0, $-0.3$] & Dónde descansa: al frente, un poco abajo & al descansar \\
+\cod{hold_time_s} & 10 & Cuánto se queda después de llegar & siguiente goal \\
+\cod{path_lookahead_m} & 1.5 & Qué tan adelante mira al manejar & siguiente goal \\
+\cod{glance_period_s} & 3 & Cada cuánto mira a quien guía & siguiente goal \\
+\cod{glance_duration_s} & 0.5 & Cuánto dura esa mirada & siguiente goal \\
+\cod{target_lost_timeout_s} & 2 & Cuánto espera a alguien que perdió & siguiente goal \\
+\cod{max_velocity} & 1.0 rad/s & Qué tan rápido gira & configure \\
+\cod{tolerance} & 0.05 rad & Qué tan cerca es «ya llegué» & configure \\
+\cod{tilt_limits}, \cod{pan_limits} & [$-0.9$, 0.5], [$-1.57$, 1.57] & Los topes del cuello & configure \\
+\bottomrule
+\end{tabularx}
+
+\begin{cuidado}[Los topes no son una preferencia]
+  Los de \cod{tilt} y la velocidad faltan de comprobarse en la cabeza real. No los amplíes desde la computadora: primero mira el mecanismo.
+\end{cuidado}
+
+\subsection{Mirar algo desde un árbol}
+
+\begin{lstlisting}[language=XML]
+<Gaze mode="look_at_point" point="{surface}"/>       <!-- a point of the knowledge base -->
+<Gaze mode="look_at_point" point="2.05;0.5;0.75"/>   <!-- x;y;z in the map -->
+<Gaze mode="track_person" person_id="{person_id}" priority="2"/>
+\end{lstlisting}
+
+Si la visión va después, no hace falta una pausa: DetectObjects sólo usa imágenes tomadas después de recibir su goal, y
+Gaze ya terminó para entonces.
+
+\subsection{Agregar un modo}
+
+Supongamos que quieres que asienta. Son cinco pasos:
+
+\begin{enumerate}
+  \item La constante nueva en \cod{Gaze.action}, por ejemplo \cod{NOD=7}.
+  \item Una clase que herede de \cod{TargetSource}, en \cod{target_source.hpp}. \cod{ScanTarget} es la mejor para copiar: va a un extremo
+    y luego al otro.
+  \item En \cod{gaze_server.cpp}: el caso en \cod{makeSource}, y el último modo válido en \cod{onGoal}. Si no termina solo, que \cod{isContinuous} lo diga.
+  \item Su nombre en \cod{kModes}, y uno más en el tamaño de ese arreglo, en \archivo{src/justina_behavior/justina_bt_nodes/src/gaze_action.cpp}.
+  \item Una prueba de la clase, que no necesita ROS corriendo.
+\end{enumerate}
+
+\section{Cuando falla}
+
+\begin{longtable}{@{}P{5.2cm}P{9.8cm}@{}}
+\toprule
+\textbf{Qué ves} & \textbf{Qué revisar} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\cod{no controller listens to...} & No está el robot, simulado o real \\
+\cod{Goal rejected:} y una razón & La razón lo dice todo: inactiva, sin marco, sin persona, o hay uno con más prioridad \\
+\cod{the head does not reach the target} & Lleva 2~s sin moverse ni llegar. Está atorada, o el controlador no obedece \\
+Regresa al frente antes de tiempo & Pasaron los \cod{hold_time_s}. Usa un modo que no termina, en un \cod{Parallel} \\
+\cod{TARGET_LOST} con la persona enfrente & ¿PerceivePeople está activa? ¿Aparece en \cod{/perception/people}? \\
+\end{longtable}
+
+\section{Ejercicios}
+
+\begin{enumerate}
+  \item Manda \cod{pan: 3.0}. ¿Qué código contesta y a dónde mira?
+  \item Manda \cod{mode: 4} con prioridad 2, y luego \cod{mode: 0} con prioridad 1. ¿Por qué se rechaza?
+  \item Cambia \cod{path_lookahead_m} a 0.5 y maneja. ¿Qué deja de ver a tiempo?
+\end{enumerate}
+
+\section{Mapa de archivos}
+
+\begin{longtable}{@{}P{9.0cm}P{6.0cm}@{}}
+\toprule
+\textbf{Archivo} & \textbf{Qué tiene} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\archivo{src/justina_capabilities/justina_gaze/config/gaze.yaml} & Los parámetros \\
+\archivo{src/justina_capabilities/justina_gaze/src/gaze_server.cpp} & El nodo, las prioridades y el ciclo \\
+\archivo{src/justina_capabilities/justina_gaze/src/target_source.cpp} & Los modos \\
+\archivo{src/justina_capabilities/justina_gaze/src/head_commander.cpp} & De un punto a los motores \\
+\archivo{src/justina_capabilities/justina_gaze/src/head_geometry.cpp} & Las cuentas de los ángulos \\
+\archivo{src/justina_behavior/justina_bt_nodes/src/gaze_action.cpp} & El nodo del árbol \\
+\end{longtable}

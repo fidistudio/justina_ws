@@ -1,0 +1,331 @@
+\chapter{De los tutoriales a Justina}
+\label{cap:tutoriales}
+
+En los tutoriales aprendiste tres formas de comunicar nodos: tópicos, servicios y acciones. Todo eso
+sigue aquí, y no cambia. Lo que falta es lo que pasa cuando ya no son dos nodos, sino decenas,
+con modelos que pesan gigabytes y un robot de verdad que no se puede quedar congelado.
+
+Este capítulo toma un nodo de tutorial y le va agregando lo que le falta. Cada sección empieza con
+un \textbf{problema}, porque nada de esto se puso por gusto.
+
+\section{Repaso: cuándo uso cada uno}
+
+\begin{tabularx}{\linewidth}{@{}P{1.8cm}P{5.1cm}LP{3.7cm}@{}}
+\toprule
+ & \textbf{Úsalo cuando} & \textbf{En Justina} & \textbf{Error típico} \\
+\midrule
+Tópico & Los datos fluyen y no te importa quién los lee & \cod{/base/scan}, \cod{/hri/audio} & Usarlo para dar órdenes: no sabes si llegó \\
+Servicio & Preguntas algo y la respuesta es inmediata & \cod{/knowledge/resolve} & Usarlo para algo que tarda: no se puede cancelar \\
+Acción & Tarda, da avisos y se puede cancelar & \cod{/hri/listen}, \cod{navigate_to_pose} & Usarla para una pregunta rápida \\
+\bottomrule
+\end{tabularx}
+
+\begin{idea}
+  Todas las Skills de Justina son acciones. Todo lo que hace un robot tarda, puede salir mal y alguien puede
+  querer detenerlo.
+\end{idea}
+
+\section{Problema 1: el nodo carga todo al nacer}
+\label{sec:lifecycle}
+
+Así se escribiría una Skill con lo que enseñan los tutoriales:
+
+\begin{lstlisting}[language=Python]
+class Listen(Node):
+    def __init__(self):
+        super().__init__('listen')
+        self.model = WhisperModel('medium')      # 1 GB of VRAM, several seconds
+        self.server = ActionServer(self, ...)    # and now it takes goals
+\end{lstlisting}
+
+Funciona, hasta que tienes ocho así:
+
+\begin{itemize}
+  \item Todas ocupan su memoria todo el tiempo, se usen o no. Cada modelo nuevo es uno menos que cabe.
+  \item Para liberar memoria hay que matar el programa.
+  \item Nadie sabe si ya terminó de cargar. El que manda un goal demasiado pronto se queda esperando.
+  \item Si el modelo no existe, el programa muere, y con él lo demás que viviera ahí.
+\end{itemize}
+
+\subsection{La solución: un nodo con ciclo de vida}
+
+Un \emph{lifecycle node} es un nodo normal con estados. En lugar de hacer todo en el
+constructor, lo reparte en transiciones que alguien de afuera pide cuando quiere:
+
+\begin{center}
+\begin{tikzpicture}[node distance=2.6cm]
+  \node[bloque, minimum height=1.2cm, minimum width=3cm] (u) {\textbf{Unconfigured}\\ existe, y nada más};
+  \node[bloque, right=of u, minimum height=1.2cm, minimum width=3cm] (i) {\textbf{Inactive}\\ listo, sin trabajar};
+  \node[resalta, right=of i, minimum height=1.2cm, minimum width=3cm] (a) {\textbf{Active}\\ trabajando};
+  \draw[flecha] ([yshift=2.5mm]u.east) -- node[above, dato] {on\_configure} ([yshift=2.5mm]i.west);
+  \draw[flecha] ([yshift=-2.5mm]i.west) -- node[below, dato] {on\_cleanup} ([yshift=-2.5mm]u.east);
+  \draw[flecha] ([yshift=2.5mm]i.east) -- node[above, dato] {on\_activate} ([yshift=2.5mm]a.west);
+  \draw[flecha] ([yshift=-2.5mm]a.west) -- node[below, dato] {on\_deactivate} ([yshift=-2.5mm]i.east);
+\end{tikzpicture}
+\end{center}
+
+La misma Skill queda así. Es un esqueleto; el nodo real de Listen está en el
+capítulo~\ref{cap:listen}:
+
+\begin{lstlisting}[language=Python]
+class Listen(LifecycleNode):
+    def __init__(self):
+        super().__init__('listen')
+        self.declare_parameter('model', 'medium')    # only parameters here
+
+    def on_configure(self, state):       # slow: load, reserve, create the server
+        try:
+            self._model = WhisperModel(self.get_parameter('model').value)
+        except Exception as error:
+            self.get_logger().error(f'configure failed: {error!r}')
+            return TransitionCallbackReturn.FAILURE   # still alive, can be tried again
+        return super().on_configure(state)
+
+    def on_activate(self, state):        # fast: open the door
+        self._server.set_active(True)
+        return super().on_activate(state)
+
+    def on_deactivate(self, state):      # fast: close it and stop what is running
+        self._server.set_active(False)
+        return super().on_deactivate(state)
+
+    def on_cleanup(self, state):         # undo on_configure: give the memory back
+        self._model = None
+        return super().on_cleanup(state)
+\end{lstlisting}
+
+La regla para saber dónde va cada cosa:
+
+\begin{tabularx}{\linewidth}{@{}P{3cm}LL@{}}
+\toprule
+\textbf{Método} & \textbf{Va aquí} & \textbf{No va aquí} \\
+\midrule
+Constructor & Declarar parámetros & Cargar o abrir algo \\
+\cod{on_configure} & Lo lento: leer archivos, cargar modelos & Mover el robot \\
+\cod{on_activate} & Lo rápido: empezar a aceptar goals & Cargar un modelo \\
+\cod{on_deactivate} & Detener lo que esté corriendo & Soltar el modelo \\
+\cod{on_cleanup} & Deshacer \cod{on_configure} & \\
+\bottomrule
+\end{tabularx}
+
+Separar «cargado» de «trabajando» parece un detalle, y es lo más útil de todo: una Skill
+Inactive tiene el modelo en memoria y responde en milisegundos, sin aceptar goals por accidente.
+
+\subsection{Quién pide las transiciones}
+
+Un nodo con ciclo de vida no hace nada solo. Alguien le tiene que decir. En Justina hay tres «álguienes»:
+
+\begin{tabularx}{\linewidth}{@{}P{4.3cm}L@{}}
+\toprule
+\textbf{Quién} & \textbf{A quién mueve} \\
+\midrule
+\cod{lifecycle_manager} de Nav2 & Los nodos de navegación. Los sube en orden y los vigila: si uno se cae, baja a todos. \\
+El ejecutivo, con el \cod{SkillRegistry} & Las Skills, según lo que pide cada Task (capítulo~\ref{cap:cargado}). \\
+El launch, con \cod{autostart} & La base de conocimientos, y cualquier Skill cuando la pruebas sola. \\
+\bottomrule
+\end{tabularx}
+
+Y tú, a mano, con \cod{ros2 lifecycle set}. Para ver quién tiene ciclo de vida:
+\cod{ros2 lifecycle nodes}.
+
+\section{Problema 2: el nodo se congela}
+\label{sec:hilos}
+
+En un tutorial, el callback de una acción suele tener un \cod{for} con un \cod{sleep}. Mientras corre, el nodo
+no puede hacer \emph{nada más}. Ni recibir el cancel.
+
+Hay que entender dos cosas, el ejecutor y los grupos de callbacks:
+
+\begin{itemize}
+  \item El \textbf{ejecutor} es quien llama a tus callbacks. \cod{rclpy.spin(nodo)} y
+    \cod{rclcpp::spin(nodo)} usan uno de un solo hilo: una fila y una sola caja. El
+    \cod{MultiThreadedExecutor} abre varias cajas.
+  \item El \textbf{grupo de callbacks} dice cuáles pueden atenderse al mismo tiempo. En un grupo
+    \emph{MutuallyExclusive} pasa uno a la vez, aunque haya cajas libres. En uno \emph{Reentrant}
+    pasan todos. Si no eliges, todo el nodo cae en un solo grupo exclusivo.
+\end{itemize}
+
+\begin{cuidado}[El abrazo mortal clásico]
+  Un callback llama a un servicio y espera la respuesta ahí mismo. La respuesta llega en otro callback, del
+  mismo grupo, que no puede correr hasta que termine el primero. El primero no termina hasta
+  tener la respuesta. No hay error ni mensaje: el nodo simplemente deja de contestar.
+
+  Se resuelve dándole a ese cliente \textbf{su propio grupo}, y usando un ejecutor de varios hilos.
+  Hacen falta las dos cosas.
+\end{cuidado}
+
+En Justina hay tres formas de hacer un trabajo largo sin congelar al nodo. Las tres son válidas, y cada una
+le queda mejor a un tipo de trabajo:
+
+\begin{longtable}{@{}P{3.4cm}P{6.3cm}P{5.3cm}@{}}
+\toprule
+\textbf{Forma} & \textbf{Cómo funciona} & \textbf{Dónde} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Varios hilos en el ejecutor & El goal corre en un callback largo, y los demás en otros hilos & Todas las Skills de Python, con \cod{spin_skills} \\
+Un temporizador & Nada tarda: cada pocos milisegundos se hace un pasito y se regresa. Basta un hilo y no hay que usar candados & El ejecutivo (cada 50~ms) y Gaze \\
+Un hilo propio por goal & El goal arranca un \cod{std::jthread}. El código se lee en orden, de arriba a abajo & Manipulation: planear, mover, cerrar la mano, levantar \\
+\end{longtable}
+
+\begin{idea}[Cómo elegir]
+  Si el trabajo es \emph{vigilar algo todo el tiempo}, un temporizador. Si es \emph{una receta de pasos}, un
+  hilo. En los dos casos, revisa seguido si te cancelaron: un robot que no se puede detener
+  es un problema de seguridad.
+\end{idea}
+
+\section{Problema 3: demasiados programas}
+\label{sec:procesos}
+
+Un nodo no es lo mismo que un proceso. El \textbf{nodo} es una pieza de ROS, con nombre, tópicos y
+parámetros. El \textbf{proceso} es el programa que ve Linux. En los tutoriales hay uno por uno, pero
+un proceso puede tener muchos nodos.
+
+\begin{tabularx}{\linewidth}{@{}P{3cm}LL@{}}
+\toprule
+ & \textbf{Nodos juntos en un proceso} & \textbf{Cada nodo en el suyo} \\
+\midrule
+Mandar mensajes & Rápido; en C++ puede ni copiarse & Hay que copiar y pasar por la red local \\
+Memoria & Comparten bibliotecas y la base de CUDA & Cada uno paga lo suyo \\
+Si uno truena & Se caen todos & Sólo se cae él \\
+\bottomrule
+\end{tabularx}
+
+Así que la pregunta no es «¿juntos o separados?», sino \textbf{«¿quién quiero que se caiga con quién?»}.
+
+\subsection{Componentes: la forma de C++}
+
+Un \emph{componente} es un nodo de C++ compilado como biblioteca, para que un contenedor lo pueda
+cargar. Se necesitan tres cosas. Un constructor que recibe \cod{NodeOptions}:
+
+\begin{lstlisting}[language=C++]
+explicit KnowledgeManagerNode(const rclcpp::NodeOptions & options);
+\end{lstlisting}
+
+Una línea al final del \cod{.cpp}, \textbf{en lugar del} \cod{main}:
+
+\begin{lstlisting}[language=C++]
+RCLCPP_COMPONENTS_REGISTER_NODE(justina_knowledge::KnowledgeManagerNode)
+\end{lstlisting}
+
+Y en el \cod{CMakeLists.txt}:
+
+\begin{lstlisting}[language=consola]
+add_library(knowledge_component SHARED src/knowledge_manager_node.cpp)
+rclcpp_components_register_node(knowledge_component
+  PLUGIN "justina_knowledge::KnowledgeManagerNode"
+  EXECUTABLE knowledge
+)
+\end{lstlisting}
+
+La última parte es la mejor: además de la biblioteca, genera un ejecutable normal llamado
+\cod{knowledge}. \textbf{El mismo nodo sirve solo o acompañado, y se decide en el launch}, sin tocar el
+código. Todos los nodos de C++ de Justina se escriben así.
+
+El ejemplo grande es la navegación. En
+\archivo{src/justina_capabilities/justina_navigation/launch/navigation.launch.py}, diez nodos y
+su \cod{lifecycle_manager} viven en un contenedor llamado \cod{navigation}. Dos de los diez son nuestros,
+\cod{stability_guard} y \cod{camera_guard}, y para Nav2 no hay diferencia. El contenedor es
+\cod{component_container_isolated}, que le da a cada componente su propio ejecutor, para que uno
+lento no frene a los otros.
+
+\subsection{En Python}
+
+Los componentes son sólo de C++. En Python el \cod{main} crea varios nodos y los pone en un
+mismo ejecutor. Así funcionan los procesos \cod{hri} (micrófono, Say y Listen) y
+\cod{perception_skills} (las Skills de visión, que comparten la cámara y el detector).
+
+\subsection{El mapa de procesos}
+
+Esto es lo que arranca \cod{demo.launch.py}. Cada recuadro es un proceso, y si uno se cae los demás
+siguen:
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.35cm and 0.45cm,
+    p/.style={bloque, minimum width=4.55cm, minimum height=1.5cm, text width=4.2cm}]
+  \node[resalta, minimum width=14.6cm, minimum height=1.05cm] (ex)
+    {\textbf{executive} (C++)\\ misiones, plan, árboles y SkillRegistry};
+  \node[p, below=1.0cm of ex.south west, anchor=north west] (hri)
+    {\textbf{hri} (Python)\\ micrófono, Listen, Say};
+  \node[p, right=of hri] (rea) {\textbf{reasoning} (Python)\\ Interpret\\ \scriptsize y su hijo \texttt{llama-server}};
+  \node[p, right=of rea] (vis) {\textbf{perception\_skills} (Python)\\ objetos, superficies, personas};
+  \node[p, below=of hri] (nav) {\textbf{navigation} (C++)\\ Nav2 y nuestros dos vigilantes};
+  \node[p, below=of nav, minimum height=1.2cm] (pts) {\textbf{points\_filter} (C++)\\ la nube de puntos sin el robot};
+  \node[p, right=of nav] (man) {\textbf{manipulation} (C++)\\ brazos, manos y torso};
+  \node[p, below=of man, minimum height=1.2cm] (mg) {\textbf{move\_group}\\ MoveIt};
+  \node[p, right=of man] (gaz) {\textbf{gaze} (C++)\\ la cabeza};
+  \node[p, below=of gaz, minimum height=1.2cm] (kno) {\textbf{knowledge} (C++)\\ lugares, objetos, personas};
+  \node[bloque, draw=jgris, fill=jgris!8, minimum width=14.6cm, minimum height=1.05cm,
+    below=0.8cm of mg] (hw) {\textbf{El robot}: controladores, \texttt{twist\_mux}
+      y Gazebo (o la Robotino)};
+  \draw[flecha] (ex) -- node[right, dato] {acciones, servicios y ciclo de vida} (rea.north);
+  \draw[flecha, {Stealth[length=2mm]}-{Stealth[length=2mm]}] (mg) -- node[right, dato] {tópicos del contrato y controladores} (hw);
+\end{tikzpicture}
+\end{center}
+
+Los agrupamos por \textbf{qué se rompe junto y qué comparte}. La voz comparte micrófono y bocina. La
+visión comparte cámara y modelos. La navegación está aparte de todo, porque es la que no puede fallar mientras el robot se
+mueve. Y el modelo de lenguaje corre en un proceso hijo para que, al terminarlo, devuelva \emph{toda} su memoria.
+
+\section{Problema 4: todo cambia al pasar al robot real}
+
+Si cada nodo supiera si está en Gazebo o en la Robotino, habría un \cod{if} en todos lados. En su lugar hay
+un \textbf{contrato}: una lista corta de tópicos y marcos que el robot promete cumplir, sea cual sea.
+
+\begin{tabularx}{\linewidth}{@{}LP{5.0cm}P{3.6cm}@{}}
+\toprule
+\textbf{Qué} & \textbf{Tópico} & \textbf{Tipo} \\
+\midrule
+Velocidad que se pide & \cod{/base/cmd_vel} & \cod{TwistStamped} \\
+Odometría & \cod{/base/odom} & \cod{Odometry} \\
+Láser & \cod{/base/scan} & \cod{LaserScan} \\
+Cámara: color, profundidad y calibración & \cod{/camera/color/image_raw}\newline\cod{/camera/depth/image_raw}\newline\cod{/camera/color/camera_info} & \cod{Image}\newline\cod{Image}\newline\cod{CameraInfo} \\
+Paro de emergencia & \cod{/base/emergency_stop} & \cod{Bool} \\
+\bottomrule
+\end{tabularx}
+
+Los brazos, el torso y la cabeza se mueven con los controladores de \emph{ros2\_control}, y ahí la
+idea es la misma. Hoy el contrato lo cumple Gazebo. La capa para el robot real está en diseño; cuando
+exista, nada de lo que está arriba tendrá que cambiar.
+
+\begin{idea}[Un solo dueño]
+  Cada parte del robot tiene un solo nodo que la manda. Sólo \cod{twist_mux} publica en
+  \cod{/base/cmd_vel}; sólo Manipulation mueve los brazos y el torso; sólo Gaze mueve la cabeza. Si dos nodos
+  mandan a la vez, el robot tiembla y nadie entiende por qué.
+\end{idea}
+
+\section{Problema 5: ¿quién decide qué sigue?}
+
+Con todo lo anterior tienes piezas que funcionan solas. Falta quien las use en orden, y sobre todo
+quien decida qué hacer cuando algo sale mal. Podría ser un programa largo con muchos
+\cod{if}. En Justina son \textbf{árboles de comportamiento}, y son el tema del capítulo~\ref{cap:viaje}.
+
+\section{Resumen}
+
+\begin{longtable}{@{}P{5.0cm}P{4.4cm}P{5.6cm}@{}}
+\toprule
+\textbf{Problema} & \textbf{Herramienta} & \textbf{Dónde verla} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Cargar y soltar sin matar el programa & Nodo con ciclo de vida & \cod{listen_server.py} \\
+Que un goal no congele al nodo & Ejecutor, grupos, temporizador o hilo & \cod{spin.py}, \cod{gaze_server.cpp}, \cod{manipulation_server.cpp} \\
+Juntar nodos sin cambiar su código & Componentes & \cod{navigation.launch.py} \\
+Que una falla no tire todo & Procesos separados & \cod{demo.launch.py} \\
+Mismo software en Gazebo y en el robot & El contrato de hardware & Sección \emph{Hardware contract} del README \\
+Decidir qué sigue & Árboles de comportamiento & Capítulo~\ref{cap:viaje} \\
+\end{longtable}
+
+\section{Ejercicios}
+
+\begin{enumerate}
+  \item Con la demo corriendo, compara \cod{ros2 node list} con \cod{ps aux}. ¿Cuántos nodos hay por
+    proceso?
+  \item Corre \cod{ros2 component list}. ¿Qué contenedor aparece, y qué hay adentro?
+  \item Corre \cod{ros2 lifecycle nodes} y pregunta el estado de tres Skills. ¿Por qué no están todas
+    Active?
+  \item Escribe un nodo de Python con un temporizador de 0.1~s y un servicio que se tarde 3~s. ¿Qué le pasa
+    al temporizador mientras el servicio trabaja? Arréglalo.
+\end{enumerate}

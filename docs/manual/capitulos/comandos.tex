@@ -1,0 +1,96 @@
+\chapter{Comandos}
+\label{cap:comandos}
+
+Los de todos los días. Van dentro del contenedor, salvo los del primer grupo.
+
+\section{Contenedor}
+\begin{lstlisting}[language=consola]
+xhost +local:docker                              # once per session, for the windows
+docker compose run --rm dev                      # AMD, Intel or no GPU
+docker compose -f compose.yaml -f compose.nvidia.yaml run --rm dev    # NVIDIA
+docker ps                                        # the name of the container
+docker exec -it <nombre> bash                    # one more terminal in it
+docker compose build                             # after a change in a package.xml
+\end{lstlisting}
+
+\section{Compilar y probar}
+\begin{lstlisting}[language=consola]
+colcon build --packages-select justina_hri       # one package
+colcon build --packages-up-to justina_executive  # one, and what it needs
+colcon build --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo    # everything
+source install/setup.bash                        # after the first build
+colcon test --packages-select justina_hri && colcon test-result --verbose
+\end{lstlisting}
+
+\section{Arrancar}
+\begin{lstlisting}[language=consola]
+ros2 launch justina_executive demo.launch.py     # everything, in Gazebo
+#   venue:=mi_sede   world:=arena   profile:=gpsr
+ros2 launch justina_hri hri.launch.py            # only the voice
+ros2 launch justina_knowledge knowledge.launch.py
+ros2 launch justina_navigation navigation.launch.py
+ros2 launch justina_vision vision.launch.py use_sim_time:=true
+ros2 launch justina_gaze gaze.launch.py use_sim_time:=true
+\end{lstlisting}
+
+\section{Misiones}
+\begin{lstlisting}[language=consola]
+ls src/justina_behavior/justina_executive/trees/missions      # which ones there are
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: demo}"    # Ctrl+C cancels it
+ros2 topic echo /executive/status
+\end{lstlisting}
+
+\section{Una Skill sola}
+\begin{lstlisting}[language=consola]
+ros2 lifecycle get /hri/listen
+ros2 lifecycle set /hri/listen configure         # activate, deactivate, cleanup
+ros2 action send_goal /hri/say justina_interfaces/action/Say "{text: Hello.}"
+ros2 action send_goal --feedback /hri/listen \
+    justina_interfaces/action/Listen "{mode: 0}"
+ros2 action send_goal /gaze justina_interfaces/action/Gaze \
+    "{mode: 0, pan: 0.5, tilt: -0.2}"
+ros2 action send_goal /perception/detect_objects \
+    justina_interfaces/action/DetectObjects "{queries: [coke]}"
+ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \
+    "{pose: {header: {frame_id: map}, pose: {position: {x: -2.0, y: 0.0}, orientation: {z: 1.0, w: 0.0}}}}"
+\end{lstlisting}
+
+\section{Parámetros}
+\begin{lstlisting}[language=consola]
+ros2 param list /hri/listen
+ros2 param get /hri/listen min_silence_ms
+ros2 param set /hri/listen min_silence_ms 1200   # until it restarts
+\end{lstlisting}
+
+\section{Preguntarle a la base de conocimientos}
+\begin{lstlisting}[language=consola]
+ros2 service call /knowledge/resolve justina_interfaces/srv/Resolve \
+    "{kind: location, spoken: the refrigerator}"
+ros2 service call /knowledge/search_plan justina_interfaces/srv/SearchPlan \
+    "{object_or_category: coke}"
+ros2 service call /knowledge/query_objects justina_interfaces/srv/QueryObjects "{}"
+ros2 service call /knowledge/forget_people std_srvs/srv/Trigger
+\end{lstlisting}
+
+\section{Manejar y detener}
+\begin{lstlisting}[language=consola]
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args \
+    -r cmd_vel:=/teleop/cmd_vel -p stamped:=true
+ros2 topic pub --once /base/emergency_stop std_msgs/msg/Bool "{data: true}"
+ros2 topic pub --once /base/emergency_stop std_msgs/msg/Bool "{data: false}"
+\end{lstlisting}
+
+\section{Investigar}
+\begin{lstlisting}[language=consola]
+ros2 node list
+ros2 topic hz /base/scan
+ros2 topic info -v /base/cmd_vel                 # who publishes, who listens
+ros2 interface show justina_interfaces/action/Pick
+ros2 run tf2_ros tf2_echo map base_footprint     # where she thinks she is
+ros2 run tf2_ros tf2_echo map nav/fridge         # where a place is
+ros2 run tf2_tools view_frames                   # all the frames, in a PDF
+ros2 bag record -o bags/intento --topics /tf /tf_static /base/scan /rosout
+ros2 bag info bags/intento
+ros2 bag play bags/intento
+\end{lstlisting}
