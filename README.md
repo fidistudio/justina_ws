@@ -40,6 +40,18 @@ filter of `justina_perception`, DetectObjects and PerceivePeople in
 `justina_knowledge` and a minimal executive (`justina_executive` and
 `justina_bt_nodes`); each one gets its code in its own step.
 
+## Manual
+
+`docs/manual` has the manual for new members of the laboratory, in Spanish and in LaTeX: how the
+architecture works and where to change each thing. It is written chapter by chapter; so far it
+has the introduction and Listen. To build `docs/manual/build/manual.pdf`:
+
+```bash
+sudo apt install latexmk texlive-luatex texlive-latex-extra texlive-pictures \
+    texlive-lang-spanish tex-gyre fonts-dejavu
+cd docs/manual && latexmk
+```
+
 ## Hardware contract
 
 Everything above the hardware layer talks to the robot through these topics

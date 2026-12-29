@@ -1,0 +1,33 @@
+% Manual del software de Justina.
+%   cd docs/manual && latexmk        (deja build/manual.pdf)
+\documentclass[11pt, oneside]{book}
+\usepackage{estilo}
+
+\title{Manual del software de Justina}
+\author{Laboratorio de Biorrobótica, Facultad de Ingeniería, UNAM}
+\date{Diciembre de 2026}
+
+\begin{document}
+
+\begin{titlepage}
+  \sffamily\color{jazul}
+  \vspace*{5cm}
+  {\Huge\bfseries Manual del software\\[0.3em] de Justina\par}
+  \vspace{1em}
+  {\Large De los tutoriales de ROS~2 a un robot de servicio\par}
+  \vfill
+  \color{jgris}
+  {\large Laboratorio de Biorrobótica\\ Facultad de Ingeniería, UNAM\par}
+  \vspace{1em}
+  {Diciembre de 2026 \textperiodcentered{} ROS~2 Lyrical\\
+   Primera entrega: índice y capítulo de Listen\par}
+\end{titlepage}
+
+\frontmatter
+\tableofcontents
+
+\mainmatter
+\input{capitulos/introduccion}
+\input{capitulos/listen}
+
+\end{document}

@@ -1,0 +1,852 @@
+\chapter{Listen: del micrófono a una respuesta}
+
+\section{Qué hace, y qué no}
+
+Listen escucha \textbf{una frase} y la convierte en texto. Si se lo pides, también dice a
+qué cosa conocida se refiere: de «the refrigerator, please» entrega el identificador
+\cod{fridge}, que es el que entiende el resto del robot.
+
+Hay cosas que Listen \textbf{no} hace, a propósito:
+
+\begin{itemize}
+  \item No decide qué hacer con lo que oyó. Eso es de la Task.
+  \item No entiende órdenes completas. «Take the coke to the desk» sale como texto, y quien
+    lo convierte en un plan es Interpret.
+  \item No escucha todo el tiempo. Sólo mientras tiene un goal.
+  \item No vuelve a preguntar si no entendió. Lo dice en su respuesta y el árbol decide.
+\end{itemize}
+
+Gracias a eso la misma Skill sirve para preguntar un nombre, confirmar un plan o recibir una
+orden de GPSR.
+
+\section{Pruébala en cinco minutos}
+
+Antes de leer cómo funciona, hazla funcionar. Abre tres terminales en el contenedor. En la primera arranca
+la voz y en la segunda la base de conocimientos, porque de ahí salen los nombres de los lugares:
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_hri hri.launch.py               # terminal 1
+ros2 launch justina_knowledge knowledge.launch.py   # terminal 2
+\end{lstlisting}
+
+Espera a que la primera diga qué modelo cargó, por ejemplo
+\cod{ready: whisper medium on cuda}. Si dice \cod{whisper base.en on cpu}, también sirve, sólo
+que no está usando la tarjeta gráfica.
+
+En la tercera terminal, pídele que escuche texto libre. Suenan dos tonos cortos: habla
+\emph{después} de ellos.
+
+\begin{lstlisting}[language=consola]
+ros2 action send_goal --feedback /hri/listen \
+    justina_interfaces/action/Listen "{mode: 0}"
+\end{lstlisting}
+
+Ahora pídele un lugar y di «go to the refrigerator»:
+
+\begin{lstlisting}[language=consola]
+ros2 action send_goal --feedback /hri/listen justina_interfaces/action/Listen \
+    "{mode: 1, vocabulary_kind: locations, timeout_s: 8.0}"
+\end{lstlisting}
+
+La respuesta se ve más o menos así (la transcripción exacta cambia):
+
+\begin{lstlisting}[language=salida]
+Result:
+    code: 0
+    text: Go to the refrigerator.
+    entity_id: fridge
+    confidence: 1.0
+Goal finished with status: SUCCEEDED
+\end{lstlisting}
+
+Fíjate en la diferencia entre \cod{text}, lo que oyó, y \cod{entity_id}, lo que eso significa para
+el robot. Dijiste \emph{refrigerator} y contestó \cod{fridge}.
+
+\section{El contrato: qué recibe y qué contesta}
+
+La definición está en \archivo{src/justina_interfaces/action/Listen.action}. Es lo único que
+necesita conocer quien usa Listen.
+
+\begin{tutorial}
+  Es una Action como la de Fibonacci: arriba el goal, en medio el result y abajo el feedback.
+  Usamos una Action y no un servicio porque escuchar tarda, porque hay que poder cancelarlo
+  y porque interesa saber en qué va.
+\end{tutorial}
+
+\subsection{El goal}
+
+\begin{tabularx}{\linewidth}{@{}P{3.2cm}L@{}}
+\toprule
+\textbf{Campo} & \textbf{Qué significa} \\
+\midrule
+\cod{mode} & Qué tipo de respuesta quieres. Ver la tabla siguiente. \\
+\cod{vocabulary_kind} & Qué nombres esperas oír: \cod{locations}, \cod{rooms}, \cod{objects}, \cod{drinks} o \cod{persons}. \\
+\cod{timeout_s} & Cuántos segundos espera a que alguien \emph{empiece} a hablar. Con 0 usa \cod{default_timeout_s}. \\
+\cod{min_silence_ms} & Cuánto silencio marca el final de la frase. Con 0 usa el parámetro del nodo. \\
+\cod{max_utterance_s} & La frase más larga que acepta. Con 0 usa el parámetro del nodo. \\
+\bottomrule
+\end{tabularx}
+
+Los tres modos:
+
+\begin{tabularx}{\linewidth}{@{}P{3cm}LP{4.6cm}@{}}
+\toprule
+\textbf{Modo} & \textbf{Qué contesta} & \textbf{Dónde se usa} \\
+\midrule
+\cod{FREE_TEXT} (0) & El texto, sin interpretarlo. El vocabulario es opcional y sólo da pistas; acepta varios tipos separados por espacios. & Recibir órdenes (\cod{ask_for_plan.xml}) y preguntas (\cod{answer_question.xml}) \\
+\cod{CLOSED_SET} (1) & Cuál de los nombres del vocabulario se dijo. Aquí el vocabulario es obligatorio y es uno solo. & Preguntar a dónde ir (\cod{voice_goto.xml}) o cómo se llama alguien (\cod{meet_person.xml}) \\
+\cod{YES_NO} (2) & \cod{yes} o \cod{no} en \cod{entity_id}. & Confirmar un plan (\cod{confirm_plan.xml}) \\
+\bottomrule
+\end{tabularx}
+
+\subsection{El result}
+
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}L@{}}
+\toprule
+\textbf{\texttt{code}} & \textbf{Qué pasó} \\
+\midrule
+\cod{OK} (0) & Entendió. \\
+\cod{TIMEOUT} (1) & Nadie empezó a hablar a tiempo. \\
+\cod{NO_MATCH} (2) & Oyó algo, pero no se parece a nada del vocabulario, no fue claramente un sí o un no, o la transcripción salió vacía. \\
+\cod{UNAVAILABLE} (3) & No pudo trabajar: la base de conocimientos no contestó con ese vocabulario, o el nodo se desactivó a la mitad. \\
+\bottomrule
+\end{tabularx}
+
+\cod{confidence} va de 0 a 1, pero significa cosas distintas según el modo. En texto libre es qué
+tan seguro estaba Whisper. En \cod{CLOSED_SET} es qué tanto se parece lo que oyó al nombre
+elegido. En \cod{YES_NO} es 1. No compares un número con otro.
+
+\begin{idea}[El estado de la Action no es la respuesta]
+  Si nadie habla, la Action termina en \cod{SUCCEEDED} con \cod{code: 1}. Parece raro, pero tiene
+  sentido: la Skill hizo bien su trabajo y su respuesta es «nadie habló». \cod{ABORTED} se
+  reserva para cuando la Skill no pudo trabajar. Por eso siempre se lee \cod{code}.
+\end{idea}
+
+\subsection{El feedback y el estado}
+
+Mientras trabaja, el feedback pasa por \cod{WAITING_SPEECH} (0), \cod{HEARING} (1) y
+\cod{TRANSCRIBING} (2). Sólo lo recibe quien mandó el goal. Para los demás, como una pantalla o
+un logger, Listen publica casi lo mismo en \cod{/hri/listen/state}:
+
+\begin{lstlisting}[language=consola]
+ros2 topic echo /hri/listen/state    # 0 IDLE, 1 PREPARING, 2 READY, 3 HEARING, 4 TRANSCRIBING
+\end{lstlisting}
+
+\begin{tutorial}
+  Ese tópico es \emph{latched} (\cod{transient_local}): el último mensaje se guarda y le llega
+  también a quien se suscribe tarde. Con el QoS normal de los tutoriales, una pantalla que
+  arranca después no sabría en qué estado está Listen hasta el siguiente cambio.
+\end{tutorial}
+
+\section{Dónde vive: un proceso con tres nodos}
+
+En los tutoriales cada nodo es un programa. Aquí el programa \cod{hri} tiene tres nodos y una
+bocina compartida:
+
+\begin{center}
+\begin{tikzpicture}[node distance=1.2cm and 2.0cm]
+  \node[bloque] (cap) {\texttt{/hri/audio\_capture}\\ nodo normal};
+  \node[resalta, right=2.2cm of cap] (lis) {\texttt{/hri/listen}\\ nodo con ciclo de vida};
+  \node[bloque, below=1.7cm of lis] (say) {\texttt{/hri/say}\\ nodo con ciclo de vida};
+  \node[bloque, below=1.95cm of cap] (sink) {\texttt{AudioSink}\\ no es nodo, es un objeto};
+  \node[left=0.7cm of cap] (mic) {micrófono};
+  \node[left=0.7cm of sink] (boc) {bocina};
+  \node[bloque, right=2.7cm of lis] (know) {\texttt{/knowledge}\\ otro proceso};
+  \draw[flecha] (mic) -- (cap);
+  \draw[flecha] (sink) -- (boc);
+  \draw[flecha] (cap) -- node[above, dato] {/hri/audio} (lis);
+  \draw[flecha] (say) -- node[right, dato] {/hri/speaking} (lis);
+  \draw[flecha] (say) -- node[below, dato] {voz} (sink);
+  \draw[flecha] (lis) -- node[above, sloped, dato] {tonos} (sink);
+  \draw[flecha] (lis) -- node[above, dato] {get\_vocabulary} (know);
+  \begin{scope}[on background layer]
+    \node[proceso, fit=(cap)(lis)(say)(sink), label={[text=jgris]above:proceso \texttt{hri}}] {};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+
+Lo arma \archivo{src/justina_capabilities/justina_hri/justina_hri/main.py}, que cabe en una
+página. Hay tres razones para juntarlos:
+
+\begin{itemize}
+  \item \textbf{La bocina es una.} Say habla y Listen toca los dos tonos por el mismo
+    \cod{AudioSink}. Si fueran dos programas, tendrían que pelear por el dispositivo.
+  \item \textbf{El micrófono es uno.} Sólo \cod{audio_capture} lo abre. Los demás leen un tópico.
+  \item \textbf{Un proceso por asunto.} Si la voz falla, no se lleva a la navegación.
+\end{itemize}
+
+\begin{tutorial}[Desde los tutoriales: ¿esto son componentes?]
+  No. Los componentes de ROS~2 (\emph{composition}) son de C++: varios nodos se cargan en un
+  contenedor ya corriendo. Así usamos Nav2, por ejemplo. En Python hacemos lo equivalente a mano: creamos los
+  nodos en el mismo \cod{main} y los ponemos en un mismo ejecutor.
+\end{tutorial}
+
+\subsection{Por qué el audio viaja por un tópico}
+
+Listen podría leer el micrófono directamente. Pasarlo por \cod{/hri/audio} cuesta 32~kB/s, casi
+nada, y a cambio se puede \textbf{grabar una falla y repetirla en tu escritorio}:
+
+\begin{lstlisting}[language=consola]
+ros2 bag record /hri/audio /hri/audio_info /hri/listen/state
+\end{lstlisting}
+
+Al repetirla, pon \cod{device: "null"} en \cod{/hri/audio_capture} para que tu micrófono no se
+mezcle con la grabación.
+
+\subsection{Varios hilos: el ejecutor}
+
+\begin{tutorial}
+  \cod{rclpy.spin(nodo)} usa un solo hilo: mientras corre un callback, todo lo demás espera. Un
+  goal de Listen es un callback que dura varios segundos. Con un solo hilo, durante ese tiempo
+  no entraría audio, ni un cancel, ni la respuesta de la base de conocimientos. El goal
+  esperaría un audio que nunca puede llegar.
+\end{tutorial}
+
+Por eso todas las Skills de Python se corren con \cod{spin_skills}, de
+\cod{justina_skill_utils}, que usa un \cod{MultiThreadedExecutor}. Pero tener varios hilos no
+basta: por omisión, los callbacks de un nodo están en el mismo grupo \emph{mutuamente
+exclusivo} y corren uno a la vez. Hay que decir cuáles pueden correr al mismo tiempo:
+
+\begin{tabularx}{\linewidth}{@{}P{4.3cm}P{4.4cm}L@{}}
+\toprule
+\textbf{Callback} & \textbf{Grupo} & \textbf{Por qué} \\
+\midrule
+El goal y su cancel & Reentrante & El cancel debe entrar mientras el goal corre. \\
+Vocabulario y \cod{/knowledge/changed} & Exclusivo, propio & La respuesta llega mientras el goal la espera. \\
+Audio y \cod{/hri/speaking} & El del nodo & Son cortos, y así el audio entra en orden. \\
+\bottomrule
+\end{tabularx}
+
+\begin{cuidado}
+  Si algún día agregas a una Skill un cliente de servicio que se usa \emph{dentro} de un goal,
+  dale su propio grupo. No lo dejes en el del nodo: si otro callback de ese grupo está ocupado, la
+  respuesta se queda esperando turno.
+\end{cuidado}
+
+\section{Su ciclo de vida}
+
+Whisper \cod{medium} ocupa cerca de 1~GB de VRAM y tarda segundos en cargar. La computadora oficial
+de Justina tiene 8~GB para todos los modelos. Hace falta poder decir «cárgate», «espera» y «suelta la
+memoria» \textbf{sin matar el programa}. Eso es un nodo con ciclo de vida.
+
+\begin{center}
+\begin{tikzpicture}[node distance=4.0cm]
+  \node[bloque, minimum height=1.3cm] (u) {\textbf{Unconfigured}\\ sin modelo\\ (\emph{cold})};
+  \node[bloque, right=of u, minimum height=1.3cm] (i) {\textbf{Inactive}\\ modelo cargado, no\\ acepta goals (\emph{warm})};
+  \node[resalta, right=of i, minimum height=1.3cm] (a) {\textbf{Active}\\ acepta goals\\ (\emph{hot})};
+  \draw[flecha] ([yshift=2.5mm]u.east) -- node[above, dato] {configure\\segundos} ([yshift=2.5mm]i.west);
+  \draw[flecha] ([yshift=-2.5mm]i.west) -- node[below, dato] {cleanup} ([yshift=-2.5mm]u.east);
+  \draw[flecha] ([yshift=2.5mm]i.east) -- node[above, dato] {activate\\milisegundos} ([yshift=2.5mm]a.west);
+  \draw[flecha] ([yshift=-2.5mm]a.west) -- node[below, dato] {deactivate} ([yshift=-2.5mm]i.east);
+\end{tikzpicture}
+\end{center}
+
+Cada flecha es un método de \cod{ListenServer}, en
+\archivo{src/justina_capabilities/justina_hri/justina_hri/listen_server.py}:
+
+\begin{tabularx}{\linewidth}{@{}P{3.1cm}L@{}}
+\toprule
+\textbf{Método} & \textbf{Qué hace en Listen} \\
+\midrule
+\cod{on_configure} & Carga Whisper y Silero, crea el cliente de vocabulario y el servidor de la Action, cerrado todavía. Si falta un modelo, lo escribe en el log y contesta \cod{FAILURE}; el proceso sigue vivo. \\
+\cod{on_activate} & Se suscribe al audio y abre el servidor. \\
+\cod{on_deactivate} & Cierra el servidor, detiene el goal que estuviera corriendo y suelta el audio. \\
+\cod{on_cleanup} & Descarga el modelo y libera la VRAM. \\
+\bottomrule
+\end{tabularx}
+
+En un nodo de tutorial todo esto estaría junto en \cod{__init__}. Aquí el constructor sólo declara
+parámetros.
+
+Lo puedes mover a mano. Es la mejor forma de entenderlo:
+
+\begin{lstlisting}[language=consola]
+ros2 lifecycle get /hri/listen           # active [3]
+ros2 lifecycle set /hri/listen deactivate
+ros2 lifecycle set /hri/listen cleanup   # mira como baja la memoria en nvidia-smi
+ros2 lifecycle set /hri/listen configure
+ros2 lifecycle set /hri/listen activate
+\end{lstlisting}
+
+En \cod{nvidia-smi} la memoria no baja hasta cero: CUDA conserva unos cientos de MB por
+proceso mientras el proceso viva.
+
+\begin{idea}[Quién mueve el ciclo de vida]
+  Con \cod{hri.launch.py} solo, el mismo proceso se configura y se activa (\cod{autostart}). En una
+  misión lo hace el ejecutivo, que deja a cada Skill como diga el perfil: \emph{hot}, \emph{warm} o
+  \emph{cold}. En el perfil \cod{default}, Listen es \emph{warm}.
+\end{idea}
+
+\section{El viaje de un goal}
+
+Sigamos un goal completo, desde el árbol hasta la respuesta. En la misión \cod{voice_goto},
+Justina pregunta a dónde ir:
+
+\begin{lstlisting}[language=XML]
+<Say template_key="ask.where"/>
+<Listen mode="closed_set" vocabulary="locations" entity_id="{place}"/>
+\end{lstlisting}
+
+\begin{center}
+\begin{tikzpicture}[x=1cm, y=0.78cm]
+  \foreach \x/\n/\t in {0/arbol/{nodo \texttt{Listen}\\del árbol}, 3.7/reg/{SkillRegistry\\(ejecutivo)},
+      7.6/lis/{\texttt{/hri/listen}}, 11.2/kn/{\texttt{/knowledge}}, 14.4/mic/{\texttt{audio\_}\\\texttt{capture}}} {
+    \node[bloque, minimum width=2.1cm, minimum height=1cm] (\n) at (\x, 0) {\t};
+    \draw[jgris!60, dashed] (\n.south) -- (\x, -13.4);
+  }
+  \tikzset{m/.style={flecha}, t/.style={dato, above, fill=white, inner sep=1.5pt, yshift=1pt}}
+  \draw[m] (0,-1.7) -- node[t] {1. ¿está Active?} (3.7,-1.7);
+  \draw[m] (3.7,-2.6) -- node[t] {activate} (7.6,-2.6);
+  \draw[m] (3.7,-3.4) -- node[t] {listo} (0,-3.4);
+  \draw[m] (0,-4.4) -- node[t] {2. goal} (7.6,-4.4);
+  \draw[m] (7.6,-5.3) -- node[t] {3. get\_vocabulary} (11.2,-5.3);
+  \draw[m] (11.2,-6.1) -- node[t] {nombres y alias} (7.6,-6.1);
+  \draw[m] (7.6,-6.9) .. controls (8.7,-6.9) and (8.7,-7.5) .. node[right, dato] {4. dos tonos} (7.6,-7.5);
+  \draw[m] (14.4,-8.4) -- node[t] {5. bloques de 32 ms} (7.6,-8.4);
+  \draw[m] (7.6,-9.2) -- node[t] {feedback: HEARING} (0,-9.2);
+  \draw[m] (7.6,-9.9) .. controls (8.7,-9.9) and (8.7,-10.5) .. node[right, dato] {6. fin de la frase} (7.6,-10.5);
+  \draw[m] (7.6,-11.0) .. controls (8.7,-11.0) and (8.7,-11.6) .. node[right, dato] {7. limpiar, transcribir, comparar} (7.6,-11.6);
+  \draw[m] (7.6,-12.6) -- node[t] {8. result: code 0, entity\_id: fridge} (0,-12.6);
+\end{tikzpicture}
+\end{center}
+
+\begin{enumerate}
+  \item \textbf{El árbol se asegura de que la Skill esté lista.} El nodo \cod{Listen} del árbol es la clase
+    \cod{ListenAction}, en C++, dentro del ejecutivo. Antes de mandar nada le pide al
+    \cod{SkillRegistry} que Listen esté Active. Si está \emph{cold}, primero la carga. Mientras tanto
+    contesta \cod{RUNNING} y el resto del árbol sigue vivo.
+  \item \textbf{Sale el goal} hacia \cod{/hri/listen}. Aquí se cruza la frontera entre Task y Skill, de
+    un proceso a otro y de C++ a Python. El servidor lo acepta sólo si está Active y no hay otro
+    goal corriendo; si no, lo rechaza.
+  \item \textbf{Consigue el vocabulario.} Le pide a la base de conocimientos los nombres de los
+    lugares, con sus alias. Sólo la primera vez: después los guarda, hasta que \cod{/knowledge/changed}
+    avise que cambiaron. Si no hay respuesta en 2~s y el modo es \cod{CLOSED_SET}, termina con
+    \cod{UNAVAILABLE}.
+  \item \textbf{Avisa que va a escuchar} con dos tonos, e ignora el micrófono 300~ms más para no
+    oírse a sí misma.
+  \item \textbf{Escucha.} Cada bloque de 32~ms pasa por el detector de voz. Al detectar voz, el
+    estado cambia a \cod{HEARING}. Si nadie habla en \cod{timeout_s}, termina con \cod{TIMEOUT}.
+  \item \textbf{Encuentra el final.} 700~ms de silencio cierran la frase.
+  \item \textbf{La entiende}: quita ruido, transcribe con Whisper y busca el nombre más parecido.
+  \item \textbf{Contesta.} \cod{ListenAction} copia la respuesta a los puertos del árbol, así que
+    \texttt{\{place\}} vale \cod{fridge}. Con \cod{code} 0 el nodo del árbol da \cod{SUCCESS}. Con cualquier
+    otro da \cod{FAILURE}, y el árbol pregunta otra vez.
+\end{enumerate}
+
+\begin{idea}[Dos traducciones de la misma respuesta]
+  «Nadie habló» es \cod{SUCCEEDED} con \cod{code: 1} para la Action, y \cod{FAILURE} para el árbol. En la
+  Skill significa «hice mi trabajo»; en el árbol, «no tengo lo que necesitaba para seguir». Quien
+  traduce es \cod{ListenAction::onResultReceived}.
+\end{idea}
+
+\subsection{Por qué rechaza un segundo goal}
+
+El servidor de la Action no es el de \cod{rclpy} directamente, sino
+\cod{LifecycleGatedActionServer}, de \cod{justina_skill_utils}. Agrega dos reglas que comparten todas las
+Skills de Python: sólo acepta goals en Active, y corre uno a la vez. Qué hacer con el segundo lo
+decide cada Skill:
+
+\begin{tabularx}{\linewidth}{@{}P{3.8cm}L@{}}
+\toprule
+\textbf{Política} & \textbf{Qué hace con el segundo goal} \\
+\midrule
+\cod{REJECT_IF_BUSY} & Lo rechaza. Es la de Listen: dos partes del robot escuchando a la vez es un error del árbol y conviene que se note. \\
+\cod{QUEUE} & Lo forma. Es la de Say: dos frases se dicen una tras otra, salvo que la nueva pida interrumpir. \\
+\cod{PREEMPT} & Cancela el primero y sigue con el nuevo. \\
+\bottomrule
+\end{tabularx}
+
+\section{Las piezas por dentro}
+
+Del micrófono a la respuesta hay seis piezas. Cada una está en su propio archivo de
+\archivo{src/justina_capabilities/justina_hri/justina_hri/}, y sólo la primera sabe algo de ROS:
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.95cm]
+  \node[bloque] (a) {\textbf{Micrófono}\\\texttt{audio\_capture.py}};
+  \node[bloque, right=of a] (b) {\textbf{¿Es voz?}\\\texttt{vad.py}};
+  \node[bloque, right=of b] (c) {\textbf{Cortar la frase}\\\texttt{utterance\_segmenter.py}};
+  \node[bloque, below=1.3cm of c] (d) {\textbf{Quitar ruido}\\\texttt{denoise.py}};
+  \node[resalta, left=of d] (e) {\textbf{Transcribir}\\\texttt{asr.py}};
+  \node[bloque, left=of e] (f) {\textbf{Comparar}\\\texttt{vocabulary\_matcher.py}};
+  \draw[flecha] (a) -- node[above, dato] {32 ms} (b);
+  \draw[flecha] (b) -- node[above, dato] {0 a 1} (c);
+  \draw[flecha] (c) -- node[right, dato] {frase y muestra del ruido} (d);
+  \draw[flecha] (d) -- (e);
+  \draw[flecha] (e) -- node[above, dato] {texto} (f);
+\end{tikzpicture}
+\end{center}
+
+\subsection{El micrófono}
+
+Publica audio mono, de 16 bits a 16~kHz, en bloques de 512 muestras. Son 32~ms, justo el tamaño que
+pide el detector de voz. Si el volumen es tan alto que la onda se recorta, avisa en el
+log: \cod{the microphone is too loud and distorts the voice}.
+
+\subsection{¿Es voz? Silero VAD}
+
+Un modelo muy pequeño, en CPU, que da la probabilidad de que un bloque sea voz. Es mejor que medir
+el volumen: un golpe en la mesa es fuerte y no es voz. Recuerda lo que oyó antes, así que los
+bloques le tienen que llegar en orden.
+
+\subsection{Cortar la frase}
+
+El segmentador decide dónde empieza y dónde termina la frase:
+
+\begin{center}
+\begin{tikzpicture}[x=1.13cm, y=2.6cm]
+  \draw[flecha] (0,0) -- (13.3,0) node[below left] {tiempo};
+  \draw[flecha] (0,0) -- (0,1.15) node[above right] {probabilidad de voz};
+  \fill[jazul!10] (3.0,0) rectangle (3.6,1.02);
+  \fill[jnaranja!12] (3.6,0) rectangle (8.6,1.02);
+  \fill[jverde!12] (8.6,0) rectangle (10.2,1.02);
+  \draw[jgris, dashed] (0,0.5) -- (13,0.5) node[right, dato] {0.50};
+  \draw[jgris, dotted, thick] (0,0.35) -- (13,0.35) node[right, dato] {0.35};
+  \draw[jazul, very thick] plot[smooth, tension=0.45] coordinates {(0,0.05) (1,0.08) (2,0.04) (3.2,0.10)
+    (3.6,0.5) (3.95,0.92) (4.9,0.95) (5.5,0.88) (5.85,0.2) (6.2,0.15) (6.5,0.85) (7.4,0.95) (8.2,0.9)
+    (8.6,0.35) (8.9,0.08) (9.8,0.05) (11,0.05) (12.8,0.05)};
+  \node[dato, text=jazul] at (3.3,-0.13) {0.3 s\\extra};
+  \node[dato, text=jnaranja] at (6.0,-0.09) {la frase, con una pausa corta};
+  \node[dato, text=jverde] at (9.4,-0.13) {700 ms\\de silencio};
+  \draw[jverde, very thick] (10.2,0) -- (10.2,1.02) node[above, dato, text=jverde] {se cierra};
+  \node[dato] at (1.5,-0.13) {último segundo:\\muestra del ruido};
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Empieza} cuando la probabilidad llega a \cod{vad_threshold} (0.5). Se agregan 0.3~s de
+    lo anterior, para no perder la primera sílaba.
+  \item \textbf{Termina} tras \cod{min_silence_ms} por debajo de 0.35. Que el umbral de salida sea más
+    bajo que el de entrada se llama \emph{histéresis}, y evita cortar cuando la probabilidad oscila cerca
+    de 0.5. Una pausa corta no cierra la frase.
+  \item \textbf{También termina} al llegar a \cod{max_utterance_s}, aunque sigan hablando.
+  \item \textbf{Si hubo menos de 0.12~s de voz}, fue un golpe o un clic: lo descarta y sigue
+    escuchando.
+  \item \textbf{Del silencio anterior} guarda hasta un segundo, como muestra del ruido del lugar.
+\end{itemize}
+
+\begin{idea}[De dónde viene la demora]
+  Si Justina tarda en reaccionar cuando terminas de hablar, casi todo es \cod{min_silence_ms}. Son
+  0.7~s de espera contra unos 0.11~s de Whisper \cod{medium} en una RTX~5080. Un modelo más
+  rápido casi no se nota; esperar menos silencio, sí, a cambio de cortar a quien hace pausas.
+\end{idea}
+
+\subsection{Quitar ruido}
+
+\cod{noisereduce} toma la muestra del ruido y lo atenúa en toda la frase. \cod{denoise_strength}
+dice cuánto: 0 es nada y 1 es todo, pero entonces también se lleva parte de la voz. Por eso
+está en 0.7.
+
+\subsection{Transcribir: Whisper y las pistas}
+
+Whisper recibe el audio limpio y devuelve texto. Usamos \emph{faster-whisper}, que corre los mismos
+modelos sobre CTranslate2, más rápido y con menos memoria.
+
+Lo más útil que hacemos aquí son las \textbf{pistas} (\emph{hints}). Whisper escribe la palabra más probable, y sin
+contexto «coke» se vuelve fácilmente «code». Así que antes de transcribir se le pasa la lista de
+nombres que podría oír, sacada de la base de conocimientos según \cod{vocabulary_kind}. Son sólo
+pistas: si alguien dice otra cosa, la puede oír igual.
+
+\begin{cuidado}
+  Whisper sólo conserva el final de una lista larga, unos 220 tokens. Los alias van primero y los
+  nombres principales al final, para que se pierda lo menos importante. Pedir todos los tipos «por
+  si acaso» no ayuda: pide sólo los que tenga sentido oír en ese momento.
+\end{cuidado}
+
+\subsection{Comparar con lo que conocemos}
+
+En \cod{CLOSED_SET}, el texto se compara con cada nombre y cada alias usando
+\cod{partial_ratio} de \emph{rapidfuzz}: qué tanto se parece el nombre al mejor pedazo de la frase. Gana
+el puntaje más alto y, si hay empate, el nombre más largo. Si el ganador no llega a \cod{match_threshold}
+(0.75), la respuesta es \cod{NO_MATCH}. Ejemplos corridos con la arena del laboratorio:
+
+\begin{tabularx}{\linewidth}{@{}LP{3.6cm}P{5.6cm}@{}}
+\toprule
+\textbf{Whisper escribió} & \textbf{Respuesta} & \textbf{Por qué} \\
+\midrule
+\cod{Go to the fridge, please.} & \cod{fridge} (1.00) & El nombre está completo dentro de la frase \\
+\cod{the refrigerator} & \cod{fridge} (1.00) & Es un alias \\
+\cod{the bridge} & \cod{fridge} (0.91) & Whisper oyó mal y la comparación lo rescata \\
+\cod{Take me to the white table!} & \cod{white_table} (1.00) & «white table» gana a «table» por ser más largo \\
+\cod{the garage} & \cod{NO_MATCH} & Lo más parecido es \cod{fridge}, con 0.60 \\
+\bottomrule
+\end{tabularx}
+
+En \cod{YES_NO} no hay parecidos, sino una lista de palabras: \emph{yes, yeah, yep, correct, right,
+sure, affirmative} contra \emph{no, nope, wrong, incorrect, negative, not, isn't}. Si aparecen de las dos,
+como en «not right», o de ninguna, como en «of course», la respuesta es \cod{NO_MATCH}. Es mejor
+volver a preguntar que tomar una duda como un sí.
+
+\section{Cómo le muevo}
+
+Casi todo está en \archivo{src/justina_capabilities/justina_hri/config/hri.yaml}, en la sección
+\cod{/hri/listen}.
+
+\subsection{Los parámetros}
+
+La última columna dice cuándo se nota el cambio si lo haces con \cod{ros2 param set}:
+
+\begin{longtable}{@{}P{4.1cm}P{2.8cm}P{5.6cm}P{2.2cm}@{}}
+\toprule
+\textbf{Parámetro} & \textbf{Hoy} & \textbf{Para qué moverlo} & \textbf{Se aplica} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\cod{backend} & \cod{faster_whisper} & Usar otro reconocedor & configure \\
+\cod{device} & \cod{auto} & Forzar \cod{cuda} o \cod{cpu} & configure \\
+\cod{model_gpu} & \cod{medium} & Tamaño del modelo si hay GPU & configure \\
+\cod{model_cpu} & \cod{base.en} & Tamaño del modelo sin GPU & configure \\
+\cod{compute_type} & \cod{int8} & Precisión: \cod{int8} usa menos memoria que \cod{float16} & configure \\
+\cod{download_root} & \cod{/opt/justina/}\newline\cod{models/whisper} & Carpeta de los modelos & configure \\
+\cod{language} & \cod{en} & Idioma & configure \\
+\cod{beam_size} & 1 & Más alto: considera más opciones y tarda más & configure \\
+\cod{match_threshold} & 0.75 & Más bajo: acepta nombres menos parecidos, y se equivoca más & configure \\
+\midrule
+\cod{vad_threshold} & 0.5 & Más alto si el ruido se toma por voz; más bajo si no oye a quien habla quedito & siguiente goal \\
+\cod{min_silence_ms} & 700 & Más alto si corta a la gente; más bajo si tarda en reaccionar & siguiente goal \\
+\cod{max_utterance_s} & 15 & Frases más largas & siguiente goal \\
+\cod{default_timeout_s} & 8 & Espera cuando el goal dice 0 & siguiente goal \\
+\cod{denoise_strength} & 0.7 & Más alto en lugares ruidosos; más bajo si la voz suena metálica & siguiente goal \\
+\cod{ready_earcon} & \cod{true} & Apagar los dos tonos & siguiente goal \\
+\cod{earcon_volume} & 0.6 & Volumen de los tonos & siguiente goal \\
+\cod{post_speech_margin_ms} & 300 & Más alto si se oye a sí misma; más bajo si pierde el inicio de la respuesta & siguiente goal \\
+\end{longtable}
+
+El micrófono se elige aparte, con \cod{device} en \cod{/hri/audio_capture}. Como ese nodo no tiene ciclo de vida, el
+cambio se aplica al reiniciar el proceso. Para ver los nombres disponibles:
+\cod{python3 -m sounddevice}.
+
+\subsection{Probar un valor sin reiniciar nada}
+
+Para los de «siguiente goal» basta con:
+
+\begin{lstlisting}[language=consola]
+ros2 param set /hri/listen min_silence_ms 1000
+\end{lstlisting}
+
+Para los de «configure» hay que volver a pasar por esa transición. Si arrancaste sólo
+\cod{hri.launch.py}, Listen está Active:
+
+\begin{lstlisting}[language=consola]
+ros2 param set /hri/listen match_threshold 0.8
+ros2 lifecycle set /hri/listen deactivate
+ros2 lifecycle set /hri/listen cleanup
+ros2 lifecycle set /hri/listen configure
+ros2 lifecycle set /hri/listen activate
+\end{lstlisting}
+
+\begin{cuidado}[Cuidado si el ejecutivo está corriendo]
+  El \cod{SkillRegistry} recuerda en qué estado dejó cada Skill y no se entera si tú la mueves. Hazlo
+  sin misión corriendo y \textbf{déjala en el mismo estado en que la encontraste}. En el perfil
+  \cod{default} es Inactive, así que sólo van \cod{cleanup} y \cod{configure}. Si la dejas en otro, el
+  ejecutivo pedirá una transición que ya no aplica, y la siguiente misión que use Listen puede fallar.
+\end{cuidado}
+
+\subsection{Dejar el cambio para siempre}
+
+\cod{ros2 param set} se pierde al reiniciar. Para conservarlo, edita \cod{hri.yaml} y vuelve a
+instalar el paquete, porque el launch lee la copia que está en \cod{install/}:
+
+\begin{lstlisting}[language=consola]
+colcon build --packages-select justina_hri
+source install/setup.bash
+\end{lstlisting}
+
+Si sólo quieres experimentar, haz una copia del archivo y pásala, sin compilar:
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_hri hri.launch.py params_file:=/justina_ws/mi_hri.yaml
+\end{lstlisting}
+
+\subsection{Cambiar el tamaño de Whisper}
+
+Supongamos que quieres \cod{small}, para ahorrar memoria. Son tres pasos.
+
+\textbf{1. Conseguir el modelo.} La imagen de Docker sólo trae \cod{medium} y \cod{base.en}, y tiene
+apagadas las descargas para que el robot nunca dependa de internet. Para probar, bájalo a la carpeta
+\cod{models/} del repositorio, que git ignora:
+
+\begin{lstlisting}[language=consola]
+HF_HUB_OFFLINE=0 python3 -c "from faster_whisper import download_model; \
+download_model('small', cache_dir='/justina_ws/models/whisper')"
+\end{lstlisting}
+
+\textbf{2. Decirle a Listen}, en \cod{hri.yaml}:
+
+\begin{lstlisting}[language=yaml]
+model_gpu: small
+download_root: /justina_ws/models/whisper
+\end{lstlisting}
+
+Ojo: \cod{model_cpu} se busca en esa misma carpeta. Si también vas a correr sin GPU, baja ahí
+\cod{base.en}.
+
+\textbf{3. Corregir la cuenta de VRAM.} El ejecutivo decide qué cabe en la tarjeta con números escritos
+a mano. Están en \archivo{src/justina_behavior/justina_executive/config/executive.yaml}:
+
+\begin{lstlisting}[language=yaml]
+listen:
+  node: /hri/listen
+  vram_mb: 1000     # con small: 600, lo medido mas un margen
+\end{lstlisting}
+
+Si no lo cambias, todo funciona, pero el ejecutivo descargará otros modelos para hacer un
+lugar que ya no hace falta. Al revés es peor: con un modelo más grande y el número viejo,
+creerá que cabe y la tarjeta se puede quedar sin memoria. Vuelve a compilar los dos paquetes que tocaste.
+
+Cuando el cambio sea definitivo, agrega el modelo a \cod{WHISPER_MODELS} en
+\archivo{docker/Dockerfile}, regresa \cod{download_root} a su valor y reconstruye la imagen.
+
+\textbf{¿Cuál conviene?} Esto se midió con 30 órdenes de una sola persona del equipo, en una RTX~5080, con
+pistas y \cod{denoise_strength: 0.7}:
+
+\begin{center}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Modelo} & \textbf{Bien, de 30} & \textbf{Tiempo mediano} & \textbf{VRAM} \\
+\midrule
+\cod{small} & 24 & 0.04 s & 526 MiB \\
+\cod{medium} & \textbf{29} & 0.11 s & 1070 MiB \\
+\cod{large-v3-turbo} & 26 & 0.13 s & 1070 MiB \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Por eso está en \cod{medium}. Los modelos que terminan en \cod{.en} sólo saben inglés.
+
+\begin{idea}[No lo decidas de oído]
+  Una frase que salió bien no demuestra nada. Graba tu voz (unos cinco minutos) y compara los modelos con las
+  mismas 30 órdenes. El segundo comando baja los modelos que falten.
+\begin{lstlisting}[language=consola]
+python3 src/justina_capabilities/justina_hri/tools/record_orders.py --speaker tu_nombre
+python3 src/justina_capabilities/justina_hri/tools/measure_listen.py --verbose
+\end{lstlisting}
+  Tu voz se queda en \cod{recordings/}, fuera de git.
+\end{idea}
+
+\subsection{Elegir entre GPU y CPU}
+
+Con \cod{device: auto}, Listen busca una GPU. Si la encuentra usa \cod{model_gpu}, y si no la hay o
+falla al cargar, usa \cod{model_cpu} en el procesador. Los mismos archivos sirven en el robot, en tu
+laptop y en el CI. Con \cod{cuda} o \cod{cpu} lo obligas, y si no puede, \cod{configure} falla en
+lugar de cambiarse en silencio.
+
+Para usar la GPU, el contenedor se abre con el archivo de NVIDIA:
+
+\begin{lstlisting}[language=consola]
+docker compose -f compose.yaml -f compose.nvidia.yaml run --rm dev
+\end{lstlisting}
+
+\subsection{Cambiar el backend}
+
+El backend es la biblioteca que transcribe. Hoy sólo hay uno, \cod{faster_whisper}. Para agregar
+otro \textbf{no se toca} \cod{listen_server.py}: se escribe una clase y se registra con un nombre. Es el
+patrón \emph{Strategy}: Listen sabe qué necesita, pero no quién se lo da.
+
+\textbf{1. Escribe la clase.} Debe tener lo que pide \cod{AsrBackend}, en \cod{asr.py}: \cod{description},
+\cod{load}, \cod{transcribe} y \cod{unload}. Este ejemplo siempre «oye» lo mismo. Sirve para probar un
+árbol en una computadora lenta y para ver el mecanismo completo. Guárdalo en
+\archivo{src/justina_capabilities/justina_hri/justina_hri/scripted_asr.py}:
+
+\begin{lstlisting}[language=Python]
+"""A recognizer that always hears the same phrase, to try the trees."""
+
+from collections.abc import Mapping
+from typing import Any
+
+from justina_hri.asr import Transcript
+import numpy as np
+
+
+class ScriptedBackend:
+    """Answer 'go to the fridge' to any voice."""
+
+    description = 'scripted'
+
+    def load(self, params: Mapping[str, Any]) -> None:
+        pass  # here a real one loads its model, and raises if it cannot
+
+    def transcribe(self, audio: np.ndarray, prompt: str | None) -> Transcript:
+        # audio: float32, 16 kHz, mono. prompt: the names it may hear.
+        return Transcript('go to the fridge', 1.0)
+
+    def unload(self) -> None:
+        pass  # here a real one gives its memory back
+\end{lstlisting}
+
+\textbf{2. Regístrala} en \archivo{src/justina_capabilities/justina_hri/setup.py}:
+
+\begin{lstlisting}[language=Python]
+'justina_hri.asr_backends': [
+    'faster_whisper = justina_hri.asr:FasterWhisperBackend',
+    'scripted = justina_hri.scripted_asr:ScriptedBackend',
+],
+\end{lstlisting}
+
+\textbf{3. Compila y elígela} con \cod{backend: scripted} en \cod{hri.yaml}. El log dirá
+\cod{ready: scripted}. Si escribes mal el nombre, el error te dice cuáles hay instalados.
+
+\begin{tutorial}
+  Esto es un \emph{entry point} de Python: un nombre que apunta a una clase. Es la versión en
+  Python de los plugins de \cod{pluginlib}, los que usa Nav2 para elegir su planeador desde un YAML.
+\end{tutorial}
+
+Tres cosas a cuidar en un backend de verdad. Lanza una excepción en \cod{load} si algo falta, para
+que falle al configurar y no a media prueba. Libera la memoria en \cod{unload}. Y si trae una
+biblioteca nueva, instálala en el \cod{Dockerfile}. A \cod{load} sólo llegan los parámetros de la lista
+\cod{_ASR_PARAMETERS}, en \cod{listen_server.py}; si necesitas otro, declara el parámetro en el nodo y agrégalo a esa lista.
+
+\subsection{Cambiar el idioma}
+
+Para que \emph{transcriba} español bastan dos parámetros: \cod{language: es} y un \cod{model_cpu} que no termine en
+\cod{.en}, por ejemplo \cod{base}. Pero para una conversación completa hay que traducir también las
+palabras de sí y no (\cod{vocabulary_matcher.py}), los nombres y alias de la arena, las frases de Say y su
+voz. Además, la comparación sólo conserva letras sin acento: «jardín» se compara como «jard n». Hoy
+Justina trabaja en inglés de principio a fin.
+
+\subsection{Enseñarle palabras nuevas}
+
+Listen no tiene ninguna lista de lugares ni objetos. Todo sale de la arena,
+\archivo{src/justina_knowledge/config/arenas/biorobotics_lab.yaml}. Si la gente le dice «icebox» al
+refrigerador, agrega el alias ahí:
+
+\begin{lstlisting}[language=yaml]
+- id: fridge
+  display_name: fridge
+  aliases: [refrigerator, icebox]
+\end{lstlisting}
+
+Compila \cod{justina_knowledge} y reinícialo. El alias sirve de inmediato para dos cosas: es una pista más
+para Whisper y un nombre más para comparar. También lo usa el resto del robot, porque hay una
+sola fuente de verdad.
+
+\begin{cuidado}[Los cuartos no son lugares]
+  \cod{locations} son muebles y puntos; los cuartos, como \cod{kitchen}, están en \cod{rooms}, y en
+  \cod{CLOSED_SET} sólo cabe un tipo. Con \cod{vocabulary="locations"}, si alguien contesta sólo «kitchen», la
+  respuesta es \cod{cabinet} con 1.00, porque uno de sus alias es «kitchen cabinet». Es lo que
+  pasa hoy en \cod{voice_goto}. En las órdenes de \cod{gpsr} no pasa, porque ahí se escucha texto libre y los
+  nombres los busca Interpret.
+\end{cuidado}
+
+\subsection{Cambiarlo sólo en un árbol}
+
+Muchas veces no quieres cambiar a Listen, sino \emph{esa} pregunta. Una orden de GPSR es larga y tiene pausas;
+un sí o un no, no. Por eso los tiempos también son puertos del árbol:
+
+\begin{lstlisting}[language=XML]
+<Listen mode="free_text" vocabulary="objects locations rooms persons"
+        min_silence_ms="1200" max_utterance_s="30" timeout_s="10"
+        text="{order}" code="{heard}"/>
+\end{lstlisting}
+
+Está en \archivo{src/justina_behavior/justina_executive/trees/subtrees/ask_for_plan.xml}. Los puertos
+\cod{min_silence_ms} y \cod{max_utterance_s} en 0, o sin escribir, usan el valor del nodo. Tras editar un árbol, compila
+\cod{justina_executive} y reinicia el ejecutivo, que guarda los árboles ya construidos.
+
+\begin{cuidado}[\texttt{default\_timeout\_s} no afecta a los árboles]
+  El puerto \cod{timeout_s} del árbol vale 8 si no lo escribes, no 0. Así que \cod{default_timeout_s}
+  sólo cuenta para goals mandados a mano. En un árbol, cambia el puerto.
+\end{cuidado}
+
+\subsection{Cuándo se carga: hot, warm o cold}
+
+Eso no lo decide Listen, sino el perfil de la prueba, en \cod{executive.yaml}:
+
+\begin{lstlisting}[language=yaml]
+profiles:
+  default:
+    listen: warm     # cargada y en pausa: responde en milisegundos
+  low_vram:
+    listen: cold     # suelta la memoria: tarda segundos en volver
+\end{lstlisting}
+
+Se elige al arrancar:
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_executive demo.launch.py profile:=low_vram
+\end{lstlisting}
+
+\section{Cuando falla}
+
+Empieza siempre por el log de \cod{hri}. Cada frase deja una línea con lo que oyó, el código y lo
+que eligió:
+
+\begin{lstlisting}[language=salida]
+heard 'Go to the bridge.' -> code 0 'fridge' (0.91)
+\end{lstlisting}
+
+Con eso sabes de qué lado está el problema: si el texto está mal, es del audio o de Whisper; si el
+texto está bien y la respuesta mal, es del vocabulario o del umbral.
+
+\begin{longtable}{@{}P{4.5cm}P{5.1cm}P{5.3cm}@{}}
+\toprule
+\textbf{Qué ves} & \textbf{Causa probable} & \textbf{Qué hacer} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+El goal se rechaza & No está Active, o ya hay otro goal & \cod{ros2 lifecycle get /hri/listen} \\
+\cod{configure failed} & Falta el modelo o una biblioteca & El error dice cuál. Si cambiaste de modelo, revisa que esté en \cod{download_root} \\
+Siempre \cod{TIMEOUT} & No llega audio & \cod{ros2 topic hz /hri/audio}: deben ser unos 31~Hz \\
+\cod{TIMEOUT} aunque sí hay audio & Micrófono muy bajo, o se quedó en silencio porque cree que Say sigue hablando & Sube el volumen; mira \cod{/hri/speaking}; baja \cod{vad_threshold} \\
+\cod{AUDIO_DEVICE: cannot open} & El micrófono no existe o está ocupado & \cod{python3 -m sounddevice} y ajusta \cod{device} \\
+Falta el principio de la frase & Hablaron antes de los tonos o durante los 300~ms siguientes & Esperar los tonos; bajar \cod{post_speech_margin_ms} \\
+Corta a media frase & Pausa más larga que \cod{min_silence_ms} & Subirlo en ese árbol \\
+Nunca cierra la frase & Hay voces de fondo & Subir \cod{vad_threshold}; \cod{max_utterance_s} la cierra de todos modos \\
+\cod{UNAVAILABLE} & La base de conocimientos no está, o el tipo no existe & \cod{ros2 node list}; revisar cómo está escrito \cod{vocabulary} \\
+Confunde nombres parecidos & Faltan pistas o alias & Poner \cod{vocabulary} también en texto libre; agregar alias \\
+Elige un lugar que nadie dijo & Umbral muy bajo & Subir \cod{match_threshold} \\
+No suenan los tonos & Say no está Active: es quien abre la bocina & Preparar Say junto con Listen en la misión \\
+El log dice \cod{on cpu} y tienes GPU & El contenedor no la ve & Abrirlo con \cod{compose.nvidia.yaml} \\
+\end{longtable}
+
+Las pruebas automáticas corren sin micrófono, sin GPU y sin Whisper, porque usan un reconocedor falso:
+
+\begin{lstlisting}[language=consola]
+colcon test --packages-select justina_hri && colcon test-result --verbose
+\end{lstlisting}
+
+Leer \archivo{src/justina_capabilities/justina_hri/test/test_listen_server.py} es una buena
+forma de ver, en pocas líneas, qué promete la Skill en cada caso.
+
+\section{Ejercicios}
+
+Si puedes hacer estos cinco, ya sabes mover Listen.
+
+\begin{enumerate}
+  \item Apaga la base de conocimientos y manda un goal \cod{CLOSED_SET}. ¿Qué código contesta, y con qué
+    estado termina la Action? Repite con \cod{FREE_TEXT}. ¿Por qué ese sí funciona?
+  \item Pon \cod{min_silence_ms} en 200 con \cod{ros2 param set} y di una orden larga. Después ponlo en 2000.
+    ¿Qué se siente en cada caso?
+  \item Agrega un alias a un lugar y comprueba que Listen lo entiende.
+  \item Arranca la demo con \cod{profile:=low_vram} y corre \cod{voice_goto}. Pregunta varias veces
+    \cod{ros2 lifecycle get /hri/listen}, antes, durante y después. ¿Quién la mueve, y en qué momento
+    suelta la memoria?
+  \item Agrega el backend \cod{scripted} y corre \cod{voice_goto} con él.
+\end{enumerate}
+
+\section{Mapa de archivos}
+
+\begin{longtable}{@{}P{8.3cm}P{6.9cm}@{}}
+\toprule
+\textbf{Archivo} & \textbf{Qué tiene} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{2}{@{}l}{\emph{Lo que normalmente se mueve}} \\
+\archivo{src/justina_capabilities/justina_hri/config/hri.yaml} & Los parámetros \\
+\archivo{src/justina_knowledge/config/arenas/} & Los nombres y alias \\
+\archivo{src/justina_behavior/justina_executive/trees/} & Cuándo y con qué tiempos escucha \\
+\archivo{src/justina_behavior/justina_executive/config/executive.yaml} & VRAM y perfiles \\
+\archivo{docker/Dockerfile} & Los modelos que trae la imagen \\
+\addlinespace
+\multicolumn{2}{@{}l}{\emph{Lo que se lee para entender}} \\
+\archivo{src/justina_interfaces/action/Listen.action} & El contrato \\
+\archivo{src/justina_capabilities/justina_hri/justina_hri/listen_server.py} & El nodo: ciclo de vida y goal \\
+\archivo{src/justina_capabilities/justina_hri/justina_hri/asr.py} & Whisper y la interfaz de un backend \\
+\archivo{src/justina_capabilities/justina_skill_utils/} & El servidor de Actions, los plugins y el ejecutor que comparten las Skills \\
+\archivo{src/justina_behavior/justina_bt_nodes/src/listen_action.cpp} & El nodo del árbol \\
+\archivo{src/justina_behavior/justina_bt_nodes/src/skill_registry.cpp} & Quién carga y descarga las Skills \\
+\end{longtable}

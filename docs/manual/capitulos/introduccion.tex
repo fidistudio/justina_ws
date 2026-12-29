@@ -1,0 +1,133 @@
+\chapter{Cómo leer este manual}
+
+\section{Para quién es}
+
+Este manual es para quien llega al laboratorio, ya hizo los tutoriales básicos de
+ROS~2 (tópicos, servicios y acciones) y abre el repositorio de Justina por primera
+vez. No repite los libros: explica cómo está hecho \emph{este} robot, por qué se hizo
+así y, sobre todo, \textbf{dónde se mueve cada cosa}.
+
+Casi todo lo que vas a querer cambiar ya no está en el código. Está en tres
+lugares:
+
+\begin{enumerate}
+  \item \textbf{Archivos YAML}: qué modelo se usa, qué lugares existen, qué tan rápido se
+    mueve, qué se queda cargado en la tarjeta gráfica.
+  \item \textbf{Árboles de comportamiento} (XML): qué hace Justina y en qué orden.
+  \item \textbf{Opciones de cada llamada}: por ejemplo, cuánto tiempo escucha \emph{esta} vez.
+\end{enumerate}
+
+El código sólo se toca para agregar algo que el robot todavía no sabe hacer.
+
+\section{El mapa en una página}
+
+El software tiene tres niveles. Cada uno contesta una pregunta distinta:
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.9cm]
+  \node[bloque, minimum width=10.5cm] (plan)
+    {\textbf{Planning}: ¿qué hay que hacer?\\ convierte «take the coke to the desk» en una lista de Tasks};
+  \node[bloque, minimum width=10.5cm, below=of plan] (task)
+    {\textbf{Task}: ¿en qué orden y qué hago si algo falla?\\ un árbol de comportamiento por tarea, por ejemplo \texttt{BringObject}};
+  \node[resalta, minimum width=2.1cm, below=1.7cm of task.south west, anchor=north west] (l) {Listen};
+  \node[bloque, minimum width=1.7cm, right=0.35cm of l] (s) {Say};
+  \node[bloque, minimum width=1.7cm, right=0.35cm of s] (n) {Nav2};
+  \node[bloque, minimum width=1.7cm, right=0.35cm of n] (p) {Pick};
+  \node[bloque, minimum width=1.7cm, right=0.35cm of p] (g) {Gaze\ldots};
+  \begin{scope}[on background layer]
+    \node[proceso, fit=(plan)(task), label={[text=jgris]right:\begin{tabular}{l}un solo proceso:\\\texttt{justina\_executive}\end{tabular}}] {};
+  \end{scope}
+  \draw[flecha] (plan) -- node[right, dato] {plan} (task);
+  \draw[flecha] (task.south -| n) -- node[right, dato] {Actions de ROS 2} (n.north);
+  \node[text=jgris, below=0.25cm of n, align=center] {\textbf{Skill}: ¿cómo se hace una cosa? Cada una es un nodo con ciclo de vida.};
+\end{tikzpicture}
+\end{center}
+
+La regla que lo mantiene ordenado: \textbf{una Skill nunca llama a otra Skill, y no sabe
+para qué la usan}. Listen entrega lo que oyó; quien decide ir a la cocina es la Task.
+
+\section{Las palabras que se repiten}
+
+\begin{tabularx}{\linewidth}{@{}P{3.1cm}L@{}}
+\toprule
+\textbf{Palabra} & \textbf{Qué significa aquí} \\
+\midrule
+Skill & Una capacidad del robot: escuchar, hablar, tomar un objeto. Un nodo que ofrece una o más Actions. \\
+Task & Algo que una persona puede pedir. Un árbol que combina Skills. \\
+Misión & Una prueba completa, por ejemplo \cod{gpsr} o \cod{voice_goto}. También es un árbol. \\
+Ejecutivo & El nodo \cod{/executive}. Corre la misión y prepara las Skills que necesita. \\
+Goal, feedback, result & Las tres partes de una Action: lo que pides, los avisos mientras trabaja y la respuesta final. \\
+Ciclo de vida & Los estados por los que pasa una Skill: Unconfigured, Inactive y Active. \\
+Backend & La biblioteca que hace el trabajo pesado dentro de una Skill, como faster-whisper en Listen. Se puede cambiar. \\
+Base de conocimientos & El nodo \cod{/knowledge}: los lugares, objetos y nombres que Justina conoce. \\
+\bottomrule
+\end{tabularx}
+
+\section{Qué va en cada capítulo}
+
+Los capítulos marcados con $\bullet$ ya están escritos. Todos los de Skills siguen el orden
+de Listen: qué hace, cómo probarla, qué recibe y qué contesta, el viaje de un goal, las
+piezas por dentro, \textbf{cómo le muevo}, y qué hacer cuando falla.
+
+\newcommand{\listo}{$\bullet$}
+\begin{longtable}{@{}P{0.4cm}P{4.4cm}P{10.4cm}@{}}
+\toprule
+ & \textbf{Capítulo} & \textbf{Qué responde} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{3}{@{}l}{\sffamily\bfseries\color{jazul} Parte I. La arquitectura} \\*
+\listo & Cómo leer este manual & Los tres niveles, el vocabulario y este índice. \\
+ & Poner a andar a Justina & Docker, compilar, abrir Gazebo y correr la primera misión. Qué cambia si no tienes tarjeta NVIDIA. \\
+ & De los tutoriales a Justina & Qué le falta a un nodo de tutorial para vivir en un robot. Nodos con ciclo de vida, procesos, componentes, ejecutores y grupos de callbacks, cada uno con el problema que resuelve y dónde lo usamos. \\
+ & El viaje de una orden & «Take the coke to the desk» de principio a fin: Listen, Interpret, CompilePlan, confirmar, RunPlan, y cada goal que sale hacia Nav2 y manipulación. \\
+ & Quién se queda cargado & Perfiles \emph{hot}, \emph{warm} y \emph{cold}, presupuesto de VRAM y el SkillRegistry. Cómo armar el perfil de una prueba. \\
+ & La base de conocimientos & Cuartos, lugares, objetos y personas. Qué se conserva y qué se olvida entre pruebas. Cómo agregar un lugar o un objeto. \\
+\addlinespace
+\multicolumn{3}{@{}l}{\sffamily\bfseries\color{jazul} Parte II. Las Skills} \\*
+\listo & Listen & Del micrófono a un texto o a un lugar conocido. Cómo cambiar el modelo, el backend y el idioma. \\
+ & Say & De una frase a la bocina. Cómo cambiar la voz, la velocidad y las frases. \\
+ & Interpret & De un texto a un plan. El modelo de lenguaje, su prompt y cómo medir cuántas órdenes entiende. \\
+ & Navegación & Mapas, Nav2, qué ve el láser y qué ve la cámara, quién frena al robot y con qué velocidad se mueve según el torso. \\
+ & Gaze & Hacia dónde mira la cabeza: el camino, un punto o una persona. \\
+ & Ver objetos y superficies & DetectObjects y PerceivePlacement. Cómo se exporta el detector con objetos nuevos. \\
+ & Ver personas & PerceivePeople: seguir, registrar y reconocer. Gestos y posturas. \\
+ & Manipulación & Pick, Place y las poses con nombre. Por qué el brazo intenta primero pegado al cuerpo y después abierto, dónde está cada ruta y cómo agregar otra. \\
+\addlinespace
+\multicolumn{3}{@{}l}{\sffamily\bfseries\color{jazul} Parte III. Hacer cosas nuevas} \\*
+ & Crear una Task & Escribir el árbol, declararlo en \cod{tasks.yaml} y verlo en vivo con Groot2. \\
+ & Crear una Skill & Una Skill mínima desde cero: Action, nodo, launch, registro en el ejecutivo y prueba. \\
+ & Llegar a otra sede & La lista del Setup Day: mapa, archivo de la arena, detector y nombres. \\
+ & Probar y depurar & Pruebas unitarias, grabar y repetir con rosbag, leer los logs y qué revisa el CI. \\
+\addlinespace
+\multicolumn{3}{@{}l}{\sffamily\bfseries\color{jazul} Apéndices} \\*
+ & Quiero cambiar\ldots & Una tabla de «quiero cambiar esto» a «este archivo, este parámetro». \\
+ & Comandos & Los que se usan todos los días. \\
+\end{longtable}
+
+\section{Convenciones}
+
+\begin{itemize}
+  \item Las rutas empiezan en la raíz del repositorio, por ejemplo
+    \archivo{src/justina_interfaces/action/Listen.action}.
+  \item Los comandos se corren \emph{dentro} del contenedor de Docker, salvo que se diga otra cosa.
+  \item El código, los comentarios y lo que dice Justina están en inglés, porque así es la
+    competencia. Este manual está en español.
+\end{itemize}
+
+\begin{tutorial}
+  Las cajas verdes conectan lo que ya sabes de los tutoriales con lo que hacemos aquí.
+\end{tutorial}
+\begin{idea}
+  Las cajas azules son lo que hay que recordar si sólo recuerdas una cosa.
+\end{idea}
+\begin{cuidado}
+  Las cajas naranjas son errores fáciles de cometer.
+\end{cuidado}
+
+\begin{idea}[Si el manual y el código no coinciden]
+  Manda el código. Esta entrega describe la rama \cod{main} del 28 de diciembre de 2026
+  (commit \cod{9f13cf7}). Si cambias algo que el manual explica, corrige también el manual
+  en el mismo pull request.
+\end{idea}

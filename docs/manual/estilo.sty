@@ -1,0 +1,87 @@
+% Estilo del manual: tipografía, cajas, código y diagramas.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{estilo}
+
+\RequirePackage[letterpaper, margin=2.5cm, headheight=15pt]{geometry}
+\RequirePackage{fontspec}
+\setmainfont{texgyrepagella}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+  ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\setsansfont{texgyreheros}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+  ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\setmonofont{DejaVuSansMono}[Extension=.ttf, UprightFont=*, BoldFont=*-Bold,
+  ItalicFont=*-Oblique, Scale=0.82]
+\RequirePackage[spanish, es-noshorthands, es-tabla]{babel}
+\RequirePackage{microtype}
+\RequirePackage{xcolor}
+\RequirePackage{booktabs, tabularx, longtable, array}
+\RequirePackage{enumitem}
+\RequirePackage{titlesec, fancyhdr}
+\RequirePackage{listings}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, calc, fit, backgrounds}
+\RequirePackage[hidelinks]{hyperref}
+
+\definecolor{jazul}{HTML}{1F4E79}
+\definecolor{jverde}{HTML}{2E7D4F}
+\definecolor{jnaranja}{HTML}{B85C00}
+\definecolor{jgris}{HTML}{5F6B76}
+\definecolor{jfondo}{HTML}{F4F6F8}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\setlist{itemsep=0.25em, topsep=0.2em}
+\emergencystretch=3em
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\titleformat{\chapter}[display]{\sffamily\bfseries\color{jazul}}
+  {\large\chaptertitlename\ \thechapter}{0.3em}{\Huge}
+\titlespacing*{\chapter}{0pt}{0pt}{1.5em}
+\titleformat*{\section}{\sffamily\bfseries\Large\color{jazul}}
+\titleformat*{\subsection}{\sffamily\bfseries\large\color{jazul}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{jgris}\nouppercase{\leftmark}}
+\fancyhead[R]{\small\sffamily\color{jgris}\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+% --- Código -----------------------------------------------------------------
+\lstset{
+  basicstyle=\ttfamily\footnotesize, columns=fullflexible, keepspaces=true,
+  breaklines=true, breakatwhitespace=true, showstringspaces=false,
+  backgroundcolor=\color{jfondo}, frame=leftline, rulecolor=\color{jazul},
+  framerule=1.5pt, framexleftmargin=5pt, xleftmargin=10pt,
+  aboveskip=0.8em, belowskip=0.6em,
+  commentstyle=\color{jverde}\itshape, keywordstyle=\color{jazul}\bfseries,
+  stringstyle=\color{jnaranja},
+}
+\lstdefinelanguage{yaml}{comment=[l]{\#}, morestring=[b]", morestring=[b]'}
+\lstdefinelanguage{consola}{comment=[l]{\#}}
+\lstdefinelanguage{salida}{}
+\lstdefinelanguage{ros}{comment=[l]{\#}, morekeywords={uint8,uint16,string,float32}}
+\newcommand{\cod}[1]{\texttt{\detokenize{#1}}}
+% Rutas de archivos: se pueden partir en cada diagonal.
+\DeclareUrlCommand\archivo{\urlstyle{tt}\color{jazul}}
+
+% --- Cajas ------------------------------------------------------------------
+\newtcolorbox{caja}[2]{enhanced, breakable, colback=#1!5, colframe=#1, boxrule=0pt,
+  leftrule=3pt, arc=0pt, title={#2}, coltitle=#1, colbacktitle=#1!5,
+  fonttitle=\sffamily\bfseries, attach title to upper={\par\smallskip},
+  before skip=1em, after skip=1em, parbox=false}
+\newenvironment{idea}[1][Idea clave]{\begin{caja}{jazul}{#1}}{\end{caja}}
+\newenvironment{cuidado}[1][Cuidado]{\begin{caja}{jnaranja}{#1}}{\end{caja}}
+\newenvironment{tutorial}[1][Desde los tutoriales]{\begin{caja}{jverde}{#1}}{\end{caja}}
+
+% --- Diagramas --------------------------------------------------------------
+\tikzset{
+  every node/.append style={font=\sffamily\footnotesize},
+  bloque/.style={draw=jazul, fill=jazul!6, rounded corners=2pt, align=center,
+    minimum height=0.85cm, inner sep=5pt},
+  resalta/.style={bloque, draw=jnaranja, fill=jnaranja!10, very thick},
+  dato/.style={font=\ttfamily\scriptsize, text=jgris, align=center, inner sep=2pt},
+  proceso/.style={draw=jgris, dashed, rounded corners=4pt, inner sep=9pt},
+  flecha/.style={-{Stealth[length=2mm]}, thick, draw=jgris},
+}
+\endinput
