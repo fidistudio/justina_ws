@@ -14,6 +14,10 @@
   places, until she sees it. If she cannot take it, she steps back, stands in front of it
   again and tries once more: the first try may have moved it, or a hand may touch the
   table. Pick only reaches what is less than 35 cm from the edge of the table.
+
+  From when she is in front of the object until she steps back, {@is_handling} asks not to
+  interrupt her: the arm is over the table. {@taken} remembers what she took and from where,
+  in case the order changes (do_plan.xml).
 -->
 <root BTCPP_format="4">
   <include path="approach_object.xml"/>
@@ -22,7 +26,7 @@
   <include path="search_places.xml"/>
 
   <BehaviorTree ID="TakeObject">
-    <Sequence>
+    <Sequence _post="@is_handling := false">
       <SubTree ID="SearchPlaces" object="{object}" place="{from}" needs_surface="true"
                places="{places}"/>
       <Script code="object_slots := 'object=' .. object"/>
@@ -37,6 +41,7 @@
               </Inverter>
             </LoopString>
           </Inverter>
+          <Script code="@is_handling := true"/>
           <Fallback>
             <SubTree ID="LookAndTake" _autoremap="true"/>
             <Sequence>
@@ -53,6 +58,7 @@
           <Say template_key="object.not_picked" slots="{object_slots}"/>
         </ForceFailure>
       </Fallback>
+      <Script code="@taken := @taken .. @step .. ',' .. object_id .. ',' .. next .. ';'"/>
       <Parallel success_count="-1" failure_count="1">
         <SubTree ID="StepBack" arm_used="{arm_used}"/>
         <Say template_key="object.picked" slots="{object_slots}"/>

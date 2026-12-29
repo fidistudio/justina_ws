@@ -5,10 +5,10 @@
 
     <include path="../subtrees/ask_for_plan.xml"/>
     ...
-    <SubTree ID="AskForPlan" tree="{tree}" finished="{finished}"/>
+    <SubTree ID="AskForPlan" plan="{plan}" tree="{tree}" finished="{finished}"/>
     <RunPlan _skipIf="finished" tree="{tree}"/>
 
-  finished is true, and there is no plan, if the person needs nothing else.
+  plan is only for who may change it later (do_plan.xml). finished is true, and there is no plan, if the person needs nothing else.
 
   Orders are longer than a place or a name, so Listen waits longer for a pause and for
   the end. The names of the knowledge base help the recognizer: without them, "coke"
@@ -22,7 +22,7 @@
       <Fallback>
         <Sequence>
           <Script code="code := 3; explanation := ''; finished := false"/>
-          <SubTree ID="HearOrder" order="{order}"/>
+          <SubTree ID="HearOrder" question="ask.order" tries="6" order="{order}"/>
           <Interpret text="{order}" plan="{plan}" code="{code}" explanation="{explanation}"/>
           <CompilePlan plan="{plan}" checks="{checks}" tree="{tree}" summary="{summary}"
                        code="{code}" explanation="{explanation}"/>
@@ -38,13 +38,13 @@
     </RetryUntilSuccessful>
   </BehaviorTree>
 
-  <!-- After 10 s of silence she asks again. Silence is not an order that she did not
-       understand: only a minute of it spends one of the three tries. -->
+  <!-- After 10 s of silence she asks again, up to tries times. Silence is not an order that
+       she did not understand: only a minute of it spends one of the three tries. -->
   <BehaviorTree ID="HearOrder">
     <Sequence>
-      <RetryUntilSuccessful num_attempts="6">
+      <RetryUntilSuccessful num_attempts="{tries}">
         <Sequence>
-          <Say template_key="ask.order"/>
+          <Say template_key="{question}"/>
           <Script code="heard := 3"/>
           <Fallback>
             <Listen mode="free_text" vocabulary="objects locations rooms persons"

@@ -6,35 +6,42 @@
   The head only turns 90 degrees to each side, so on the way she looks at the person when
   she can, and does not stop if she cannot. When she arrives she turns around, waits for
   the person and only then says that they have arrived.
+
+  {@guided} is who comes with her. If the order changes on the way to another place, she
+  does not go back to look for the same person.
 -->
 <root BTCPP_format="4">
   <include path="../subtrees/go_to_person.xml"/>
 
   <BehaviorTree ID="GuidePerson">
     <Sequence>
-      <SubTree ID="GoToPerson" person="{person}" location="{source}"
-               person_id="{person_id}" position="{start}"/>
+      <Sequence _skipIf="@guided == 'person ' .. person .. ' from ' .. source">
+        <SubTree ID="GoToPerson" person="{person}" location="{source}"
+                 person_id="{@guided_id}" position="{@guided_start}"/>
+        <Script code="@guided := 'person ' .. person .. ' from ' .. source"/>
+      </Sequence>
       <SubTree ID="ResolvePlace" place="{destination}" pose="{goal}" display_name="{name}"/>
       <Script code="slots := 'location=' .. name"/>
       <Parallel success_count="1" failure_count="1">
         <Say template_key="guide.start" slots="{slots}"/>
-        <SubTree ID="KeepLooking" person_id="{person_id}"/>
+        <SubTree ID="KeepLooking" person_id="{@guided_id}"/>
       </Parallel>
       <Fallback>
         <Parallel success_count="1" failure_count="1">
           <SubTree ID="Drive" goal="{goal}" distance="{distance}"/>
-          <SubTree ID="LookAheadAndBack" person_id="{person_id}"/>
+          <SubTree ID="LookAheadAndBack" person_id="{@guided_id}"/>
         </Parallel>
         <ForceFailure>
           <Say template_key="nav.failed" slots="{slots}"/>
         </ForceFailure>
       </Fallback>
       <Fallback>
-        <SubTree ID="WaitForPerson" start="{start}" slots="{slots}"/>
+        <SubTree ID="WaitForPerson" start="{@guided_start}" slots="{slots}"/>
         <ForceFailure>
           <Say template_key="guide.lost" slots="{slots}"/>
         </ForceFailure>
       </Fallback>
+      <Script code="@guided := ''"/>
       <Say template_key="guide.arrived" slots="{slots}"/>
       <ReleaseSkill skill="perceive_people"/>
     </Sequence>

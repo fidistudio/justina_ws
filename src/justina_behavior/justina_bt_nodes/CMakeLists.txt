@@ -45,6 +45,7 @@ add_library(${PROJECT_NAME} SHARED
   src/skill_lifecycle_client.cpp
   src/skill_registry.cpp
   src/update_object.cpp
+  src/wait_for_call.cpp
   src/wait_for_door.cpp
 )
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_20)
@@ -108,6 +109,9 @@ if(BUILD_TESTING)
 
   ament_add_gtest(test_skill_policy test/test_skill_policy.cpp)
   target_link_libraries(test_skill_policy ${PROJECT_NAME} rclcpp_lifecycle::rclcpp_lifecycle)
+
+  ament_add_gtest(test_wait_for_call test/test_wait_for_call.cpp)
+  target_link_libraries(test_wait_for_call ${PROJECT_NAME})
 
   ament_add_gtest(test_wait_for_door test/test_wait_for_door.cpp)
   target_link_libraries(test_wait_for_door ${PROJECT_NAME})

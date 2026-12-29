@@ -40,21 +40,22 @@ ros2 action send_goal /reasoning/interpret justina_interfaces/action/Interpret \
 
 \section{El contrato: qué recibe y qué contesta}
 
-Está en \archivo{src/justina_interfaces/action/Interpret.action}. Hay cuatro modos, y dos funcionan:
+Está en \archivo{src/justina_interfaces/action/Interpret.action}. Hay cuatro modos, y tres funcionan:
 
 \begin{tabularx}{\linewidth}{@{}P{2.8cm}LP{3.2cm}@{}}
 \toprule
 \textbf{Modo} & \textbf{Qué contesta} & \textbf{Hoy} \\
 \midrule
 \cod{PLAN} (0) & \cod{plan}: la lista de Tasks & Funciona \\
-\cod{AMEND} (1) & Corregir un plan ya hecho & Falta \\
+\cod{AMEND} (1) & \cod{patch}: el único dato que cambia de un plan & Funciona \\
 \cod{EXTRACT} (2) & Sacar datos de una frase, como nombre y bebida & Falta \\
 \cod{ANSWER} (3) & \cod{answer}: una respuesta lista para Say & Funciona \\
 \bottomrule
 \end{tabularx}
 
-El goal lleva \cod{text}, lo que se oyó, y para \cod{PLAN} también \cod{task_schema_json}, el catálogo de Tasks. Ese
-lo pone el ejecutivo; en el árbol no tienes que escribirlo. Los códigos de la respuesta están en la
+El goal lleva \cod{text}, lo que se oyó, y para \cod{PLAN} y \cod{AMEND} también \cod{task_schema_json}, el catálogo de
+Tasks. Ese lo pone el ejecutivo; en el árbol no tienes que escribirlo. \cod{AMEND} necesita además
+\cod{current_plan}, el plan que se está haciendo. Los códigos de la respuesta están en la
 sección «Paso 2» del capítulo~\ref{cap:viaje}.
 
 \section{La idea que lo hace confiable}
@@ -95,6 +96,23 @@ El código compara el nombre completo, y acepta desde 0.85 de parecido (\cod{min
 Las descripciones de personas no aceptan parecidos: tienen que ser exactas. «Brown jacket» se parece demasiado a
 «green jacket», y son personas distintas.
 
+\section{Cambiar un solo dato}
+\label{sec:amend}
+
+Con \cod{AMEND}, el modelo lee el plan que Justina está haciendo y lo que le acaban de decir, y contesta qué cambia:
+
+\begin{lstlisting}[language=salida]
+Order: [{"task": "BringObject", "object": "coke", "source": null, "destination": "desk"}]
+Person: bring the chips instead
+-> {"change": "object", "from": "coke", "to": "chips"}
+\end{lstlisting}
+
+¿Por qué no le pedimos el plan completo ya corregido? Porque podría cambiar algo más sin que nadie lo note. Aquí la gramática
+sólo le ofrece los datos que el plan ya tiene, y sólo puede escoger uno. El valor nuevo sigue siendo texto libre, y se
+busca en la base igual que siempre. Si no hay nada que cambiar («never mind»), el código es \cod{FINISHED}.
+
+Lo que se hace con ese cambio está en la sección~\ref{sec:cambio}.
+
 \section{Dónde vive y su ciclo de vida}
 
 El nodo es \cod{/reasoning/llm_server}, en el proceso \cod{reasoning}. El modelo no está en ese proceso, sino en un \textbf{proceso
@@ -132,6 +150,8 @@ La orden & Listen \\
 \bottomrule
 \end{tabularx}
 
+Para \cod{AMEND} son otros dos archivos de esa carpeta: \cod{amend_system.md} y \cod{amend_examples.yaml}.
+
 La orden va al final por una razón práctica: todo lo anterior es igual siempre, y \cod{llama-server} lo guarda. La
 primera orden lee cerca de mil tokens; las siguientes sólo leen la frase nueva.
 
@@ -156,6 +176,13 @@ python3 src/justina_capabilities/justina_reasoning/tools/measure_interpret.py
 
 Corre las 73 órdenes de \cod{orders_biorobotics_lab.yaml}, y dice cuántas acertó, cuáles no, el tiempo y la memoria. No
 necesita Gazebo ni otros nodos.
+
+Los cambios de \cod{AMEND} tienen su propia lista, con 30:
+
+\begin{lstlisting}[language=consola]
+cd src/justina_capabilities/justina_reasoning
+python3 tools/measure_interpret.py --orders tools/changes_biorobotics_lab.yaml
+\end{lstlisting}
 
 \begin{cuidado}
   No copies las órdenes de esa lista a los ejemplos. Sería darle las respuestas del examen, y el número ya no diría

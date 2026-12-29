@@ -20,9 +20,12 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <iterator>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -35,6 +38,7 @@
 #include "geometry_msgs/msg/point_stamped.hpp"
 #include "geometry_msgs/msg/pose_stamped.hpp"
 #include "justina_interfaces/msg/detection.hpp"
+#include "justina_interfaces/msg/param_patch.hpp"
 #include "justina_interfaces/msg/person.hpp"
 #include "nlohmann/json.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -392,6 +396,8 @@ protected:
   PeopleTasks()
   {
     m_blackboard->set("operator", geometry_msgs::msg::PoseStamped{});
+    justina_executive::setInterruptionEntries(*m_blackboard);
+    justina_executive::setInterruptionEntries(*m_blackboard);
     for (const auto * node :
       {"PrepareSkill", "ReleaseSkill", "MoveToNamedPose", "NavigateTo", "Sleep"})
     {
@@ -614,6 +620,222 @@ TEST_F(PeopleTasks, ArrivesOnlyWithThePerson)
   EXPECT_EQ(m_said.back(), "guide.arrived|location=hallway");
 }
 
+/// Guiding somebody, the place changes on the way: the person is still behind her.
+TEST_F(PeopleTasks, DoesNotLookAgainForWhoComesWithHer)
+{
+  const auto guide = [](const std::string & person) {
+      return "ID=\"GuidePerson\" person=\"" + person + "\" source=\"\" destination=\"hallway\"";
+    };
+  m_see = [](int) {return std::vector{personAt(2.0)};};
+  int trips{0};
+  BT::TestNodeConfig navigate;
+  navigate.complete_func = [&trips] {
+      ++trips;
+      return BT::NodeStatus::SUCCESS;
+    };
+  m_factory.addSubstitutionRule("*NavigateTo*", navigate);
+  EXPECT_EQ(run(guide("")), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(trips, 3);  // to the person, to the place and to turn around
+  EXPECT_EQ(m_blackboard->get<std::string>("guided"), "");
+
+  trips = 0;
+  m_blackboard->set("guided", std::string{"person  from "});
+  EXPECT_EQ(run(guide("")), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(trips, 2);
+
+  trips = 0;
+  m_blackboard->set("guided", std::string{"person waving from "});
+  EXPECT_EQ(run(guide("")), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(trips, 3);
+}
+
+/// DoPlan with the order "take the coke to the desk". She drives for 200 ms to the coke, takes
+/// 200 ms to take it, 200 ms to go to the desk and 200 ms to leave it there, and somebody
+/// calls after m_callAfter.
+class DoPlan : public PeopleTasks
+{
+protected:
+  using Patch = justina_interfaces::msg::ParamPatch;
+
+  DoPlan()
+  {
+    m_factory.addSubstitutionRule("*Sleep*", "Sleep");
+    m_factory.addSubstitutionRule("*StepBack*", BT::TestNodeConfig{});
+    m_factory.addSubstitutionRule("*CheckTable*", BT::TestNodeConfig{});
+    m_factory.addSubstitutionRule("*ConfirmPlan*", BT::TestNodeConfig{});
+    m_factory.addSubstitutionRule("*SearchPlaces*", lasting(0, "places := 'white_table'"));
+    m_factory.addSubstitutionRule("*ResolveTable*", lasting(0, "name := 'it'; to_name := 'it'"));
+    m_factory.addSubstitutionRule("*GoToObject*", lasting(200));
+    m_factory.addSubstitutionRule(
+      "*LookAndTake*", lasting(200, "object_id := object; arm_used := 'left_arm'"));
+    m_factory.addSubstitutionRule("*CarryTo*", lasting(200));
+    replace(
+      "IsHolding",
+      {BT::InputPort<std::string>("object"), BT::OutputPort<std::string>("arm_used")},
+      [this](BT::TreeNode & self) {
+        const auto object = self.getInput<std::string>("object").value();
+        const auto taken = std::ranges::count(split(takenObjects(), ','), object);
+        const auto left = std::ranges::count_if(
+          m_left, [&object](const auto & what) {return what.starts_with(object + ' ');});
+        self.setOutput("arm_used", std::string{"left_arm"});
+        return taken > left ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+      });
+    replace(
+      "UpdateObject",
+      {BT::InputPort<std::string>("object"), BT::InputPort<std::string>("state"),
+        BT::InputPort<std::string>("owner")},
+      [this](BT::TreeNode & self) {
+        m_left.push_back(
+          self.getInput<std::string>("object").value() + " on " +
+          self.getInput<std::string>("owner").value());
+        return BT::NodeStatus::SUCCESS;
+      });
+    replace(
+      "Interpret",
+      {BT::InputPort<std::string>("mode"), BT::InputPort<std::string>("text"),
+        BT::InputPort<justina_executive::Plan>("current_plan"), BT::OutputPort<Patch>("patch"),
+        BT::OutputPort<std::uint8_t>("code"), BT::OutputPort<std::string>("explanation")},
+      [this](BT::TreeNode & self) {
+        EXPECT_EQ(self.getInput<justina_executive::Plan>("current_plan").value(), m_plan);
+        self.setOutput("patch", m_patch);
+        self.setOutput("code", m_code);
+        return m_code == 0 ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+      });
+    m_plan[0].task = "BringObject";
+    for (const auto & [key, value] : {std::pair{"object", "coke"}, {"destination", "desk"}}) {
+      auto & arg = m_plan[0].args.emplace_back();
+      arg.key = key;
+      arg.value = value;
+    }
+  }
+
+  static BT::TestNodeConfig lasting(int ms, const std::string & script = "")
+  {
+    BT::TestNodeConfig config;
+    config.async_delay = std::chrono::milliseconds{ms};
+    config.success_script = script;
+    return config;
+  }
+
+  static std::vector<std::string> split(std::string text, char separator)
+  {
+    std::ranges::replace(text, separator, ' ');
+    std::istringstream words{text};
+    return {std::istream_iterator<std::string>{words}, {}};
+  }
+
+  [[nodiscard]] std::string takenObjects() const {return m_blackboard->get<std::string>("taken");}
+
+  void change(const std::string & parameter, const std::string & from, const std::string & to)
+  {
+    m_patch.parameter = parameter;
+    m_patch.old_value = from;
+    m_patch.new_value = to;
+  }
+
+  BT::NodeStatus run()
+  {
+    BT::TestNodeConfig call;
+    call.async_delay = m_callAfter;
+    m_factory.addSubstitutionRule("*WaitForCall*", call);
+    auto leave = lasting(200);
+    leave.return_status = m_canLeave ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+    m_factory.addSubstitutionRule("*PutDown*", leave);
+    BT::TestNodeConfig hear;
+    hear.return_status = m_isSilent ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
+    hear.success_script = "said := 'another thing'";
+    m_factory.addSubstitutionRule("*HearOrder*", hear);
+
+    const std::filesystem::path trees{std::filesystem::path{MISSIONS_DIR} / ".."};
+    m_factory.registerBehaviorTreeFromFile(trees / "subtrees/do_plan.xml");
+    m_blackboard->set("plan", m_plan);
+    return m_factory.createTreeFromText(
+      "<root BTCPP_format=\"4\" main_tree_to_execute=\"Main\"><BehaviorTree ID=\"Main\">"
+      "<Sequence><CompilePlan plan=\"{plan}\" tree=\"{tree}\"/>"
+      "<SubTree ID=\"DoPlan\" plan=\"{plan}\" tree=\"{tree}\"/></Sequence>"
+      "</BehaviorTree></root>", m_blackboard).tickWhileRunning();
+  }
+
+  std::chrono::milliseconds m_callAfter{0};
+  bool m_isSilent{false};
+  bool m_canLeave{true};
+  std::uint8_t m_code{0};
+  Patch m_patch;
+  justina_executive::Plan m_plan{1};
+  std::vector<std::string> m_left;  // what she left and where, in order
+};
+
+using Steps = std::vector<std::string>;
+
+TEST_F(DoPlan, NobodyCalls)
+{
+  m_callAfter = std::chrono::seconds{5};
+  EXPECT_EQ(run(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_left, (Steps{"coke on desk"}));
+}
+
+TEST_F(DoPlan, AnotherObjectOnTheWayToTheFirst)
+{
+  m_callAfter = std::chrono::milliseconds{50};
+  change("object", "coke", "chips");
+  EXPECT_EQ(run(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(takenObjects(), "0,chips,white_table;");
+  EXPECT_EQ(m_left, (Steps{"chips on desk"}));
+  EXPECT_EQ(m_said.front(), "object.picked|object=chips");  // she did not ask to wait
+}
+
+TEST_F(DoPlan, SheFinishesTakingItAndThenPutsItBack)
+{
+  m_callAfter = std::chrono::milliseconds{300};
+  change("object", "coke", "chips");
+  EXPECT_EQ(run(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_said.front(), "call.wait|");
+  EXPECT_EQ(takenObjects(), "0,coke,white_table;0,chips,white_table;");
+  EXPECT_EQ(m_left, (Steps{"coke on white_table", "chips on desk"}));
+}
+
+TEST_F(DoPlan, WithTheObjectInTheHandSheGoesToTheNewPlace)
+{
+  m_callAfter = std::chrono::milliseconds{500};
+  change("destination", "desk", "shelf");
+  EXPECT_EQ(run(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(takenObjects(), "0,coke,white_table;");
+  EXPECT_EQ(m_left, (Steps{"coke on shelf"}));
+}
+
+TEST_F(DoPlan, ACallWhileSheLeavesItIsNotTooLate)
+{
+  m_callAfter = std::chrono::milliseconds{700};
+  change("destination", "desk", "shelf");
+  EXPECT_EQ(run(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_left, (Steps{"coke on desk", "coke on shelf"}));
+}
+
+TEST_F(DoPlan, GoesOnIfNobodySpeaks)
+{
+  m_callAfter = std::chrono::milliseconds{500};
+  m_isSilent = true;
+  EXPECT_EQ(run(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(std::ranges::count(m_said, "change.none|"), 1);
+  EXPECT_EQ(m_left, (Steps{"coke on desk"}));
+}
+
+TEST_F(DoPlan, GoesOnIfSheDoesNotUnderstand)
+{
+  m_callAfter = std::chrono::milliseconds{50};
+  m_code = 3;
+  EXPECT_EQ(run(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(std::ranges::count(m_said, "ask.repeat|"), 3);
+  EXPECT_EQ(m_left, (Steps{"coke on desk"}));
+}
+
+TEST_F(DoPlan, FailsLikeThePlan)
+{
+  m_callAfter = std::chrono::seconds{5};
+  m_canLeave = false;
+  EXPECT_EQ(run(), BT::NodeStatus::FAILURE);
+}
+
 /// The gpsr mission without Skills. The test says which code Interpret gives to each order
 /// (0 a plan, 1 something that she cannot do, 5 that the person needs nothing else) and
 /// what the person answers.
@@ -624,7 +846,9 @@ protected:
   {
     replace(
       "Interpret",
-      {BT::InputPort<std::string>("text"), BT::OutputPort<std::string>("plan"),
+      {BT::InputPort<std::string>("mode"), BT::InputPort<std::string>("text"),
+        BT::InputPort<std::string>("current_plan"), BT::OutputPort<std::string>("plan"),
+        BT::OutputPort<justina_interfaces::msg::ParamPatch>("patch"),
         BT::OutputPort<std::uint8_t>("code"), BT::OutputPort<std::string>("explanation")},
       [this](BT::TreeNode & self) {
         const auto code = m_orders < m_codes.size() ? m_codes[m_orders] : std::uint8_t{0};

@@ -20,7 +20,8 @@ any node. From the root of the workspace, once built and sourced:
 
     python3 src/justina_capabilities/justina_reasoning/tools/measure_interpret.py
 
-To compare another model, add --model <file.gguf>.
+To compare another model, add --model <file.gguf>. The changes to an order (mode AMEND) are
+in another file: add --orders <package>/tools/changes_biorobotics_lab.yaml.
 """
 
 import argparse
@@ -28,7 +29,9 @@ from pathlib import Path
 import statistics
 import tempfile
 
+from diagnostic_msgs.msg import KeyValue
 from justina_interfaces.action import Interpret
+from justina_interfaces.msg import PlannedTask
 from justina_reasoning.llm_backend import LlamaCppBackend
 from justina_reasoning.planner import Planner
 from justina_reasoning.vocabulary import Entity
@@ -76,8 +79,11 @@ def measure(backend, orders, tools, vocabulary, min_similarity) -> None:
     print(f'{backend.description}, {len(orders)} orders')
     hits, seconds = 0, []
     for order in orders:
-        got = describe(planner.plan(order['say'], tools, vocabulary), texts)
-        expected = describe_expected(order)
+        if 'doing' in order:
+            result = planner.amend(order['say'], to_plan(order['doing']), tools, vocabulary)
+        else:
+            result = planner.plan(order['say'], tools, vocabulary)
+        got, expected = describe(result, texts), describe_expected(order, texts)
         seconds.append(planner.last_generation.seconds)
         hits += got == expected
         if got != expected:
@@ -89,6 +95,8 @@ def measure(backend, orders, tools, vocabulary, min_similarity) -> None:
 
 
 def describe(result: Interpret.Result, texts: set[str]) -> str:
+    if result.patch.parameter:
+        return describe_patch(result.patch.parameter, result.patch.new_value, texts)
     if result.code == Interpret.Result.OK:
         return '; '.join(' '.join([task.task, *(f'{arg.key}={arg.value}' for arg in task.args
                                                 if arg.key not in texts)])
@@ -98,7 +106,14 @@ def describe(result: Interpret.Result, texts: set[str]) -> str:
     return _CODES[result.code]
 
 
-def describe_expected(order: dict) -> str:
+def describe_patch(arg: str, value: str, texts: set[str]) -> str:
+    return f'change {arg}' if arg in texts else f'change {arg}={value}'
+
+
+def describe_expected(order: dict, texts: set[str]) -> str:
+    if 'change' in order:
+        (arg, value), = order['change'].items()
+        return describe_patch(arg, value, texts)
     if 'plan' in order:
         return '; '.join(' '.join([step['task'], *(f'{arg}={value}' for arg, value in step.items()
                                                    if arg != 'task')])
@@ -106,6 +121,12 @@ def describe_expected(order: dict) -> str:
     if 'unknown' in order:
         return f"unknown {order['unknown']}"
     return 'finished' if 'finished' in order else 'unsupported'
+
+
+def to_plan(steps: list[dict[str, str]]) -> list[PlannedTask]:
+    return [PlannedTask(task=step['task'], args=[
+        KeyValue(key=arg, value=value) for arg, value in step.items() if arg != 'task'])
+        for step in steps]
 
 
 def read_tools(tasks_file: Path) -> list[dict]:

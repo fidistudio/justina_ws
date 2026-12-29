@@ -20,8 +20,9 @@ import threading
 import time
 
 from action_msgs.msg import GoalStatus
+from diagnostic_msgs.msg import KeyValue
 from justina_interfaces.action import Interpret
-from justina_interfaces.msg import KnowledgeChanged, VocabularyEntry
+from justina_interfaces.msg import KnowledgeChanged, PlannedTask, VocabularyEntry
 from justina_interfaces.srv import GetVocabulary
 from justina_reasoning import llm_server
 from justina_reasoning.llm_backend import LlmError
@@ -151,8 +152,18 @@ def test_answer_knows_the_date(harness, llm):
     assert str(datetime.now().year) in messages[0]['content']
 
 
-def test_only_plan_and_answer_are_implemented(harness):
-    answer = harness.ask(mode=Interpret.Goal.AMEND)
+def test_amend(harness, llm):
+    llm.answer = '{"change": "location", "from": "white table", "to": "laboratory"}'
+    plan = [PlannedTask(task='GoTo', args=[KeyValue(key='location', value='white_table')])]
+    answer = harness.ask(
+        'go to the laboratory instead', mode=Interpret.Goal.AMEND, current_plan=plan)
+    assert answer.status == GoalStatus.STATUS_SUCCEEDED
+    assert answer.result.code == Interpret.Result.OK
+    assert answer.result.patch.new_value == 'lab'
+
+
+def test_extract_is_not_implemented(harness):
+    answer = harness.ask(mode=Interpret.Goal.EXTRACT)
     assert answer.status == GoalStatus.STATUS_ABORTED
     assert answer.result.code == Interpret.Result.UNAVAILABLE
 

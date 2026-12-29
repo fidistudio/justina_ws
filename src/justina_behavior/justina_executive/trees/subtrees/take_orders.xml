@@ -10,10 +10,13 @@
   instruction_point is a place of the knowledge base. If it does not exist, or she cannot
   get there, she takes the orders where she is.
 
+  While she does an order somebody may call her to change it (DoPlan).
+
   An order that fails does not end the test: she says so and goes on with the next one.
 -->
 <root BTCPP_format="4">
   <include path="ask_for_plan.xml"/>
+  <include path="do_plan.xml"/>
   <include path="go_to_place.xml"/>
 
   <BehaviorTree ID="TakeOrders">
@@ -56,17 +59,17 @@
   <BehaviorTree ID="OneOrder">
     <Sequence>
       <Fallback>
-        <SubTree ID="AskForPlan" tree="{tree}" finished="{finished}"/>
+        <SubTree ID="AskForPlan" plan="{plan}" tree="{tree}" finished="{finished}"/>
         <!-- The rulebook allows another operator after three tries. -->
         <Sequence>
           <Say template_key="ask.other_operator"/>
-          <SubTree ID="AskForPlan" tree="{tree}" finished="{finished}"/>
+          <SubTree ID="AskForPlan" plan="{plan}" tree="{tree}" finished="{finished}"/>
         </Sequence>
         <ForceFailure>
           <Say template_key="plan.skipped"/>
         </ForceFailure>
       </Fallback>
-      <SubTree ID="DoOrder" _skipIf="finished" tree="{tree}"/>
+      <SubTree ID="DoOrder" _skipIf="finished" plan="{plan}" tree="{tree}"/>
     </Sequence>
   </BehaviorTree>
 
@@ -79,7 +82,7 @@
       </Parallel>
       <Fallback>
         <Sequence>
-          <RunPlan tree="{tree}"/>
+          <SubTree ID="DoPlan" plan="{plan}" tree="{tree}"/>
           <Say template_key="plan.done"/>
         </Sequence>
         <Sequence>

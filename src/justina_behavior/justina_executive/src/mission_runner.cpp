@@ -47,7 +47,9 @@ void MissionRunner::load(const std::filesystem::path & treeFile)
   auto tree = m_trees.find(treeFile);
   if (tree == m_trees.end()) {
     tree = m_trees.emplace(treeFile, m_factory.createTreeFromFile(treeFile)).first;
-    tree->second.rootBlackboard()->set("task_schema", m_catalog.toJsonSchema());
+    const auto blackboard = tree->second.rootBlackboard();
+    blackboard->set("task_schema", m_catalog.toJsonSchema());
+    setInterruptionEntries(*blackboard);
   }
 
   m_groot.reset();

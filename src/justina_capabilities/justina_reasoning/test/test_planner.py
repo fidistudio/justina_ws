@@ -17,9 +17,11 @@
 import json
 from pathlib import Path
 
+from diagnostic_msgs.msg import KeyValue
 from justina_interfaces.action import Interpret
+from justina_interfaces.msg import PlannedTask
 from justina_reasoning.planner import Planner
-from justina_reasoning.prompt_builder import plan_schema, PromptBuilder
+from justina_reasoning.prompt_builder import amend_schema, plan_schema, PromptBuilder
 import pytest
 
 PROMPTS = Path(__file__).resolve().parents[1] / 'prompts'
@@ -147,3 +149,54 @@ def test_a_text_keeps_its_words(planner, llm, tool, tools, vocabulary):
     llm.will_plan({'task': 'Tell', 'question': 'What is the time?'})
     result = planner.plan('...', [*tools, tell], vocabulary)
     assert args_of(result.plan[0]) == {'question': 'what is the time'}
+
+
+@pytest.fixture
+def bring():
+    """She is taking a drink to the white table; nobody said from where."""
+    return [PlannedTask(task='BringObject', args=[
+        KeyValue(key='object', value='drinks'), KeyValue(key='destination', value='white_table')])]
+
+
+def test_a_change_has_ids_and_the_prompt_has_names(planner, llm, tools, vocabulary, bring):
+    llm.answer = json.dumps({'change': 'destination', 'from': 'white table', 'to': 'refrigerator'})
+    result = planner.amend('to the refrigerator instead', bring, tools, vocabulary)
+    assert result.code == Interpret.Result.OK
+    assert result.amend_mode == Interpret.Result.AMEND_PATCH
+    assert result.patch.parameter == 'destination'
+    assert (result.patch.old_value, result.patch.new_value) == ('white_table', 'fridge')
+    messages, _schema = llm.requests[0]
+    assert '"destination": "white table", "source": null' in messages[-1]['content']
+    assert messages[-1]['content'].endswith('Person: to the refrigerator instead')
+
+
+def test_a_change_may_say_what_the_order_did_not(planner, llm, tools, vocabulary, bring):
+    llm.answer = json.dumps({'change': 'source', 'from': None, 'to': 'fridge'})
+    patch = planner.amend('from the fridge', bring, tools, vocabulary).patch
+    assert (patch.parameter, patch.old_value, patch.new_value) == ('source', '', 'fridge')
+
+
+@pytest.mark.parametrize('answer, code, explanation', [
+    ({'change': 'object', 'from': 'drinks', 'to': 'the banana'}, 'UNKNOWN_ENTITY', 'banana'),
+    ({'change': 'object', 'from': 'drinks', 'to': 'null'}, 'PARSE_ERROR', ''),
+    ({'change': 'object', 'from': 'drinks', 'to': 'the drinks'}, 'FINISHED', ''),
+    ({'change': 'Finish'}, 'FINISHED', ''),
+    ({'change': 'Unsupported', 'reason': 'dance'}, 'UNSUPPORTED', 'dance')])
+def test_no_change(planner, llm, tools, vocabulary, bring, answer, code, explanation):
+    llm.answer = json.dumps(answer)
+    result = planner.amend('...', bring, tools, vocabulary)
+    assert result.code == getattr(Interpret.Result, code)
+    assert result.explanation == explanation
+    assert not result.patch.parameter
+
+
+def test_only_what_the_plan_has_can_change():
+    schema = amend_schema([
+        {'task': 'GoTo', 'location': 'desk'},
+        {'task': 'BringObject', 'object': 'coke', 'source': None, 'destination': 'desk'},
+        {'task': 'GoTo', 'location': 'desk'}])
+    changes = [option['properties'] for option in schema['anyOf']]
+    assert [(change['change']['const'], change['from']['const'])
+            for change in changes if 'from' in change] == [
+        ('destination', 'desk'), ('location', 'desk'), ('object', 'coke'), ('source', None)]
+    assert {'Finish', 'Unsupported'} <= {change['change']['const'] for change in changes}

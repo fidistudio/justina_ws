@@ -33,12 +33,37 @@ namespace justina_executive
 ///
 /// checks is another tree for RunPlan: it does not move, and fails, saying why, if
 /// the knowledge base knows that the plan cannot be done.
+/// plan comes back without the searches that it repeated, so that {@step}, the Task that
+/// is running, counts the same Tasks.
 /// FAILURE if the plan cannot be done; code and explanation mean the same as in
 /// Interpret: UNSUPPORTED with what she cannot do, or PARSE_ERROR.
 class CompilePlan : public BT::SyncActionNode
 {
 public:
   CompilePlan(
+    const std::string & name, const BT::NodeConfig & config, const PlanCompiler & compiler);
+
+  static BT::PortsList providedPorts();
+
+  BT::NodeStatus tick() override;
+
+private:
+  const PlanCompiler & m_compiler;
+};
+
+/// CompilePlan for an order that somebody interrupted: puts the change in it and writes the
+/// tree of what is left. Without patch, it is what is left of the same order.
+///
+///   <Interpret mode="amend" text="{said}" current_plan="{plan}" patch="{patch}"/>
+///   <AmendPlan plan="{plan}" patch="{patch}" checks="{checks}" tree="{tree}"
+///              summary="{summary}" leftover="{leftover}" leftover_place="{leftover_place}"/>
+///
+/// summary is the whole order, with the change. leftover is what she holds and the order
+/// does not want any more, and leftover_place where she took it from; empty if nothing.
+class AmendPlan : public BT::SyncActionNode
+{
+public:
+  AmendPlan(
     const std::string & name, const BT::NodeConfig & config, const PlanCompiler & compiler);
 
   static BT::PortsList providedPorts();
@@ -71,7 +96,16 @@ private:
   std::optional<BT::Tree> m_tree;  // only while it runs
 };
 
-/// Registers both in factory, which keeps references to itself and to compiler.
+/// Creates the entries where the Tasks write what AmendPlan needs, for a Task that runs
+/// without a plan:
+///
+///   {@step}         the Task that is running, from 0 (CompilePlan)
+///   {@taken}        what she took and from where (TakeObject)
+///   {@guided}       who comes with her (GuidePerson)
+///   {@is_handling}  the arm is over a table: do not stop now (TakeObject, LeaveObject)
+void setInterruptionEntries(BT::Blackboard & blackboard);
+
+/// Registers them in factory, which keeps references to itself and to compiler.
 void registerPlanNodes(BT::BehaviorTreeFactory & factory, const PlanCompiler & compiler);
 
 }  // namespace justina_executive

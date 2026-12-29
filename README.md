@@ -277,8 +277,8 @@ sounds too much like a "green jacket".
 
 With the mode `ANSWER` it answers a question or tells something, in `answer`, ready for Say. The
 prompt, `prompts/answer_system.md`, says who Justina and her team are, and gets the date and the
-time of the computer: check both before a competition. The modes `AMEND` and `EXTRACT` do
-not work yet.
+time of the computer: check both before a competition. The mode `AMEND` changes one argument of
+the plan that she is doing (see Executive), and `EXTRACT` does not work yet.
 
 To try it by voice, without moving, run the `understand` mission (see Executive):
 she asks for an order, says the plan and asks if it is right (`ConfirmPlan`). With a no, she
@@ -290,7 +290,8 @@ To know how many orders it gets right, how long it takes and its VRAM:
 python3 src/justina_capabilities/justina_reasoning/tools/measure_interpret.py
 ```
 
-It reads the 73 orders of `tools/orders_biorobotics_lab.yaml` and needs neither Gazebo nor any
+With `--orders src/justina_capabilities/justina_reasoning/tools/changes_biorobotics_lab.yaml` it
+measures 30 changes to an order, the mode `AMEND`. Without it, it reads the 73 orders of `tools/orders_biorobotics_lab.yaml` and needs neither Gazebo nor any
 node. After changing the prompt, a Task or the model (`--model <file.gguf>`), run it
 again. Before the lab had rooms, the model of 4B got 62 of 69 right. With 50 orders and fewer Tasks, on an RTX 5080 an order takes 0.26 s (0.5 s
 at most) and the model 3100 MiB of VRAM. On a CPU an order takes many seconds.
@@ -799,7 +800,7 @@ ros2 run moveit_setup_assistant collisions_updater --urdf /tmp/justina.urdf \
 The executive serves `/executive/run_mission` (`justina_interfaces/RunMission`)
 and runs one mission at a time: a behavior tree in
 `justina_executive/trees/missions/<mission>.xml`, ticked every 50 ms. Its
-BT nodes live in `justina_bt_nodes`, except `CompilePlan` and `RunPlan`:
+BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan` and `RunPlan`:
 
 | Node | Does |
 | --- | --- |
@@ -807,8 +808,9 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan` and `RunPlan`:
 | `ReleaseSkill skill` | hands a Skill back to its profile's keep (hot, warm or cold) once no Task needs it |
 | `Say template_key slots text interrupt` | calls the Say Skill; activates it first if nobody did |
 | `Listen mode vocabulary timeout_s` | calls the Listen Skill; outputs `text`, `entity_id`, `code` |
-| `Interpret mode text task_schema` | calls the Interpret Skill; `plan` outputs `plan`, `code` and `explanation`, with the TaskCatalog as `task_schema` unless told otherwise, and `answer` outputs `answer`, for `Say` |
+| `Interpret mode text task_schema` | calls the Interpret Skill; `plan` outputs `plan`, `code` and `explanation`, with the TaskCatalog as `task_schema` unless told otherwise, `amend` takes the `current_plan` and outputs the `patch` for `AmendPlan`, and `answer` outputs `answer`, for `Say` |
 | `CompilePlan plan` | checks the plan of `Interpret`; outputs `checks` and `tree`, both for `RunPlan`, and its `summary`, for `Say`, or `code` and `explanation` if it cannot be done |
+| `AmendPlan plan patch` | puts the change of `Interpret` in a plan that somebody interrupted; outputs the same as `CompilePlan`, with only what is left to do in `tree`, and `leftover` and `leftover_place`, what she holds and the order does not want any more |
 | `RunPlan tree` | runs a tree of `CompilePlan` and ends like it; `checks` only asks the knowledge base if the plan can be done. The plan sees the global entries of the mission, such as `{@operator}` |
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `object`, for `Pick`, `position` and `object_id` |
 | `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register` or `match`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, and `face_embedding` |
@@ -826,6 +828,7 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan` and `RunPlan`:
 | `IsHolding object` | succeeds if a gripper holds the object; outputs `arm_used` |
 | `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm, or of `arm_used`, and with `distance` (m) until the object is that far ahead; outputs `pose`, and `beside`, a point next to the object on the side of that arm, for `Gaze` |
 | `GetRobotPose` | outputs in `pose` where the robot is, for example to come back |
+| `WaitForCall` | waits until somebody calls her, on `/hri/attention` |
 | `WaitForDoor distance timeout_s` | waits until the laser sees nothing wide closer than `distance` (m) in front of the robot |
 | `FacePoint robot point distance` | outputs in `pose` where to stand to look at a point from `distance` (m); without it, the robot only turns |
 | `BackUp distance` | takes the base straight back with Nav2; fails if there is something behind |
@@ -878,6 +881,19 @@ end. When she counts, she does not see who is behind her either.
 (`TakeOrders`, in `trees/subtrees/take_orders.xml`); after each one she comes back. If a plan fails she says so and goes on. After 10 s of silence
 she asks again, and a minute of silence counts as one try. After three tries without a plan she asks for another operator, as the rulebook allows, and after three more
 she skips the order. "Nothing, thank you" ends the mission, once the person says yes to "do you need nothing else?".
+
+While she does an order, a person may call her to change one thing of it, as the rulebook of GPSR
+says (`DoPlan`, in `trees/subtrees/do_plan.xml`). `DetectSound` does not exist yet, so call her by hand:
+
+```bash
+ros2 topic pub --once /hri/attention justina_interfaces/msg/Attention "{phrase: Justina}"
+```
+
+She stops, asks "Yes? How can I help you?", and after "bring the chips instead" says the new order, asks if it
+is right and goes on from where she was. With the coke in the hand, a new place is only another place to go to; for
+another object, she first puts the coke back where she took it from. While she takes or leaves an object she
+says "One moment, please" and finishes that first, because the arm is over the table. If nobody speaks, or
+nothing changes, she goes on with the same order. She answers one call for each order.
 
 In the competition she starts outside, facing the closed door. `gpsr_from_door` first waits for the
 laser to see it open, and then does the same. To try it in Gazebo, run it where the robot appears, 60 cm from the

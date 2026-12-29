@@ -153,6 +153,12 @@ using justina_interfaces::msg::PlannedTask;
   return xml;
 }
 
+/// Tells the mission which Task runs, from 0, in case somebody interrupts it.
+[[nodiscard]] std::string stepMark(std::size_t step)
+{
+  return "      <Script code=\"@step := " + std::to_string(step) + "\"/>\n";
+}
+
 [[nodiscard]] std::string treeOf(
   const std::filesystem::path & tasksTree, const std::string & steps)
 {
@@ -197,8 +203,9 @@ std::variant<CompiledPlan, PlanError> PlanCompiler::compile(const Plan & plan) c
       return *std::move(error);
     }
     checks += checksOf(step, *task);
-    steps += toXml(step, *task);
+    steps += stepMark(static_cast<std::size_t>(&step - plan.data())) + toXml(step, *task);
   }
+  steps += stepMark(plan.size());
   if (auto error = checkOrder(plan)) {
     return *std::move(error);
   }

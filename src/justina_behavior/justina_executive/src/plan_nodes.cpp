@@ -17,10 +17,13 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <variant>
 
+#include "justina_executive/plan_amender.hpp"
 #include "justina_executive/plan_narrator.hpp"
 #include "justina_interfaces/action/interpret.hpp"
+#include "justina_interfaces/msg/param_patch.hpp"
 #include "rclcpp/logging.hpp"
 
 namespace justina_executive
@@ -31,9 +34,48 @@ namespace
 
 using InterpretResult = justina_interfaces::action::Interpret::Result;
 
+constexpr const char * kNothingToDo{
+  "<root BTCPP_format=\"4\"><BehaviorTree ID=\"Plan\"><AlwaysSuccess/></BehaviorTree></root>"};
+
 [[nodiscard]] rclcpp::Logger logger()
 {
   return rclcpp::get_logger("executive.plan");
+}
+
+/// What CompilePlan and AmendPlan write.
+[[nodiscard]] BT::PortsList compiledPorts()
+{
+  return {
+    BT::OutputPort<std::string>("checks", "For RunPlan, before asking if the plan is right"),
+    BT::OutputPort<std::string>("tree", "For RunPlan"),
+    BT::OutputPort<std::string>("summary", "The plan in words, for Say"),
+    BT::OutputPort<std::uint8_t>("code", "Interpret result code: 1 UNSUPPORTED, 3 PARSE_ERROR"),
+    BT::OutputPort<std::string>("explanation", "What she cannot do"),
+  };
+}
+
+/// Writes the trees of plan and the summary of order, or why it cannot be done.
+[[nodiscard]] bool writeTrees(
+  BT::TreeNode & node, const PlanCompiler & compiler, const Plan & plan, const Plan & order)
+{
+  const auto compiled = compiler.compile(plan);
+  if (const auto * error = std::get_if<PlanError>(&compiled)) {
+    std::string reason = error->reason;
+    std::ranges::replace(reason, '_', ' ');
+    RCLCPP_WARN(logger(), "the plan cannot be done: %s", reason.c_str());
+    const bool isImpossible = error->kind == PlanError::Kind::Impossible;
+    node.setOutput(
+      "code", isImpossible ? InterpretResult::UNSUPPORTED : InterpretResult::PARSE_ERROR);
+    node.setOutput("explanation", reason);
+    return false;
+  }
+  const auto summary = narratePlan(order, compiler.catalog());
+  RCLCPP_INFO(logger(), "plan: %s", summary.c_str());
+  const auto & trees = std::get<CompiledPlan>(compiled);
+  node.setOutput("checks", trees.checks);
+  node.setOutput("tree", trees.plan);
+  node.setOutput("summary", summary);
+  return true;
 }
 
 }  // namespace
@@ -47,14 +89,9 @@ CompilePlan::CompilePlan(
 
 BT::PortsList CompilePlan::providedPorts()
 {
-  return {
-    BT::InputPort<Plan>("plan", "From Interpret"),
-    BT::OutputPort<std::string>("checks", "For RunPlan, before asking if the plan is right"),
-    BT::OutputPort<std::string>("tree", "For RunPlan"),
-    BT::OutputPort<std::string>("summary", "The plan in words, for Say"),
-    BT::OutputPort<std::uint8_t>("code", "Interpret result code: 1 UNSUPPORTED, 3 PARSE_ERROR"),
-    BT::OutputPort<std::string>("explanation", "What she cannot do"),
-  };
+  auto ports = compiledPorts();
+  ports.insert(BT::BidirectionalPort<Plan>("plan", "From Interpret"));
+  return ports;
 }
 
 BT::NodeStatus CompilePlan::tick()
@@ -64,22 +101,57 @@ BT::NodeStatus CompilePlan::tick()
     throw BT::RuntimeError{"CompilePlan: ", written.error()};
   }
   const auto plan = withoutRepeatedSearches(*written, m_compiler.catalog());
-  const auto compiled = m_compiler.compile(plan);
-  if (const auto * error = std::get_if<PlanError>(&compiled)) {
-    std::string reason = error->reason;
-    std::ranges::replace(reason, '_', ' ');
-    RCLCPP_WARN(logger(), "the plan cannot be done: %s", reason.c_str());
-    const bool isImpossible = error->kind == PlanError::Kind::Impossible;
-    setOutput("code", isImpossible ? InterpretResult::UNSUPPORTED : InterpretResult::PARSE_ERROR);
-    setOutput("explanation", reason);
+  if (!writeTrees(*this, m_compiler, plan, plan)) {
     return BT::NodeStatus::FAILURE;
   }
-  const auto summary = narratePlan(plan, m_compiler.catalog());
-  RCLCPP_INFO(logger(), "plan: %s", summary.c_str());
-  const auto & trees = std::get<CompiledPlan>(compiled);
-  setOutput("checks", trees.checks);
-  setOutput("tree", trees.plan);
-  setOutput("summary", summary);
+  setOutput("plan", plan);
+  return BT::NodeStatus::SUCCESS;
+}
+
+AmendPlan::AmendPlan(
+  const std::string & name, const BT::NodeConfig & config, const PlanCompiler & compiler)
+: BT::SyncActionNode(name, config),
+  m_compiler{compiler}
+{
+}
+
+BT::PortsList AmendPlan::providedPorts()
+{
+  auto ports = compiledPorts();
+  ports.insert(
+    {
+      BT::InputPort<Plan>("plan", "The order, from CompilePlan"),
+      BT::InputPort<justina_interfaces::msg::ParamPatch>("patch", "From Interpret"),
+      BT::InputPort<int>("step", "{@step}", "The Task that was running"),
+      BT::InputPort<std::string>("taken", "{@taken}", "What she took, from TakeObject"),
+      BT::OutputPort<std::string>("leftover", "What she has to put back"),
+      BT::OutputPort<std::string>("leftover_place", "Where it was"),
+    });
+  return ports;
+}
+
+BT::NodeStatus AmendPlan::tick()
+{
+  const auto plan = getInput<Plan>("plan");
+  const auto step = getInput<int>("step");
+  const auto taken = getInput<std::string>("taken");
+  if (!plan || !step || !taken) {
+    throw BT::RuntimeError{"AmendPlan: it needs a plan, a step and what she took"};
+  }
+  const auto patch = getInput<justina_interfaces::msg::ParamPatch>("patch");
+  const auto amendment = amendPlan(
+    *plan, {.step = static_cast<std::size_t>(*step), .taken = parseTaken(*taken)},
+    patch ? std::optional{*patch} : std::nullopt, m_compiler.catalog());
+  if (amendment.rest.empty()) {  // it was over when somebody called
+    setOutput("checks", std::string{kNothingToDo});
+    setOutput("tree", std::string{kNothingToDo});
+    setOutput("summary", narratePlan(amendment.order, m_compiler.catalog()));
+  } else if (!writeTrees(*this, m_compiler, amendment.rest, amendment.order)) {
+    return BT::NodeStatus::FAILURE;
+  }
+  const auto leftover = amendment.leftover.value_or(TakenObject{});
+  setOutput("leftover", leftover.id);
+  setOutput("leftover_place", leftover.from);
   return BT::NodeStatus::SUCCESS;
 }
 
@@ -121,9 +193,18 @@ void RunPlan::onHalted()
   m_tree.reset();
 }
 
+void setInterruptionEntries(BT::Blackboard & blackboard)
+{
+  blackboard.set("step", 0);
+  blackboard.set("taken", std::string{});
+  blackboard.set("guided", std::string{});
+  blackboard.set("is_handling", false);
+}
+
 void registerPlanNodes(BT::BehaviorTreeFactory & factory, const PlanCompiler & compiler)
 {
   factory.registerNodeType<CompilePlan>("CompilePlan", std::cref(compiler));
+  factory.registerNodeType<AmendPlan>("AmendPlan", std::cref(compiler));
   factory.registerNodeType<RunPlan>("RunPlan", std::ref(factory));
 }
 

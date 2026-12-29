@@ -20,18 +20,19 @@ from pathlib import Path
 
 from diagnostic_msgs.msg import KeyValue
 from justina_interfaces.action import Interpret
-from justina_interfaces.msg import PlannedTask
+from justina_interfaces.msg import ParamPatch, PlannedTask
 from justina_reasoning.llm_backend import Generation, LlmBackend
 from justina_reasoning.prompt_builder import (
-    FINISH, plan_schema, PromptBuilder, Tool, UNSUPPORTED)
+    amend_schema, FINISH, plan_schema, PromptBuilder, Step, Tool, UNSUPPORTED)
 from justina_reasoning.vocabulary import (
-    describe_person, find_description, find_entity, normalize, plain_words, Vocabulary)
+    describe_person, DESCRIPTIONS, find_description, find_entity, normalize, plain_words,
+    Vocabulary)
 
 _MAX_TOKENS = 500  # a Task takes 15 to 30
 
 
 class Planner:
-    """Asks the model for a plan and checks every name against the knowledge base."""
+    """Asks the model for a plan, or a change to it, and checks every name that it writes."""
 
     def __init__(self, backend: LlmBackend, prompts_dir: Path, min_similarity: float) -> None:
         self._backend = backend
@@ -48,6 +49,43 @@ class Planner:
         except (ValueError, KeyError):  # cut before the end
             return Interpret.Result(code=Interpret.Result.PARSE_ERROR)
         return self._check(steps, {tool['name']: tool for tool in tools}, vocabulary)
+
+    def amend(self, said: str, plan: Sequence[PlannedTask], tools: Sequence[Tool],
+              vocabulary: Vocabulary) -> Interpret.Result:
+        """Return the only argument of the plan that changes; raise LlmError like plan()."""
+        tools_by_name = {tool['name']: tool for tool in tools}
+        steps = [_to_step(task, tools_by_name[task.task], vocabulary) for task in plan]
+        self.last_generation = self._backend.generate(
+            self._prompts.amend_messages(said, steps, vocabulary), amend_schema(steps),
+            _MAX_TOKENS)
+        try:
+            answer = json.loads(self.last_generation.text)
+        except ValueError:  # cut before the end
+            return Interpret.Result(code=Interpret.Result.PARSE_ERROR)
+        if answer['change'] == FINISH:
+            return Interpret.Result(code=Interpret.Result.FINISHED)
+        if answer['change'] == UNSUPPORTED:
+            return _failure(Interpret.Result.UNSUPPORTED, answer['reason'])
+        return self._patch(answer, plan, steps, tools_by_name, vocabulary)
+
+    def _patch(self, answer: dict[str, str | None], plan: Sequence[PlannedTask],
+               steps: Sequence[Step], tools: dict[str, Tool],
+               vocabulary: Vocabulary) -> Interpret.Result:
+        arg, said = answer['change'], answer['to']
+        task = next(task for task, step in zip(plan, steps)
+                    if arg in step and step[arg] == answer['from'])
+        kind = tools[task.task]['parameters']['properties'][arg]['kind']
+        if not _tells_something(said, kind):
+            return Interpret.Result(code=Interpret.Result.PARSE_ERROR)
+        old = next((given.value for given in task.args if given.key == arg), '')
+        new = self._find(said, kind, vocabulary)
+        if new is None:
+            return _failure(Interpret.Result.UNKNOWN_ENTITY, said)
+        if new == old:
+            return Interpret.Result(code=Interpret.Result.FINISHED)
+        return Interpret.Result(
+            code=Interpret.Result.OK, amend_mode=Interpret.Result.AMEND_PATCH,
+            patch=ParamPatch(parameter=arg, old_value=old, new_value=new))
 
     def _check(self, steps: Sequence[dict[str, str | None]], tools: dict[str, Tool],
                vocabulary: Vocabulary) -> Interpret.Result:
@@ -83,6 +121,20 @@ class Planner:
             return find_description(said) or find_entity(
                 describe_person(said), vocabulary['person'], self._min_similarity)
         return find_entity(said, vocabulary[kind], self._min_similarity)
+
+
+def _to_step(task: PlannedTask, tool: Tool, vocabulary: Vocabulary) -> Step:
+    """Write a Task as the model does: with names, not ids, and None for what nobody said."""
+    given = {arg.key: arg.value for arg in task.args}
+    return {'task': task.task,
+            **{arg: _name_of(given[arg], spec['kind'], vocabulary) if arg in given else None
+               for arg, spec in tool['parameters']['properties'].items()}}
+
+
+def _name_of(value: str, kind: str, vocabulary: Vocabulary) -> str:
+    """Return how a person says a value of the plan: 'white_table' -> 'white table'."""
+    entities = (*DESCRIPTIONS, *vocabulary.get(kind, ()))
+    return next((entity.names[0] for entity in entities if entity.entity_id == value), value)
 
 
 def _tells_something(said: str | None, kind: str) -> bool:
