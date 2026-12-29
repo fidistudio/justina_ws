@@ -161,7 +161,8 @@ Skill está Active. El detector igual: se carga cuando la primera Skill lo pide 
 \subsection{Enseñarle un objeto nuevo}
 \label{sec:exportar}
 
-No se entrena nada. A YOLOE se le dice \emph{con palabras} qué buscar, y esas palabras quedan fijas al exportar.
+No se entrena nada. A YOLOE se le dice \emph{con palabras} qué buscar, o se le enseñan unas fotos, y eso queda fijo al exportar.
+Las palabras bastan para empezar. Las fotos reconocen mejor (sección~\ref{sec:fotos}).
 
 \textbf{1.} Agrega el objeto en la arena, con su \cod{detector_phrase} (capítulo~\ref{cap:conocimiento}).
 
@@ -179,7 +180,63 @@ Al final escribe cada objeto con la frase que usó.
 
 \textbf{3.} Reinicia la visión y prueba con \cod{find_object} o con el goal directo.
 
-\textbf{4.} Si no lo ve, cambia la frase, no el modelo. Describe color, forma y material: \cod{red soda can}, \cod{water bottle}.
+\textbf{4.} Si no lo ve o lo confunde, no cambies el modelo: enséñale fotos. Si no puedes tomarlas, cambia la frase. Describe color,
+forma y material: \cod{red soda can}, \cod{water bottle}.
+
+\subsection{Enseñarle con fotos}
+\label{sec:fotos}
+
+Una frase como \cod{blue coffee can} también describe una jarra azul, y el modelo las confunde. Una foto no. Lo medimos en 90 fotos
+reales de mesas (YCB-Video), con 15 objetos y fotos de referencia tomadas en otras escenas:
+
+\begin{tabularx}{\linewidth}{@{}LP{3.6cm}P{3.6cm}@{}}
+\toprule
+\textbf{Modelo} & \textbf{Reconoció bien} & \textbf{De lo que marcó, correcto} \\
+\midrule
+\cod{yoloe-26m} con frases & 45 \% & 58 \% \\
+\cod{yoloe-26x}, el más grande, con frases & 50 \% & 65 \% \\
+\cod{yoloe-26m} con fotos & 64 \% & 86 \% \\
+\cod{yoloe-26m}, unos con fotos y otros con frases & 53 \% & 72 \% \\
+\bottomrule
+\end{tabularx}
+
+Con la cámara de Justina todavía no se ha medido. El modelo exportado es del mismo tamaño, y el robot no nota la diferencia.
+
+\textbf{1.} Haz una carpeta por objeto, con su \cod{id} de la arena, \emph{fuera} de Docker:
+
+\begin{lstlisting}[language=consola]
+mkdir -p models/photos/{coke,water,chips}
+\end{lstlisting}
+
+\textbf{2.} Toma unas 8 fotos de cada uno \textbf{con la cámara de Justina}, no con el teléfono. Con la cámara publicando, dentro del contenedor:
+
+\begin{lstlisting}[language=consola]
+apt-get update && apt-get install -y ros-lyrical-rqt-image-view
+ros2 run rqt_image_view rqt_image_view /camera/color/image_raw
+\end{lstlisting}
+
+El botón de guardar escribe lo que se ve. Guarda en \cod{/justina_ws/models/photos/coke/1.png}, \cod{2.png}, etcétera.
+
+\begin{itemize}
+  \item Pon el objeto en una mesa de la arena, a la distancia a la que Justina lo mira: entre medio metro y metro y medio.
+  \item Gíralo entre foto y foto: de frente, de lado, por atrás, y acostado si puede aparecer así.
+  \item Que se vea completo, sin nada encima. Puede haber otras cosas en la mesa.
+  \item Toma algunas con otra luz.
+\end{itemize}
+
+\textbf{3.} Exporta con \cod{--photos}:
+
+\begin{lstlisting}[language=consola]
+~/yoloe/bin/python src/justina_capabilities/justina_vision/tools/export_detector.py \
+    src/justina_knowledge/config/arenas/biorobotics_lab.yaml \
+    --photos models/photos --output models/detector.onnx
+\end{lstlisting}
+
+La primera vez abre cada foto. Arrastra con el ratón un rectángulo justo alrededor del objeto y presiona \emph{Enter}. Lo guarda en
+\cod{boxes.yaml}, junto a las fotos, y no vuelve a preguntar. Si te equivocaste, borra ese renglón y exporta otra vez.
+
+Al final dice cuáles quedaron con \cod{(photos)}. Los que no tienen fotos siguen con su frase, pero lo mejor es tener
+fotos de todos.
 
 \subsection{Ve cosas que no son, o no ve las que sí}
 
