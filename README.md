@@ -1080,7 +1080,8 @@ to the profile's keep: with `profile:=default` Say is hot and Listen warm, so
 Whisper loads while Nav2 starts; with `profile:=low_vram` Listen is cold and
 the mission's `PrepareSkill` loads it (a few seconds). Each mission's tree is built the first time it runs and then
 reused, so restart the executive after editing a mission's XML. To watch the tree live, connect Groot2 to port 1667
-(`groot_port`, 0 turns it off); of a plan it only shows `RunPlan`.
+(`groot_port`, 0 turns it off); of a plan it only shows `RunPlan`. To read the trees without the robot, open
+`trees/justina.btproj` in Groot2: it has the ports of every node.
 
 ## Build and test with Docker
 

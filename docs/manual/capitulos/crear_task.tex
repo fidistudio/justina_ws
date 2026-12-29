@@ -277,6 +277,15 @@ nombre del archivo es el nombre de la misión.
 Groot2 es un programa que dibuja el árbol y pinta cada nodo según su estado. Se instala en tu computadora, no en el
 contenedor, desde la página de BehaviorTree.CPP.
 
+Para leer los árboles no hace falta el robot. Abre \cod{trees/justina.btproj}, y no un \cod{.xml} suelto: el proyecto
+trae todos los nodos con sus puertos. Cuando pregunte si carga los \emph{includes}, di que sí. Trae la misión \cod{gpsr},
+las Tasks y sus subárboles. Úsalo para leer; los cambios hazlos en el XML.
+
+Si agregas un nodo o cambias sus puertos, la prueba \cod{TheGroot2ProjectHasEveryNode} falla y te da el comando que
+actualiza el proyecto.
+
+Para verla en vivo:
+
 \begin{enumerate}
   \item Corre una misión. El árbol existe desde que se pide.
   \item En Groot2, abre el modo de monitoreo y conéctate a \cod{localhost}, puerto 1667. Es \cod{groot_port}, en
