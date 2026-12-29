@@ -447,6 +447,11 @@ python3 -m venv ~/yoloe
     src/justina_knowledge/config/arenas/biorobotics_lab.yaml --output models/detector.onnx
 ```
 
+Photos recognize better than phrases. Put about 8 of each object, taken with the
+camera of the robot, in `models/photos/<object id>/` and add `--photos models/photos`.
+It asks once for the box around the object in each photo; the objects without
+photos keep their phrase. The manual (*Enseñarle con fotos*) says how to take them.
+
 The weights it downloads (about 320 MB) stay in `models/` too, for the next time.
 
 The robot reads `$JUSTINA_MODELS_DIR/detector.onnx`, or
