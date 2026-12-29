@@ -19,6 +19,7 @@
   <depend>std_msgs</depend>
 
   <exec_depend>compressed_image_transport</exec_depend>
+  <exec_depend>justina_bringup</exec_depend>
   <exec_depend>justina_gazebo</exec_depend>
   <exec_depend>justina_perception</exec_depend>
   <exec_depend>launch</exec_depend>

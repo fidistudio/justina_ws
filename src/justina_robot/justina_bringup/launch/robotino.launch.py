@@ -1,0 +1,65 @@
+# Copyright 2026 Fidel Martinez
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""
+Hardware layer that runs on the PC of the Robotino, inside its own image.
+
+    ros2 launch justina_bringup robotino.launch.py
+
+It serves the hardware contract (see the README) to the main computer, which
+starts main_computer.launch.py. So far: the laser, the model and the
+controllers. The joints are still mock ones, which echo their commands back
+and move nothing; the drivers of the base, the arms, the head and the torso
+replace them one by one.
+"""
+
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch_ros.actions import Node
+from launch_ros.substitutions import FindPackageShare
+
+
+def include(package: str, launch_file: str, **arguments: str) -> IncludeLaunchDescription:
+    return IncludeLaunchDescription(
+        PathJoinSubstitution([FindPackageShare(package), 'launch', launch_file]),
+        launch_arguments=arguments.items(),
+    )
+
+
+def generate_launch_description() -> LaunchDescription:
+    return LaunchDescription([
+        DeclareLaunchArgument(
+            'laser', default_value='true', choices=['true', 'false'],
+            description='Start the Hokuyo; false where there is none'),
+        include('justina_description', 'robot_state_publisher.launch.py', hardware='mock'),
+        Node(
+            package='controller_manager',
+            executable='ros2_control_node',
+            parameters=[{'update_rate': 100}],
+            output='screen',
+        ),
+        include('justina_controller_configuration', 'default_controllers.launch.py'),
+        Node(
+            package='urg_node',
+            executable='urg_node_driver',
+            name='urg_node',
+            parameters=[PathJoinSubstitution(
+                [FindPackageShare('justina_bringup'), 'config', 'laser.yaml'])],
+            remappings=[('scan', '/base/scan')],
+            condition=IfCondition(LaunchConfiguration('laser')),
+            output='screen',
+        ),
+    ])

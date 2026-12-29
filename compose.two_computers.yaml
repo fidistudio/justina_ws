@@ -1,0 +1,24 @@
+# The two computers of the robot on one laptop: Gazebo plays the Robotino in
+# one container and everything else runs in another. They share only a virtual
+# ethernet, so everything between them crosses the network, as on the robot.
+#
+#   docker compose -f compose.yaml -f compose.two_computers.yaml up -d robotino main
+#
+# See the README. Needs Docker Compose 2.24.4 or later (!reset).
+services:
+  robotino:
+    extends: &dev
+      file: compose.yaml
+      service: dev
+    network_mode: !reset null
+    ipc: !reset null
+    networks: [ethernet]
+
+  main:
+    extends: *dev
+    network_mode: !reset null
+    ipc: !reset null
+    networks: [ethernet]
+
+networks:
+  ethernet:

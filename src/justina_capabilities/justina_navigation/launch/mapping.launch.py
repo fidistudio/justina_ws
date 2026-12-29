@@ -33,19 +33,25 @@ Then save the map where navigation.launch.py looks for it:
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import IfCondition
-from launch.substitutions import EqualsSubstitution, LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import (
+    EqualsSubstitution,
+    LaunchConfiguration,
+    NotEqualsSubstitution,
+    PathJoinSubstitution,
+)
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description():
     hardware = LaunchConfiguration('hardware')
-    use_sim_time = EqualsSubstitution(hardware, 'gazebo')
+    use_sim_time = NotEqualsSubstitution(hardware, 'real')
 
     return LaunchDescription([
         DeclareLaunchArgument(
-            'hardware', default_value='gazebo', choices=['gazebo'],
-            description='Hardware layer to start; the real Robotino starts its own'),
+            'hardware', default_value='gazebo', choices=['gazebo', 'remote_gazebo', 'real'],
+            description='gazebo: start it here; remote_gazebo: it already runs on another '
+                        'computer; real: the Robotino runs its own'),
         DeclareLaunchArgument(
             'world', default_value='biorobotics_lab',
             description='Gazebo world, with hardware:=gazebo'),
@@ -60,6 +66,11 @@ def generate_launch_description():
                 'initial_pose': 'navigate',
             }.items(),
             condition=IfCondition(EqualsSubstitution(hardware, 'gazebo')),
+        ),
+        IncludeLaunchDescription(
+            PathJoinSubstitution(
+                [FindPackageShare('justina_bringup'), 'launch', 'main_computer.launch.py']),
+            condition=IfCondition(EqualsSubstitution(hardware, 'real')),
         ),
         IncludeLaunchDescription(
             PathJoinSubstitution(

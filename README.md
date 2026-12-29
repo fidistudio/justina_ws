@@ -67,7 +67,7 @@ and frames, the same in Gazebo and on the real Robotino:
 | Its calibration | `/camera/color/camera_info` | `sensor_msgs/CameraInfo` |
 | Emergency stop (true = pressed) | `/base/emergency_stop` | `std_msgs/Bool` |
 
-Only `twist_mux` (started by `justina_bringup`) publishes `/base/cmd_vel`. Its
+Only `twist_mux` (from `justina_bringup`) publishes `/base/cmd_vel`. Its
 inputs are `/navigation/cmd_vel` (Nav2) and `/teleop/cmd_vel` (a person, who
 wins); `/base/emergency_stop` blocks both. In Gazebo, `cmd_vel_watchdog` plays
 the part of the Robotino driver: it applies the same velocity limits and
@@ -78,6 +78,65 @@ network. To try the emergency stop:
 ```bash
 ros2 topic pub --once /base/emergency_stop std_msgs/msg/Bool "{data: true}"
 ```
+
+## The two computers
+
+The real robot has two, joined by ethernet. The PC of the Robotino runs the
+hardware layer in an image of its own, small and already compiled
+(`docker/robotino`); the main computer runs everything else.
+
+| Computer | Starts | What runs there |
+| --- | --- | --- |
+| Robotino | `robotino.launch.py`, the default command of its image | the laser, the model and the controllers |
+| Main | any launch file with `hardware:=real` | `twist_mux`, the head camera, Nav2, MoveIt and the Skills |
+
+**Not finished:** there is no driver yet for the base, the arms, the head or
+the torso. The joints are mock ones, which move nothing, and there is no
+odometry, so with `hardware:=real` the robot does not navigate yet.
+
+Build the image on any computer with the repository, and take it to the
+Robotino over the ethernet:
+
+```bash
+docker build -f docker/robotino/Dockerfile -t justina-robotino:lyrical .
+docker save justina-robotino:lyrical | gzip | ssh <user>@172.27.1.1 'gunzip | docker load'
+```
+
+Then, on the Robotino, with the container of the Jazzy image stopped (both
+open the same serial ports) and the ethernet cable plugged in:
+
+```bash
+docker run --rm -it --name justina_robotino --network host --ipc host \
+    --privileged -v /dev:/dev justina-robotino:lyrical
+```
+
+The cable may be unplugged later: the data comes back alone. But Fast DDS
+does not listen on an interface that was down when it started, so if the
+container started without network, start it again.
+
+Both sides use `ROS_DOMAIN_ID` 42, not the 0 of the image of the laboratory,
+and `docker/fastdds.xml`. Their clocks must agree (chrony), or TF and the
+costmaps reject the data of the other computer.
+
+### Without the robot
+
+`docker/robotino/test_network.sh` runs the image of the Robotino in one
+container and listens from another, with nothing between them but a virtual
+ethernet; it also unplugs that ethernet and plugs it in again. CI runs it too.
+
+To try the whole software that way, Gazebo plays the Robotino:
+
+```bash
+alias two='docker compose -f compose.yaml -f compose.two_computers.yaml'
+two up -d robotino main
+two exec robotino bash -ic 'ros2 launch justina_gazebo sim.launch.py initial_pose:=navigate'
+# in another terminal
+two exec main bash -ic 'ros2 launch justina_navigation navigation.launch.py hardware:=remote_gazebo'
+two down   # at the end
+```
+
+`hardware:=remote_gazebo` starts no hardware layer and keeps the clock of
+Gazebo. Here `twist_mux` runs next to Gazebo, not in the main computer.
 
 ## Mapping and navigation
 
@@ -98,8 +157,9 @@ container that is `/justina_ws/maps`. The tests then load it with:
 ros2 launch justina_navigation navigation.launch.py venue:=<venue>
 ```
 
-Both launch files start Gazebo too (`hardware:=gazebo`, the only option until
-the real hardware layer exists).
+Both launch files start Gazebo too (`hardware:=gazebo`, the default). With
+`hardware:=real` they start no hardware layer, only the head camera and
+`twist_mux`, and use the system clock; see [The two computers](#the-two-computers).
 
 In Gazebo, Justina spawns at the pose that
 `justina_gazebo/config/spawn.yaml` gives the world (`world:=`, by default
@@ -1020,4 +1080,5 @@ configs are under `/justina_ws/src`, for example
 
 `.github/workflows/ci.yml` runs the same build and tests on every pull request
 and on `main`, inside the `ros:lyrical-ros-base` image, after building the
-underlay with `docker/build_underlay.sh`.
+underlay with `docker/build_underlay.sh`. A second job builds the image of the
+Robotino and runs `docker/robotino/test_network.sh`.

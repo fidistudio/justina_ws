@@ -40,6 +40,7 @@ from launch.conditions import IfCondition
 from launch.substitutions import (
     EqualsSubstitution,
     LaunchConfiguration,
+    NotEqualsSubstitution,
     PathJoinSubstitution,
 )
 from launch_ros.actions import ComposableNodeContainer, SetParameter
@@ -88,6 +89,7 @@ def generate_launch_description():
     )
     venue = LaunchConfiguration('venue')
     hardware = LaunchConfiguration('hardware')
+    use_sim_time = NotEqualsSubstitution(hardware, 'real')
     x, y, yaw = (LaunchConfiguration(name) for name in ('x', 'y', 'yaw'))
 
     overrides = {
@@ -120,8 +122,9 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument(
-            'hardware', default_value='gazebo', choices=['gazebo'],
-            description='Hardware layer to start; the real Robotino starts its own'),
+            'hardware', default_value='gazebo', choices=['gazebo', 'remote_gazebo', 'real'],
+            description='gazebo: start it here; remote_gazebo: it already runs on another '
+                        'computer; real: the Robotino runs its own'),
         DeclareLaunchArgument(
             'world', default_value='biorobotics_lab',
             description='Gazebo world, with hardware:=gazebo'),
@@ -151,15 +154,19 @@ def generate_launch_description():
             launch_configurations={'world': LaunchConfiguration('world')},
             condition=IfCondition(EqualsSubstitution(hardware, 'gazebo')),
         ),
+        IncludeLaunchDescription(
+            PathJoinSubstitution(
+                [FindPackageShare('justina_bringup'), 'launch', 'main_computer.launch.py']),
+            condition=IfCondition(EqualsSubstitution(hardware, 'real')),
+        ),
         GroupAction([
             IncludeLaunchDescription(
                 PathJoinSubstitution(
                     [FindPackageShare('justina_perception'), 'launch', 'perception.launch.py']),
-                launch_arguments={
-                    'use_sim_time': EqualsSubstitution(hardware, 'gazebo')}.items(),
+                launch_arguments={'use_sim_time': use_sim_time}.items(),
             ),
         ]),
-        SetParameter('use_sim_time', EqualsSubstitution(hardware, 'gazebo')),
+        SetParameter('use_sim_time', use_sim_time),
         ComposableNodeContainer(
             name='navigation',
             namespace='',
