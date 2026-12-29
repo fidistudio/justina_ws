@@ -767,7 +767,8 @@ In front of a table there is no room to bring the object against the body, so do
 arriving. The `CarryTo` subtree does: it is `Navigate`, but with less than 2 m left it goes
 to the pose `carry`, and if the whole way is shorter the torso does not go down. With half
 a metre left the base waits until the arm is there: the torso is slow, and beside the table
-the object would come up under its edge. If the arm cannot get there, she does not go to
+the object would come up under its edge. Both arms come in while the torso goes up, from
+10 cm on, because lower than that they touch the base. If the arm cannot get there, she does not go to
 the table. Then `PutDown` (`trees/subtrees/put_down.xml`), with the robot
 stopped, looks for room and leaves the object there, with the head turned a little to the
 side of the arm, as in `PickLooking`. If Place answers that the arm cannot get to any of

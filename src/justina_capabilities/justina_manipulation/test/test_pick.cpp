@@ -113,6 +113,9 @@ protected:
         if (goal.planning_options.plan_only && m_firstStart.empty()) {
           m_firstStart = goal.request.start_state.joint_state.name;
         }
+        if (goal.planning_options.plan_only && goal.request.group_name == "torso") {
+          result.planned_trajectory.joint_trajectory = torsoPlan();
+        }
         const bool isMotion = !isBlocked && !goal.planning_options.plan_only;
         m_hasMoved = m_hasMoved || isMotion;
         m_hasMovedAllAtOnce = m_hasMovedAllAtOnce ||
@@ -121,7 +124,8 @@ protected:
         (isMotion && !isDirect && goal.request.group_name.starts_with("arm_"));
       });
     serve<ExecuteTrajectory>(
-      "execute_trajectory", [](const auto &, auto & result) {
+      "execute_trajectory", [this](const auto & goal, auto & result) {
+        m_executedJoints = goal.trajectory.joint_trajectory.joint_names.size();
         result.error_code.val = MoveItErrorCodes::SUCCESS;
       });
     for (const std::string side : {"left", "right"}) {
@@ -153,7 +157,23 @@ protected:
     answer<moveit_msgs::srv::GetPlanningScene>("get_planning_scene", [](auto &) {});
     answer<moveit_msgs::srv::ApplyPlanningScene>(
       "apply_planning_scene", [](auto & response) {response.success = true;});
+    answer<moveit_msgs::srv::GetStateValidity>(
+      "check_state_validity", [this](auto & response) {response.valid = m_isWayFree;});
     answer<std_srvs::srv::Empty>("clear_octomap", [](auto &) {});
+  }
+
+  /// Up 30 cm in 12 s.
+  static trajectory_msgs::msg::JointTrajectory torsoPlan()
+  {
+    trajectory_msgs::msg::JointTrajectory plan;
+    plan.joint_names = {"torso_joint"};
+    plan.points.resize(3);
+    for (std::size_t i = 0; i < plan.points.size(); ++i) {
+      plan.points[i].positions = {0.15 * static_cast<double>(i)};
+      plan.points[i].velocities = {i == 1 ? 0.025 : 0.0};
+      plan.points[i].time_from_start.sec = static_cast<std::int32_t>(6 * i);
+    }
+    return plan;
   }
 
   void publishPosture()
@@ -291,6 +311,8 @@ protected:
   std::atomic<bool> m_hasMoved{false};
   std::atomic<bool> m_hasOpenedArm{false};
   std::atomic<bool> m_hasMovedAllAtOnce{false};
+  std::atomic<bool> m_isWayFree{true};  // of the arms along with the torso
+  std::atomic<std::size_t> m_executedJoints{0};
   std::atomic<double> m_fingerCommand{0.0};  // rad
   std::atomic<bool> m_isBlockedOnceOpen{false};
   std::string m_blockedArm;
@@ -409,8 +431,50 @@ TEST_F(PickTest, CarriesTheObjectWithoutTiltingIt)
   EXPECT_EQ(goTo("navigate").code, ManipulationOutcome::SUCCEEDED);
   EXPECT_FALSE(m_hasMovedAllAtOnce);
 
+  m_isWayFree = false;
   m_isDirectBlocked = true;  // better not to move than to look for another way
   EXPECT_EQ(goTo("carry").code, ManipulationOutcome::PLAN_FAILED);
+}
+
+TEST_F(PickTest, BringsTheArmsInWhileTheTorsoGoesUp)
+{
+  ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
+  m_executedJoints = 0;
+
+  EXPECT_EQ(goTo("carry").code, ManipulationOutcome::SUCCEEDED);
+  EXPECT_EQ(m_executedJoints, 13U);  // the torso and six of each arm
+
+  m_executedJoints = 0;
+  m_isWayFree = false;  // first the torso, and then the arms
+  EXPECT_EQ(goTo("carry").code, ManipulationOutcome::SUCCEEDED);
+  EXPECT_EQ(m_executedJoints, 0U);
+}
+
+TEST(AlongTorso, TheArmsWaitForTheTorsoAndGoStraight)
+{
+  moveit_msgs::msg::RobotTrajectory torso;
+  torso.joint_trajectory.joint_names = {"torso_joint"};
+  for (const double height : {0.0, 0.1, 0.2, 0.3}) {
+    auto & point = torso.joint_trajectory.points.emplace_back();
+    point.positions = {height};
+    point.velocities = {0.02};
+  }
+
+  const auto points = justina_manipulation::alongTorso(
+    torso, {{"arm_left_1_joint", 0.0}, {"arm_left_4_joint", 1.0}, {"torso_joint", 0.0}},
+    {{"arm_left_1_joint", -1.0}, {"arm_left_4_joint", 2.0}, {"torso_joint", 0.3}})
+    .joint_trajectory.points;
+
+  ASSERT_EQ(points.size(), 4U);
+  EXPECT_NEAR(points[1].positions[0], 0.0, 1e-9);  // the torso is at 10 cm
+  EXPECT_NEAR(points[1].velocities[0], 0.0, 1e-9);
+  EXPECT_NEAR(points[2].positions[0], -0.5, 1e-9);
+  EXPECT_NEAR(points[2].positions[1], 1.5, 1e-9);
+  EXPECT_NEAR(points[2].positions[2], 0.2, 1e-9);
+  EXPECT_NEAR(points[2].velocities[0], -0.15, 1e-9);
+  EXPECT_NEAR(points[2].velocities[2], 0.02, 1e-9);
+  EXPECT_NEAR(points[3].positions[0], -1.0, 1e-9);
+  EXPECT_NEAR(points[3].velocities[0], 0.0, 1e-9);
 }
 
 TEST_F(PickTest, LeavesTheArmOutUntilTheBaseGoesBack)

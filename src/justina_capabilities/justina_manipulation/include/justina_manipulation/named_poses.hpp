@@ -43,6 +43,7 @@ constexpr auto kBaseFrame = "base_footprint";
 
 /// The group of the poses that move the torso and both arms.
 constexpr auto kUpperBody = "upper_body";
+constexpr auto kTorsoJoint = "torso_joint";
 
 /// Joint name -> position, in metres for the torso and radians for the rest.
 using JointPositions = std::map<std::string, double>;

@@ -42,6 +42,7 @@ constexpr auto kTransformTimeout = 1s;
 constexpr auto kStillPeriod = 20ms;
 constexpr auto kStillTime = 100ms;  // MoveIt sees the joints a little later
 constexpr auto kStillTimeout = 1s;  // what the controllers take to settle
+constexpr double kFarForTheTorso{0.10};  // m: 4 s, enough for the arms to go slowly
 
 [[nodiscard]] double getPositive(
   const rclcpp_lifecycle::LifecycleNode & node, const std::string & name)
@@ -291,7 +292,7 @@ ManipulationOutcome ManipulationServer::moveToNamedPose(
   const bool isCarrying = std::ranges::any_of(
     kSides, [this](Side arm) {return m_allocator.held(arm).has_value();});
   auto outcome = isCarrying && target.group == kUpperBody ?
-    carryTo(request.name, target.positions.at(kTorsoJoint), shouldStop) :
+    carryTo(request.name, target, shouldStop) :
     m_arms->moveTo(target, shouldStop);
   if (isDone(outcome)) {
     // Pick or Place may have left a hand open where it could not fold.
@@ -305,12 +306,28 @@ ManipulationOutcome ManipulationServer::moveToNamedPose(
 }
 
 ManipulationOutcome ManipulationServer::carryTo(
-  const std::string & pose, double torso, const ShouldStop & shouldStop)
+  const std::string & pose, const JointTarget & target, const ShouldStop & shouldStop)
 {
+  const double torso = target.positions.at(kTorsoJoint);
+  const double torsoNow = m_joints->position(kTorsoJoint).value_or(torso);
+  auto outcome = makeOutcome(ManipulationOutcome::SUCCEEDED);
+  if (torso - torsoNow > kFarForTheTorso) {
+    JointPositions start;
+    for (const auto & [joint, position] : target.positions) {
+      start[joint] = m_joints->position(joint).value_or(position);
+    }
+    outcome = m_arms->moveWithTorso(start, target, shouldStop);
+    if (isDone(outcome) || outcome.code == ManipulationOutcome::PREEMPTED) {
+      return outcome;
+    }
+    RCLCPP_WARN(
+      get_logger(), "the torso goes before the arms: %s", outcome.message.c_str());
+    outcome = makeOutcome(ManipulationOutcome::SUCCEEDED);
+  }
+
   ArmMotions motions{*m_arms, *m_poses};
   // The arms move with the torso up: with it down they touch the base in carry.
-  const bool isTorsoFirst = torso > m_joints->position(kTorsoJoint).value_or(0.0);
-  auto outcome = makeOutcome(ManipulationOutcome::SUCCEEDED);
+  const bool isTorsoFirst = torso > torsoNow;
   if (isTorsoFirst) {
     outcome = motions.moveTorso(torso, shouldStop);
   }

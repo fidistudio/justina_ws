@@ -15,6 +15,7 @@
 #include "justina_manipulation/arm_controller.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -39,6 +40,8 @@ constexpr int kPlanAttempts{5};
 constexpr double kLineStep{0.01};          // m between the points of a straight motion
 constexpr double kMaxJointJump{0.5};       // rad between two of them
 constexpr double kWholeLine{0.99};         // of its length
+constexpr double kArmsClearBase{0.10};     // m of the torso, for the arms to begin to come in
+constexpr std::size_t kPointsToCheck{20};   // of a motion along with the torso
 
 /// The robot as it is now, but with those joints there.
 [[nodiscard]] moveit_msgs::msg::RobotState makeState(const JointPositions & joints)
@@ -50,6 +53,17 @@ constexpr double kWholeLine{0.99};         // of its length
     state.joint_state.position.push_back(position);
   }
   return state;
+}
+
+[[nodiscard]] JointPositions jointsOf(const RobotTrajectory & trajectory, std::size_t point)
+{
+  JointPositions joints;
+  const auto & names = trajectory.joint_trajectory.joint_names;
+  const auto & positions = trajectory.joint_trajectory.points.at(point).positions;
+  for (std::size_t i = 0; i < names.size(); ++i) {
+    joints[names[i]] = positions[i];
+  }
+  return joints;
 }
 
 [[nodiscard]] std::string groupOf(Side side)
@@ -122,15 +136,40 @@ RobotTrajectory reversed(RobotTrajectory trajectory)
   return trajectory;
 }
 
+RobotTrajectory alongTorso(
+  const RobotTrajectory & torso, const JointPositions & start, const JointPositions & end)
+{
+  RobotTrajectory trajectory;
+  trajectory.joint_trajectory.header = torso.joint_trajectory.header;
+  for (const auto & [joint, position] : end) {
+    trajectory.joint_trajectory.joint_names.push_back(joint);
+  }
+  const double low = torso.joint_trajectory.points.front().positions.front();
+  const double high = torso.joint_trajectory.points.back().positions.front();
+  const double first = std::max(low, kArmsClearBase);
+  for (const auto & from : torso.joint_trajectory.points) {
+    auto & point = trajectory.joint_trajectory.points.emplace_back();
+    point.time_from_start = from.time_from_start;
+    const double height = from.positions.front();
+    const double speed = from.velocities.front();
+    // From 0 to 1, starting and ending at rest.
+    const double way = std::clamp((height - first) / (high - first), 0.0, 1.0);
+    const double fraction = way * way * (3.0 - 2.0 * way);
+    const double fractionSpeed = 6.0 * way * (1.0 - way) * speed / (high - first);
+    for (const auto & [joint, position] : end) {
+      const bool isTorso = joint == kTorsoJoint;
+      point.positions.push_back(
+        isTorso ? height : std::lerp(start.at(joint), position, fraction));
+      point.velocities.push_back(
+        isTorso ? speed : (position - start.at(joint)) * fractionSpeed);
+    }
+  }
+  return trajectory;
+}
+
 JointPositions lastPoint(const RobotTrajectory & trajectory)
 {
-  JointPositions joints;
-  const auto & names = trajectory.joint_trajectory.joint_names;
-  const auto & positions = trajectory.joint_trajectory.points.back().positions;
-  for (std::size_t i = 0; i < names.size(); ++i) {
-    joints[names[i]] = positions[i];
-  }
-  return joints;
+  return jointsOf(trajectory, trajectory.joint_trajectory.points.size() - 1);
 }
 
 ArmController::ArmController(rclcpp_lifecycle::LifecycleNode & node, ArmConfig config)
@@ -142,7 +181,9 @@ ArmController::ArmController(rclcpp_lifecycle::LifecycleNode & node, ArmConfig c
       &node, "execute_trajectory", m_callbackGroup)},
   m_ik{node.create_client<GetPositionIK>("compute_ik", rclcpp::ServicesQoS{}, m_callbackGroup)},
   m_linePlanner{node.create_client<GetCartesianPath>(
-      "compute_cartesian_path", rclcpp::ServicesQoS{}, m_callbackGroup)}
+      "compute_cartesian_path", rclcpp::ServicesQoS{}, m_callbackGroup)},
+  m_validity{node.create_client<GetStateValidity>(
+      "check_state_validity", rclcpp::ServicesQoS{}, m_callbackGroup)}
 {
 }
 
@@ -161,6 +202,56 @@ ManipulationOutcome ArmController::moveDirectly(
   const JointTarget & target, const ShouldStop & shouldStop, double speed)
 {
   return move(makeDirectGoal(target, speed), shouldStop);
+}
+
+ManipulationOutcome ArmController::moveWithTorso(
+  const JointPositions & start, const JointTarget & target, const ShouldStop & shouldStop)
+{
+  // Pilz gives every joint of a group the limits of the slowest one, so with the torso
+  // the arms would take a minute. MoveIt times the torso and the arms follow it.
+  auto goal = makeGoal(
+    {.group = "torso", .positions = {{kTorsoJoint, target.positions.at(kTorsoJoint)}}}, 1.0);
+  goal.planning_options.plan_only = true;
+  const auto plan =
+    callAction(*m_moveGroup, goal, *m_clock, m_config.motionTimeout, shouldStop);
+  const auto outcome = outcomeOf(plan);
+  if (outcome.code != ManipulationOutcome::SUCCEEDED) {
+    return outcome;
+  }
+  const auto & torso = plan.result->planned_trajectory;
+  if (torso.joint_trajectory.points.size() < 2) {
+    return makeOutcome(ManipulationOutcome::PLAN_FAILED, "the torso is already there");
+  }
+
+  const auto trajectory = alongTorso(torso, start, target.positions);
+  const auto last = trajectory.joint_trajectory.points.size() - 1;
+  for (std::size_t i = 0; i <= kPointsToCheck; ++i) {
+    const auto contact =
+      findContact({target.group, jointsOf(trajectory, i * last / kPointsToCheck)});
+    if (contact) {
+      return makeOutcome(ManipulationOutcome::PLAN_FAILED, *contact);
+    }
+  }
+  return execute(trajectory, shouldStop);
+}
+
+std::optional<std::string> ArmController::findContact(const JointTarget & target)
+{
+  auto request = std::make_shared<GetStateValidity::Request>();
+  request->group_name = target.group;
+  request->robot_state = makeState(target.positions);
+  const auto response = callService(*m_validity, request, *m_clock);
+  if (!response) {
+    return "MoveIt does not answer";
+  }
+  if (response->valid) {
+    return std::nullopt;
+  }
+  if (response->contacts.empty()) {
+    return "the way is not valid";
+  }
+  const auto & contact = response->contacts.front();
+  return contact.contact_body_1 + " would touch " + contact.contact_body_2;
 }
 
 bool ArmController::canMove(

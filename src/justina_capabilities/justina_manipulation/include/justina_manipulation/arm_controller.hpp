@@ -31,6 +31,7 @@
 #include "moveit_msgs/msg/robot_trajectory.hpp"
 #include "moveit_msgs/srv/get_cartesian_path.hpp"
 #include "moveit_msgs/srv/get_position_ik.hpp"
+#include "moveit_msgs/srv/get_state_validity.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
 
 namespace justina_manipulation
@@ -76,6 +77,12 @@ public:
   [[nodiscard]] justina_interfaces::msg::ManipulationOutcome moveDirectly(
     const JointTarget & target, const ShouldStop & shouldStop, double speed = 1.0);
 
+  /// Takes the torso up to its place in `target` and meanwhile the arms, straight from
+  /// `start`, where they are now. They end with the torso, so it has to have a long way
+  /// to go. If something is in the way it fails without moving.
+  [[nodiscard]] justina_interfaces::msg::ManipulationOutcome moveWithTorso(
+    const JointPositions & start, const JointTarget & target, const ShouldStop & shouldStop);
+
   /// Whether there is a way with the robot at `start` (joints that it does not
   /// name are where they are now): the direct one, or any. Nothing moves.
   [[nodiscard]] bool canMove(
@@ -103,11 +110,14 @@ private:
   using ExecuteTrajectory = moveit_msgs::action::ExecuteTrajectory;
   using GetPositionIK = moveit_msgs::srv::GetPositionIK;
   using GetCartesianPath = moveit_msgs::srv::GetCartesianPath;
+  using GetStateValidity = moveit_msgs::srv::GetStateValidity;
 
   [[nodiscard]] MoveGroup::Goal makeGoal(const JointTarget & target, double speed) const;
   [[nodiscard]] MoveGroup::Goal makeDirectGoal(const JointTarget & target, double speed) const;
   [[nodiscard]] justina_interfaces::msg::ManipulationOutcome move(
     const MoveGroup::Goal & goal, const ShouldStop & shouldStop);
+  /// What would touch with those joints there, or std::nullopt if nothing does.
+  [[nodiscard]] std::optional<std::string> findContact(const JointTarget & target);
 
   ArmConfig m_config;
   rclcpp::Clock::SharedPtr m_clock;  // that of the simulation in Gazebo
@@ -117,11 +127,19 @@ private:
   rclcpp_action::Client<ExecuteTrajectory>::SharedPtr m_execute;
   rclcpp::Client<GetPositionIK>::SharedPtr m_ik;
   rclcpp::Client<GetCartesianPath>::SharedPtr m_linePlanner;
+  rclcpp::Client<GetStateValidity>::SharedPtr m_validity;
 };
 
 /// The same motion from its end to its beginning.
 [[nodiscard]] moveit_msgs::msg::RobotTrajectory reversed(
   moveit_msgs::msg::RobotTrajectory trajectory);
+
+/// A motion of the torso up with the rest of the joints of `end`, which go straight from
+/// `start`, all at the same fraction of their way: so what is level stays level. They
+/// wait until the torso is at 10 cm, because below that the arms touch the base.
+[[nodiscard]] moveit_msgs::msg::RobotTrajectory alongTorso(
+  const moveit_msgs::msg::RobotTrajectory & torso, const JointPositions & start,
+  const JointPositions & end);
 
 /// The joints at the end of a trajectory.
 [[nodiscard]] JointPositions lastPoint(const moveit_msgs::msg::RobotTrajectory & trajectory);
