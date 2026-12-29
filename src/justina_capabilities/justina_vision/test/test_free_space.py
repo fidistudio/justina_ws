@@ -26,12 +26,13 @@ FLOOR = box(0.0, 0.0, -0.1, 10.0, 10.0, 0.1)
 CAMERA = camera_at(0.0, 0.0, 1.4, 0.55)
 CAN = (0.07, 0.07, 0.12)
 RADIUS = 0.07
+MAX_RANGE = 4.0
 
 
 def cloud_of(boxes, camera=CAMERA, objects=()):
     """Return the cloud of a scene; the detector saw the boxes whose index is in objects."""
     depth, owner = render(boxes, camera)
-    return to_cloud(depth, INTRINSICS, camera, np.isin(owner, objects))
+    return to_cloud(depth, INTRINSICS, camera, np.isin(owner, objects), MAX_RANGE)
 
 
 def spots_on_table(boxes, target=(0.0, 0.0), clear_height=0.2, comfort=0.05, **kwargs):
@@ -67,7 +68,7 @@ def test_follows_a_surface_that_looks_tilted():
     # The robot believes its camera looks 2 degrees less down than it does.
     depth, owner = render([TABLE], CAMERA)
     believed = camera_at(0.0, 0.0, 1.4, 0.55 - math.radians(2.0))
-    cloud = to_cloud(depth, INTRINSICS, believed, np.zeros(depth.shape, bool))
+    cloud = to_cloud(depth, INTRINSICS, believed, np.zeros(depth.shape, bool), MAX_RANGE)
     plane = max(find_surfaces(cloud, 0.15, 1.8),
                 key=lambda plane: FreeArea(cloud, plane, 0.2).room(RADIUS))
     assert plane.a == pytest.approx(math.tan(math.radians(2.0)), abs=0.005)

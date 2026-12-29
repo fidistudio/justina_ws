@@ -213,11 +213,15 @@ Los del detector se aplican al configurar; \cod{once_attempts}, en el siguiente 
 \cod{margin_m} & 0.02 & Sobra alrededor del objeto \\
 \cod{default_footprint_m} & [0.08, 0.08, 0.20] & Tamaño si nadie lo dice \\
 \cod{max_candidates} & 5 & Cuántos lugares propone \\
+\cod{hand_room_m} & 0.10 & Prefiere lugares con este espacio alrededor, para la mano. Si no hay, acepta menos \\
+\cod{surface_heights_m} & [0.15, 1.8] & La superficie más baja y la más alta que busca \\
+\cod{seat_heights_m} & [0.25, 0.6] & Lo mismo, para un asiento \\
+\cod{seat_spacing_m} & 0.5 & Distancia entre dos lugares del mismo sillón \\
+\cod{max_range_m} & 4.0 & Más lejos, la profundidad tiene demasiado ruido \\
 \bottomrule
 \end{tabularx}
 
-El espacio extra que \emph{prefiere} para que quepa la mano, 10~cm, es la constante \cod{_ARM_ROOM}, al
-principio del archivo de esa Skill.
+Todos se aplican en el siguiente goal.
 
 \section{Cuando falla}
 

@@ -18,6 +18,7 @@
 #include <array>
 #include <chrono>
 #include <exception>
+#include <iterator>
 #include <stdexcept>
 #include <thread>
 #include <vector>
@@ -76,6 +77,48 @@ ManipulationServer::ManipulationServer(const rclcpp::NodeOptions & options)
   declare_parameter("velocity_scaling", 1.0);
   declare_parameter("motion_timeout_s", 40.0);
   declare_parameter("move_group_timeout_s", 30.0);
+
+  const ManipulationConfig defaults;
+  declare_parameter("close_route", defaults.closeRoute);
+  declare_parameter("open_route", defaults.openRoute);
+  declare_parameter("carry_speed", defaults.carrySpeed);
+  declare_parameter("approach_m", defaults.approach);
+  declare_parameter("lift_m", defaults.lift);
+  declare_parameter("drop_m", defaults.drop);
+  declare_parameter("grasp_tries", defaults.graspTries);
+  declare_parameter("closed_angle", defaults.closedAngle);
+  declare_parameter("max_width_m", defaults.grasp.maxWidth);
+  declare_parameter("finger_room_m", defaults.grasp.fingerRoom);
+  declare_parameter("tall_height_m", defaults.grasp.tallHeight);
+  declare_parameter("hold_height_m", defaults.grasp.holdHeight);
+}
+
+ManipulationConfig ManipulationServer::readConfig() const
+{
+  ManipulationConfig config{
+    .closeRoute = get_parameter("close_route").as_string_array(),
+    .openRoute = get_parameter("open_route").as_string_array(),
+    .carrySpeed = getPositive(*this, "carry_speed"),
+    .approach = getPositive(*this, "approach_m"),
+    .lift = getPositive(*this, "lift_m"),
+    .drop = getPositive(*this, "drop_m"),
+    .graspTries = static_cast<int>(get_parameter("grasp_tries").as_int()),
+    .closedAngle = getPositive(*this, "closed_angle"),
+    .grasp = {
+      .maxWidth = getPositive(*this, "max_width_m"),
+      .fingerRoom = getPositive(*this, "finger_room_m"),
+      .tallHeight = getPositive(*this, "tall_height_m"),
+      .holdHeight = getPositive(*this, "hold_height_m")}};
+  if (config.closeRoute.empty() || config.openRoute.empty()) {
+    throw std::invalid_argument{"close_route and open_route need at least one pose"};
+  }
+  if (config.carrySpeed > 1.0) {
+    throw std::invalid_argument{"carry_speed must be at most 1"};
+  }
+  if (config.graspTries < 1) {
+    throw std::invalid_argument{"grasp_tries must be at least 1"};
+  }
+  return config;
 }
 
 ManipulationServer::CallbackReturn ManipulationServer::on_configure(
@@ -83,8 +126,12 @@ ManipulationServer::CallbackReturn ManipulationServer::on_configure(
 {
   try {
     m_poses.emplace(get_parameter("poses_file").as_string());
+    m_config = readConfig();
+    std::vector<std::string> needed{kFoldedPose};
+    std::ranges::copy(m_config.closeRoute, std::back_inserter(needed));
+    std::ranges::copy(m_config.openRoute, std::back_inserter(needed));
     for (const Side side : kSides) {
-      for (const std::string pose : {"navigate", "raised", "over_edge", "carry"}) {
+      for (const std::string & pose : needed) {
         if (!m_poses->find(pose, side)) {
           throw std::runtime_error{"Pick and Place need the pose " + pose + " in poses.yaml"};
         }
@@ -102,8 +149,8 @@ ManipulationServer::CallbackReturn ManipulationServer::on_configure(
   }
   m_grippers = std::make_unique<GripperController>(*this);
   m_scene = std::make_unique<SceneEditor>(*this);
-  m_pick = std::make_unique<Pick>(*m_arms, *m_grippers, *m_scene, *m_poses);
-  m_place = std::make_unique<Place>(*m_arms, *m_grippers, *m_scene, *m_poses);
+  m_pick = std::make_unique<Pick>(*m_arms, *m_grippers, *m_scene, *m_poses, m_config);
+  m_place = std::make_unique<Place>(*m_arms, *m_grippers, *m_scene, *m_poses, m_config);
   m_joints = std::make_unique<JointReader>(*this);
   m_tfBuffer = std::make_unique<tf2_ros::Buffer>(get_clock());
   m_tfListener = std::make_unique<tf2_ros::TransformListener>(*m_tfBuffer);
@@ -325,7 +372,7 @@ ManipulationOutcome ManipulationServer::carryTo(
     outcome = makeOutcome(ManipulationOutcome::SUCCEEDED);
   }
 
-  ArmMotions motions{*m_arms, *m_poses};
+  ArmMotions motions{*m_arms, *m_poses, m_config};
   // The arms move with the torso up: with it down they touch the base in carry.
   const bool isTorsoFirst = torso > torsoNow;
   if (isTorsoFirst) {
@@ -340,11 +387,13 @@ ManipulationOutcome ManipulationServer::carryTo(
       continue;
     }
     outcome =
-      motions.goAlong({.poses = {pose}, .isDirect = true}, side, shouldStop, kCarrySpeed);
+      motions.goAlong(
+      {.poses = {pose}, .isDirect = true}, side, shouldStop, m_config.carrySpeed);
     if (outcome.code == ManipulationOutcome::PLAN_FAILED) {
       // Over a table, after a Pick that left the arm out.
       outcome = motions.goAlong(
-        {.poses = {kEdgePose, pose}, .isDirect = true}, side, shouldStop, kCarrySpeed);
+        {.poses = {m_config.closeRoute.back(), pose}, .isDirect = true}, side, shouldStop,
+        m_config.carrySpeed);
     }
   }
   return isTorsoFirst || !isDone(outcome) ? outcome : motions.moveTorso(torso, shouldStop);
@@ -475,7 +524,7 @@ void ManipulationServer::checkGrippers()
   for (const Side side : kSides) {
     const auto held = m_allocator.held(side);
     const auto angle = m_joints->position(fingerJoint(side));
-    if (held && angle && m_allocator.checkFingers(side, *angle)) {
+    if (held && angle && m_allocator.checkFingers(side, *angle, m_config.closedAngle)) {
       RCLCPP_WARN(
         get_logger(), "the %s gripper does not hold '%s' any more (fingers at %.2f rad)",
         toString(side).c_str(), held->id.c_str(), *angle);

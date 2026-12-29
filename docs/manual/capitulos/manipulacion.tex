@@ -132,8 +132,8 @@ prueba primero el pegado al cuerpo}:
   \draw[flecha, very thick] (e.east) -- (o.west);
   \draw[flecha, dashed] (n.east) -- (r.west);
   \draw[flecha, dashed] (r.east) -- (o.west);
-  \node[dato, above=0.12cm of c.north east] {1. pegada al cuerpo (kCloseRoute)};
-  \node[dato, below=0.08cm of r] {2. abierta (kOpenRoute)};
+  \node[dato, above=0.12cm of c.north east] {1. pegada al cuerpo (\texttt{close\_route})};
+  \node[dato, below=0.08cm of r] {2. abierta (\texttt{open\_route})};
 \end{tikzpicture}
 \end{center}
 
@@ -203,7 +203,7 @@ los brazos lo sigan en línea recta, todas sus articulaciones en la misma fracci
 \cod{/manipulation} es un nodo de C++ con ciclo de vida, en su propio proceso y sin GPU; casi siempre está \emph{hot}. Cada goal corre en un \textbf{hilo propio}
 (sección~\ref{sec:hilos}), así el código se lee como una receta, de arriba a abajo. Hace un goal a la vez, y a un segundo le contesta \cod{ARM_BUSY}.
 
-Al configurar lee \cod{poses.yaml} y revisa que estén \cod{navigate}, \cod{raised}, \cod{over_edge} y \cod{carry}. Al activar espera a \cod{move_group}, hasta 30~s.
+Al configurar lee \cod{poses.yaml} y revisa que estén \cod{navigate} y todas las poses de las dos rutas. Al activar espera a \cod{move_group}, hasta 30~s.
 
 \section{Cómo le muevo}
 
@@ -255,35 +255,37 @@ ros2 action send_goal /manipulation/move_to_named_pose \
 \end{lstlisting}
 
 \subsection{Agregar un punto a una ruta}
+\label{sec:punto-ruta}
 
-Las rutas son dos listas, en \archivo{src/justina_capabilities/justina_manipulation/src/pick.cpp}:
+Las rutas son dos listas de poses, en \archivo{src/justina_capabilities/justina_manipulation/config/manipulation.yaml}:
 
-\begin{lstlisting}[language=C++]
-const Route Pick::kCloseRoute{.poses = {kCarryPose, kEdgePose}, .isDirect = true};
-const Route Pick::kOpenRoute{.poses = {kRaisedPose}, .isDirect = false};
+\begin{lstlisting}[language=yaml]
+close_route: [carry, over_edge]
+open_route: [raised]
 \end{lstlisting}
 
-Para que la pegada pase por una pose nueva, \cod{high_edge}:
+Para que la pegada pase por una pose nueva, \cod{high_edge}, no hay que tocar C++:
 
 \begin{enumerate}
-  \item Escríbela en \cod{poses.yaml}, con los dos brazos y el torso.
-  \item Dale nombre en \cod{arm_motions.hpp}, junto a las otras: \cod{inline constexpr auto kHighPose = "high_edge";}
-  \item Agrégala a la lista, en orden: \texttt{\{kCarryPose, kHighPose, kEdgePose\}}.
-  \item Agrega su nombre a la revisión de \cod{on_configure}, en \cod{manipulation_server.cpp}. Así, si falta en el YAML, lo dice al arrancar y no a medio movimiento.
+  \item Escribe la pose en \cod{poses.yaml}, con los dos brazos y el torso.
+  \item Agrégala a la lista, en orden: \cod{[carry, high_edge, over_edge]}.
+  \item Compila \cod{justina_bringup} y \cod{justina_manipulation}, para que se instalen, y reinicia.
 \end{enumerate}
 
-\cod{Pick} usa la lista tanto para revisar como para moverse, así que no hay nada más que cambiar ahí. El regreso y \cod{Place} tienen sus propias listas: en \cod{carry()}, y al principio
-de \cod{place.cpp}.
+\cod{Pick} usa la lista para revisar, para ir y, al revés, para regresar. \cod{Place} usa siempre la pegada, así que el cambio le toca también. Si una pose no
+existe, el nodo no se configura y dice cuál falta.
+
+\begin{cuidado}
+  La primera pose de \cod{close_route} queda contra el cuerpo, y la última, sobre la orilla de la mesa: con ellas se calcula la altura del torso. Agrega puntos en medio. Entre uno y otro el
+  brazo va directo, así que las articulaciones 1, 4 y 6 también deben sumar 1.59.
+\end{cuidado}
 
 \subsection{Agregar una tercera ruta}
 
-Supongamos una ruta alta, pegada al cuerpo, que quieres probar cuando la primera no pasa y \emph{antes} de abrir el brazo:
+Esto sí es código, porque hay que decidir cuándo se intenta. Supongamos una ruta alta, pegada al cuerpo, que quieres probar cuando la primera no pasa y \emph{antes} de abrir el brazo:
 
-\textbf{1.} Haz los pasos 1, 2 y 4 de arriba, y declara la ruta junto a las otras dos (en \cod{pick.hpp} y en \cod{pick.cpp}):
-
-\begin{lstlisting}[language=C++]
-const Route Pick::kHighRoute{.poses = {kCarryPose, kHighPose}, .isDirect = true};
-\end{lstlisting}
+\textbf{1.} Escribe sus poses en \cod{poses.yaml}, y su lista, \cod{high_route}, en \cod{manipulation.yaml}. Agrégala a \cod{ManipulationConfig}, en
+\cod{manipulation_config.hpp}, y léela y revísala donde se leen las otras dos, en \cod{manipulation_server.cpp}.
 
 \needspace{20\baselineskip}
 \textbf{2.} Hoy \cod{run()} escoge una ruta al principio y la usa hasta el final. Pasa su contenido a una función \cod{tryRoute()} que reciba la ruta, y que \cod{run()} las recorra:
@@ -292,10 +294,10 @@ const Route Pick::kHighRoute{.poses = {kCarryPose, kHighPose}, .isDirect = true}
 ManipulationOutcome Pick::run(/* the same arguments */)
 {
   if (mayOpenArm) {
-    return tryRoute(kOpenRoute, /* the same arguments */);
+    return tryRoute(openRoute(m_config), /* the same arguments */);
   }
   ManipulationOutcome outcome;
-  for (const Route & route : {kCloseRoute, kHighRoute}) {  // best first
+  for (const Route & route : {closeRoute(m_config), highRoute(m_config)}) {  // best first
     outcome = tryRoute(route, /* the same arguments */);
     if (outcome.code != ManipulationOutcome::PLAN_FAILED) {
       break;  // done, or another route would not help
@@ -327,36 +329,47 @@ Debe mover \emph{un} grupo (el torso o un brazo) o los tres. Con dos, el nodo no
 
 \subsection{Velocidad y paciencia}
 
+Todo lo que sigue está en \cod{manipulation.yaml}, y se aplica al configurar:
+
 \begin{tabularx}{\linewidth}{@{}P{4.0cm}P{1.8cm}L@{}}
 \toprule
 \textbf{Parámetro} & \textbf{Hoy} & \textbf{Para qué} \\
 \midrule
 \cod{velocity_scaling} & 1.0 & Baja la velocidad de todo. 0.3 para probar algo nuevo \\
+\cod{carry_speed} & 0.4 & Con un objeto en la mano, qué parte de esa velocidad. Bájala si se resbala o se tira \\
 \cod{planning_time_s} & 2.0 & Cuánto piensa MoveIt, a lo más, en cada plan \\
 \cod{motion_timeout_s} & 40 & Cuánto espera a que termine un movimiento \\
 \bottomrule
 \end{tabularx}
 
-Están en \archivo{src/justina_capabilities/justina_manipulation/config/manipulation.yaml}. El límite de cada motor está en
-\archivo{src/justina_robot/justina_moveit_config/config/joint_limits.yaml}. Con un objeto en la mano, los brazos van al 40~\% (\cod{kCarrySpeed}), menos cuando
-siguen al torso: ahí él pone el paso. La altura desde la que lo siguen es \cod{kArmsClearBase}, en \cod{arm_controller.cpp}.
+El límite de cada motor está en \archivo{src/justina_robot/justina_moveit_config/config/joint_limits.yaml}. \cod{carry_speed} es de los brazos: el torso
+siempre es lento, y cuando los brazos lo siguen, él pone el paso.
 
-\subsection{Las medidas de la pinza y del agarre}
+\subsection{Cómo agarra y cómo suelta}
 
-\begin{tabularx}{\linewidth}{@{}P{4.4cm}P{1.8cm}L@{}}
+\begin{tabularx}{\linewidth}{@{}P{4.0cm}P{1.8cm}L@{}}
 \toprule
-\textbf{Constante} & \textbf{Hoy} & \textbf{Qué cambia} \\
+\textbf{Parámetro} & \textbf{Hoy} & \textbf{Qué cambia} \\
 \midrule
-\cod{kMaxWidth} & 12 cm & Lo más ancho que intenta \\
-\cod{kTallHeight} & 8 cm & Desde qué altura se toma de frente \\
-\cod{kHighestHold} & 7 cm & Qué tan arriba de la mesa lo agarra \\
-\cod{kDrop} & 5 mm & Desde qué altura suelta \\
-\cod{kApproach} & 7 cm & La línea recta final \\
-\cod{kLift} & 5 cm & Cuánto lo levanta \\
+\cod{approach_m} & 7 cm & La línea recta final \\
+\cod{lift_m} & 5 cm & Cuánto lo levanta el brazo, antes del torso \\
+\cod{drop_m} & 5 mm & Desde qué altura suelta \\
+\cod{grasp_tries} & 3 & Cuántos agarres intenta si al moverse algo estorba \\
+\cod{max_width_m} & 12 cm & Lo más ancho que intenta \\
+\cod{finger_room_m} & 2.5 cm & Cuánto abre de más, de cada lado \\
+\cod{tall_height_m} & 8 cm & Desde qué altura se toma de frente \\
+\cod{hold_height_m} & 7 cm & Qué tan arriba de la mesa lo agarra, a lo más \\
+\cod{closed_angle} & 0.05 rad & Con los dedos más cerrados que esto, no hay nada en la mano \\
 \bottomrule
 \end{tabularx}
 
-Las cuatro primeras están en \cod{grasp_planner.cpp}, y las otras dos en \cod{arm_motions.hpp}. Vienen de medir la pinza: cámbialas si cambia la pinza, no para arreglar un agarre.
+Los cinco últimos dependen de la pinza: revísalos si la cambias, y con la real. Las medidas de la pinza y del brazo se quedaron en el código, en \cod{grasp_planner.cpp} y
+\cod{arm_motions.cpp}, porque sólo cambian si cambia el robot.
+
+\subsection{Qué tan lejos pasa MoveIt de las cosas}
+
+Está en \archivo{src/justina_robot/justina_moveit_config/config/move_group.yaml}. \cod{default_robot_padding} (2~cm) es el margen alrededor del robot: más alto es más seguro, pero encuentra
+menos caminos. \cod{octomap_resolution} (2~cm) es el tamaño de los cubos con los que recuerda lo que vio la cámara.
 
 \section{Cuando falla}
 
@@ -373,7 +386,7 @@ En el log, \cod{Pick} dice qué brazo escogió y las dos alturas del torso. Si f
 \cod{the arm cannot get there close to the body} & Es normal: el árbol mirará al lado y abrirá el brazo \\
 \cod{the robot already touches something} & Una mano toca la mesa. En RViz, mira los cubos de MoveIt alrededor del brazo \\
 \cod{the torso goes before the arms: ...} & Algo estorbó para subir todo junto, y el mensaje dice qué. Tarda unos 4~s más, pero llega a la misma pose \\
-\cod{the gripper closed on nothing} & La caja estaba corrida, u objeto de menos de 3~cm. Mira la foto de DetectObjects \\
+\cod{the gripper closed on nothing} & La caja estaba corrida, u objeto de menos de 3~cm (\cod{closed_angle}). Mira la foto de DetectObjects \\
 \cod{no direct way to ...: looking for another} & Algo estorbó el regreso y OMPL buscó otro camino. El objeto pudo inclinarse \\
 \cod{move_group is not running} & MoveIt no arrancó, o tardó más de 30~s \\
 \cod{Goal rejected: poses.yaml has no pose} & La pose no existe para ese brazo, o no has compilado \cod{justina_bringup} \\
@@ -410,9 +423,10 @@ ros2 action send_goal /gripper_left_controller/gripper_cmd \
 \archivo{src/justina_robot/justina_bringup/config/poses.yaml} & Las poses \\
 \archivo{src/justina_behavior/justina_executive/trees/subtrees/pick_looking.xml} & El orden de las rutas \\
 \archivo{src/justina_behavior/justina_executive/trees/subtrees/put_down.xml} & Cómo se deja un objeto \\
-\archivo{src/justina_capabilities/justina_manipulation/config/manipulation.yaml} & Los parámetros \\
+\archivo{src/justina_capabilities/justina_manipulation/config/manipulation.yaml} & Las rutas, las velocidades y el agarre \\
+\archivo{src/justina_robot/justina_moveit_config/config/move_group.yaml} & El margen y la precisión de MoveIt \\
 \multicolumn{2}{@{}l}{\emph{Lo que se lee para entender}} \\
-\archivo{src/justina_capabilities/justina_manipulation/src/pick.cpp} & Las rutas y la receta de tomar \\
+\archivo{src/justina_capabilities/justina_manipulation/src/pick.cpp} & La receta de tomar \\
 \archivo{src/justina_capabilities/justina_manipulation/src/place.cpp} & La receta de dejar \\
 \archivo{src/justina_capabilities/justina_manipulation/src/grasp_planner.cpp} & De dónde agarrar \\
 \archivo{src/justina_capabilities/justina_manipulation/src/arm_motions.cpp} & Los movimientos que comparten \\

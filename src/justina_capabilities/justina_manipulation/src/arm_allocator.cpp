@@ -54,7 +54,7 @@ void ArmAllocator::release(Side side)
   m_held.erase(side);
 }
 
-bool ArmAllocator::checkFingers(Side side, double fingerAngle)
+bool ArmAllocator::checkFingers(Side side, double fingerAngle, double closedAngle)
 {
   const std::scoped_lock lock{m_mutex};
   const auto held = m_held.find(side);
@@ -63,7 +63,7 @@ bool ArmAllocator::checkFingers(Side side, double fingerAngle)
   }
   // They keep pressing, so they may close a bit more while it settles.
   auto & [object, doubts] = held->second;
-  if (fingerAngle > kClosedAngle && fingerAngle < object.fingerAngle + kMaxOpening) {
+  if (fingerAngle > closedAngle && fingerAngle < object.fingerAngle + kMaxOpening) {
     doubts = 0;
     return false;
   }

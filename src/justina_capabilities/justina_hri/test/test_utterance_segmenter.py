@@ -49,7 +49,7 @@ def run(segmenter, frames):
 
 def segmenter(min_silence_ms=100, max_utterance_s=10.0, detector=None):
     return UtteranceSegmenter(detector or ScriptedDetector(), SAMPLE_RATE, 0.5,
-                              min_silence_ms, max_utterance_s)
+                              min_silence_ms, max_utterance_s, min_speech_ms=120)
 
 
 def test_an_utterance_ends_after_the_silence():

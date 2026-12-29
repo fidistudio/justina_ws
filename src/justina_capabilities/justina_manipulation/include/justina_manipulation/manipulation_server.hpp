@@ -31,6 +31,7 @@
 #include "justina_manipulation/arm_controller.hpp"
 #include "justina_manipulation/gripper_controller.hpp"
 #include "justina_manipulation/joint_reader.hpp"
+#include "justina_manipulation/manipulation_config.hpp"
 #include "justina_manipulation/named_poses.hpp"
 #include "justina_manipulation/pick.hpp"
 #include "justina_manipulation/place.hpp"
@@ -98,6 +99,9 @@ private:
   [[nodiscard]] Outcome pick(const GoalHandle<PickAction> & goal, const ShouldStop & shouldStop);
   [[nodiscard]] Outcome place(const GoalHandle<PlaceAction> & goal, const ShouldStop & shouldStop);
 
+  /// Throws std::invalid_argument if a parameter makes no sense.
+  [[nodiscard]] ManipulationConfig readConfig() const;
+
   /// std::nullopt if the robot does not know where it is.
   [[nodiscard]] std::optional<Box> toBase(
     const geometry_msgs::msg::PoseStamped & pose, const geometry_msgs::msg::Vector3 & size) const;
@@ -115,6 +119,7 @@ private:
   std::atomic<bool> m_isBusy{false};
   ArmAllocator m_allocator;  // it outlives a cleanup: the grippers do not open
   std::optional<NamedPoses> m_poses;
+  ManipulationConfig m_config;
   std::unique_ptr<JointReader> m_joints;
   std::unique_ptr<tf2_ros::Buffer> m_tfBuffer;
   std::unique_ptr<tf2_ros::TransformListener> m_tfListener;

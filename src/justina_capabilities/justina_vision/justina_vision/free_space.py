@@ -29,7 +29,6 @@ _MIN_POINTS = 500  # of a surface; fewer are not worth a look
 _MIN_SPREAD = 0.03  # metres, of a surface across its short side; a shelf of 12 cm has it
 _MAX_SURFACES = 8
 _MAX_SLOPE = 0.09  # about 5 degrees: what the pose of the camera may be off
-_MAX_RANGE = 4.0  # metres; farther, the depth is too noisy
 _COMFORT = 0.05  # metres of extra room worth looking for
 _CROWDED_COST = 4.0  # metres of travel that a metre without that room costs
 _BACK_STEP = 0.05  # metres of height; each step of a back needs some points
@@ -68,14 +67,15 @@ class Cloud:
 
 
 def to_cloud(depth: np.ndarray, intrinsics: Intrinsics, map_from_camera: np.ndarray,
-             objects: np.ndarray) -> Cloud:
+             objects: np.ndarray, max_range: float) -> Cloud:
     """
     Take a depth image to the map.
 
     ``objects`` marks the pixels of the objects that the detector saw. Without
-    it, cutlery is as flat as the table and a glass is not there at all.
+    it, cutlery is as flat as the table and a glass is not there at all. Farther than
+    ``max_range`` metres the depth is too noisy.
     """
-    rows, columns = np.nonzero(np.isfinite(depth) & (depth > 0.0) & (depth < _MAX_RANGE))
+    rows, columns = np.nonzero(np.isfinite(depth) & (depth > 0.0) & (depth < max_range))
     z = depth[rows, columns]
     points = np.column_stack(((columns - intrinsics.cx) * z / intrinsics.fx,
                               (rows - intrinsics.cy) * z / intrinsics.fy, z))

@@ -124,7 +124,7 @@ def read_recordings(folder: Path, params: dict):
 def cut(samples: np.ndarray, detector: SileroVad, params: dict) -> Utterance | None:
     segmenter = UtteranceSegmenter(
         detector, SAMPLE_RATE, params['vad_threshold'], _MIN_SILENCE_MS,
-        params['max_utterance_s'])
+        params['max_utterance_s'], params['min_speech_ms'])
     # Silence at the end, for a recording stopped right after the last word.
     samples = np.concatenate([samples, np.zeros(2 * SAMPLE_RATE, np.int16)])
     for start in range(0, len(samples) - WINDOW_SAMPLES, WINDOW_SAMPLES):

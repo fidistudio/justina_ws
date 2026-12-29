@@ -1,8 +1,32 @@
 # Parameters of the Manipulation Skill (node /manipulation). poses_file comes
-# from the launch file: justina_bringup/config/poses.yaml.
+# from the launch file: justina_bringup/config/poses.yaml. The Skill reads them
+# when it configures.
 /manipulation:
   ros__parameters:
     planning_time_s: 2.0        # the most that MoveIt may think
     velocity_scaling: 1.0       # of the limits in justina_moveit_config/config/joint_limits.yaml
     motion_timeout_s: 40.0      # planning and moving; the torso alone takes 12 s
     move_group_timeout_s: 30.0  # for move_group to start, when the Skill activates
+
+    # With an object in the hand, so it does not slip: from 0 to 1, of the speed above.
+    carry_speed: 0.4
+
+    # Poses of poses.yaml from the folded arm (navigate) to the front of the object; the
+    # way back is the same in reverse. Pick tries one or the other as the tree says
+    # (may_open_arm), and Place always goes by the close one.
+    close_route: [carry, over_edge]  # straight from one to the next, against the body. The
+                                     # last one leaves the hand over the edge of the table
+    open_route: [raised]             # MoveIt looks for the way; the elbow opens some 25 cm
+
+    # Pick and Place.
+    approach_m: 0.07            # straight line of the hand to the object, and away from it
+    lift_m: 0.05                # what the arm lifts the object before the torso goes up
+    drop_m: 0.005               # height over the surface where the hand lets go
+    grasp_tries: 3              # grasps to try when the arm finds the way blocked
+
+    # Which grasps it proposes. They depend on the gripper.
+    max_width_m: 0.12           # of the object between the fingers; wider, it does not try
+    finger_room_m: 0.025        # between each finger and the object before closing
+    tall_height_m: 0.08         # what is higher is taken from the front; the rest, from above
+    hold_height_m: 0.07         # from the front, how far over the surface it holds, at most
+    closed_angle: 0.05          # rad of the fingers; with less, there is nothing in the hand

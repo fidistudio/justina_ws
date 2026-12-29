@@ -722,6 +722,9 @@ arm that touches something cannot plan. So `ApproachObject` arrives with both ar
 `carry`, 19 cm farther back. If Pick fails, `TakeObject` steps back 15 cm, stands in front
 of the object again and tries once more.
 
+The two routes, the speed with an object in the hand and the sizes that decide the grasp are
+in `justina_manipulation/config/manipulation.yaml`.
+
 The arms are short: from the front of a table they reach about 35 cm past its edge.
 Farther than that Pick answers `NO_IK`.
 
@@ -782,7 +785,8 @@ back 30 cm. The `carry_object` mission uses both, through `LeaveObject`
 
 `justina_moveit_config` has what MoveIt needs: the groups and the links that may touch
 (`justina.srdf`), the speed limits, the inverse kinematics (pick_ik) and the head
-camera (`sensors_3d.yaml`). After changing
+camera (`sensors_3d.yaml`). `move_group.yaml` has the margin around the robot and the
+tolerances of the motions. After changing
 the URDF, find again which links can touch (about a minute) and replace the last block of
 `justina.srdf` with the one of the new file:
 

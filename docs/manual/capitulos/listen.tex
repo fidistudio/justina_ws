@@ -421,7 +421,7 @@ El segmentador decide dónde empieza y dónde termina la frase:
     bajo que el de entrada se llama \emph{histéresis}, y evita cortar cuando la probabilidad oscila cerca
     de 0.5. Una pausa corta no cierra la frase.
   \item \textbf{También termina} al llegar a \cod{max_utterance_s}, aunque sigan hablando.
-  \item \textbf{Si hubo menos de 0.12~s de voz}, fue un golpe o un clic: lo descarta y sigue
+  \item \textbf{Si hubo menos voz que \cod{min_speech_ms}} (0.12~s), fue un golpe o un clic: lo descarta y sigue
     escuchando.
   \item \textbf{Del silencio anterior} guarda hasta un segundo, como muestra del ruido del lugar.
 \end{itemize}
@@ -474,7 +474,7 @@ el puntaje más alto y, si hay empate, el nombre más largo. Si el ganador no ll
 \end{tabularx}
 
 En \cod{YES_NO} no hay parecidos, sino una lista de palabras: \emph{yes, yeah, yep, correct, right,
-sure, affirmative} contra \emph{no, nope, wrong, incorrect, negative, not, isn't}. Si aparecen de las dos,
+sure, affirmative} contra \emph{no, nope, wrong, incorrect, negative, not, isn't}. Son \cod{yes_words} y \cod{no_words}, en \cod{hri.yaml}. Si aparecen de las dos,
 como en «not right», o de ninguna, como en «of course», la respuesta es \cod{NO_MATCH}. Es mejor
 volver a preguntar que tomar una duda como un sí.
 
@@ -505,10 +505,12 @@ La última columna dice cuándo se nota el cambio si lo haces con \cod{ros2 para
 \cod{match_threshold} & 0.75 & Más bajo: acepta nombres menos parecidos, y se equivoca más & configure \\
 \midrule
 \cod{vad_threshold} & 0.5 & Más alto si el ruido se toma por voz; más bajo si no oye a quien habla quedito & siguiente goal \\
+\cod{min_speech_ms} & 120 & Más alto si toma un golpe por voz; más bajo si no oye un «no» corto & siguiente goal \\
 \cod{min_silence_ms} & 700 & Más alto si corta a la gente; más bajo si tarda en reaccionar & siguiente goal \\
 \cod{max_utterance_s} & 15 & Frases más largas & siguiente goal \\
 \cod{default_timeout_s} & 8 & Espera cuando el goal dice 0 & siguiente goal \\
 \cod{denoise_strength} & 0.7 & Más alto en lugares ruidosos; más bajo si la voz suena metálica & siguiente goal \\
+\cod{yes_words}, \cod{no_words} & dos listas & Otras formas de decir sí o no. Entre comillas, o YAML lee \cod{no} como falso & siguiente goal \\
 \cod{ready_earcon} & \cod{true} & Apagar los dos tonos & siguiente goal \\
 \cod{earcon_volume} & 0.6 & Volumen de los tonos & siguiente goal \\
 \cod{post_speech_margin_ms} & 300 & Más alto si se oye a sí misma; más bajo si pierde el inicio de la respuesta & siguiente goal \\

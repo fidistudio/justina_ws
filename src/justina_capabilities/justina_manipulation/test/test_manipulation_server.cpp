@@ -255,6 +255,22 @@ TEST_F(ManipulationServerTest, StopsAMotionThatTakesTooLong)
   EXPECT_TRUE(m_wasCanceled);
 }
 
+TEST(ManipulationServerAlone, DoesNotStartWithWrongParameters)
+{
+  rclcpp::init(0, nullptr);
+  for (const rclcpp::Parameter & wrong : {
+    rclcpp::Parameter{"close_route", std::vector<std::string>{"carry", "no_such_pose"}},
+    rclcpp::Parameter{"open_route", std::vector<std::string>{}},
+    rclcpp::Parameter{"carry_speed", 1.5}, rclcpp::Parameter{"lift_m", -0.05},
+    rclcpp::Parameter{"grasp_tries", 0}})
+  {
+    justina_manipulation::ManipulationServer server{
+      rclcpp::NodeOptions{}.parameter_overrides({{"poses_file", POSES_FILE}, wrong})};
+    EXPECT_EQ(server.configure().id(), State::PRIMARY_STATE_UNCONFIGURED) << wrong.get_name();
+  }
+  rclcpp::shutdown();
+}
+
 TEST(ManipulationServerAlone, DoesNotStartWithoutPosesOrMoveGroup)
 {
   rclcpp::init(0, nullptr);

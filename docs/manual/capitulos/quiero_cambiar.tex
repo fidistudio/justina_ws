@@ -24,6 +24,7 @@ Para no repetir rutas largas, en la columna del centro van estos nombres cortos:
 \cod{gaze.yaml} & \archivo{src/justina_capabilities/justina_gaze/config/gaze.yaml} \\
 \cod{vision.yaml} & \archivo{src/justina_capabilities/justina_vision/config/vision.yaml} \\
 \cod{manipulation.yaml} & \archivo{src/justina_capabilities/justina_manipulation/config/manipulation.yaml} \\
+\cod{move_group.yaml} & \archivo{src/justina_robot/justina_moveit_config/config/move_group.yaml} \\
 \cod{poses.yaml} & \archivo{src/justina_robot/justina_bringup/config/poses.yaml} \\
 \end{longtable}
 
@@ -43,6 +44,8 @@ Que corra en la CPU & \cod{hri.yaml}: \cod{device: cpu} & \ref{cap:listen} \\
 Otro reconocedor & Una clase nueva, su nombre en \cod{setup.py}, y \cod{backend} en \cod{hri.yaml} & \ref{cap:listen} \\
 Que no me corte la frase & \cod{hri.yaml}: \cod{min_silence_ms}; o sólo en un árbol, el puerto de \cod{Listen} & \ref{cap:listen} \\
 Que espere más a que hablen & Puerto \cod{timeout_s} de \cod{Listen}, en el árbol & \ref{cap:listen} \\
+Que un golpe no le parezca voz & \cod{hri.yaml}: \cod{min_speech_ms} & \ref{cap:listen} \\
+Que entienda otra forma de decir sí o no & \cod{hri.yaml}: \cod{yes_words}, \cod{no_words} & \ref{cap:listen} \\
 Que entienda otro nombre para algo & \cod{arena}: \cod{aliases} & \ref{cap:conocimiento} \\
 \grupo{Hablar}
 Otra frase & \cod{phrases_en.yaml} & \ref{cap:say} \\
@@ -64,12 +67,17 @@ Hacia dónde descansa la cabeza & \cod{gaze.yaml}: \cod{idle_pose} & \ref{cap:ga
 Un objeto nuevo & \cod{arena}: \cod{objects}, y exporta el detector & \ref{cap:objetos} \\
 Que vea mejor un objeto & \cod{arena}: \cod{detector_phrase}, y exporta el detector & \ref{cap:objetos} \\
 Que no confunda a las personas & \cod{knowledge.yaml}: \cod{min_face_score} & \ref{cap:personas} \\
+Cuándo dice que alguien está de pie & \cod{vision.yaml}: \cod{standing_head_m} & \ref{cap:personas} \\
 Un gesto nuevo & Seis archivos; la lista está en el capítulo & \ref{cap:personas} \\
 \grupo{Tomar y dejar}
 Qué ruta intenta primero & \cod{trees/subtrees/pick_looking.xml}: \cod{may_open_arm} & \ref{cap:manipulacion} \\
-Por dónde pasa una ruta, o una ruta más & \archivo{src/justina_capabilities/justina_manipulation/src/pick.cpp} & \ref{cap:manipulacion} \\
+Por dónde pasa una ruta & \cod{manipulation.yaml}: \cod{close_route}, \cod{open_route}. Las poses, en \cod{poses.yaml} & \ref{cap:manipulacion} \\
 Cómo lleva los brazos & \cod{poses.yaml} & \ref{cap:manipulacion} \\
 Qué tan rápido mueve los brazos & \cod{manipulation.yaml}: \cod{velocity_scaling} & \ref{cap:manipulacion} \\
+Qué tan rápido, con algo en la mano & \cod{manipulation.yaml}: \cod{carry_speed} & \ref{cap:manipulacion} \\
+Cómo agarra: altura, ancho, cuánto abre & \cod{manipulation.yaml}: \cod{hold_height_m}, \cod{max_width_m}, \cod{finger_room_m} & \ref{cap:manipulacion} \\
+Que los brazos pasen más lejos de las cosas & \cod{move_group.yaml}: \cod{default_robot_padding} & \ref{cap:manipulacion} \\
+Cuánto espacio busca para dejar algo & \cod{vision.yaml}: \cod{margin_m}, \cod{hand_room_m} & \ref{cap:objetos} \\
 Dónde deja las cosas & \cod{arena}: \cod{surface} & \ref{cap:conocimiento} \\
 Dónde busca las cosas & \cod{arena}: \cod{usual_locations} & \ref{cap:conocimiento} \\
 \grupo{Decidir}

@@ -34,9 +34,7 @@ from rclpy.lifecycle import LifecycleNode, LifecycleState, TransitionCallbackRet
 
 FLOOR = 'floor_here'
 _FLOOR_HEIGHTS = (-0.1, 0.1)
-_SURFACE_HEIGHTS = (0.15, 1.8)
 _REACH_HEIGHT = 1.5  # metres free over a place on the floor, not to choose one under a table
-_ARM_ROOM = 0.10  # metres worth having around the object, for the hand to come and go
 _SHOULDER = 0.2  # metres from the middle of the robot to each arm
 _ON_SURFACE = 0.05  # metres that the bottom of an object may seem to sink in its surface
 _MAX_HIDDEN = 0.3  # and to float over it, if something hides its lower part
@@ -53,8 +51,6 @@ class Item:
 # A free seat has room for a small box, nothing over it and a back or an arm
 # beside it, which a low table does not have.
 _SEAT = Item(radius=0.14, height=0.5)
-_SEAT_HEIGHTS = (0.25, 0.6)  # from a low sofa to a stool
-_SEAT_SPACING = 0.5
 _BACK = {'height': 0.3, 'reach': 0.45}
 
 
@@ -70,6 +66,11 @@ class PerceivePlacementServer(LifecycleNode):
         self.declare_parameter('margin_m', 0.02)
         self.declare_parameter('max_candidates', 5)
         self.declare_parameter('default_footprint_m', [0.08, 0.08, 0.20])
+        self.declare_parameter('hand_room_m', 0.10)
+        self.declare_parameter('surface_heights_m', [0.15, 1.8])
+        self.declare_parameter('seat_heights_m', [0.25, 0.6])
+        self.declare_parameter('seat_spacing_m', 0.5)
+        self.declare_parameter('max_range_m', 4.0)
         self._source = source
         self._detector = detector
         self._view = view
@@ -173,16 +174,17 @@ class PerceivePlacementServer(LifecycleNode):
         objects = np.zeros(frame.depth.shape, bool)
         for segment in segments:
             objects |= segment.mask
-        cloud = to_cloud(frame.depth, frame.intrinsics, map_from_camera, objects)
+        cloud = to_cloud(frame.depth, frame.intrinsics, map_from_camera, objects,
+                         self._param('max_range_m'))
         camera = map_from_camera[:2, 3]
 
         if goal.mode == goal.FREE_SEAT:
             item = _SEAT
-            planes = find_surfaces(cloud, *_SEAT_HEIGHTS)
+            planes = find_surfaces(cloud, *self._param('seat_heights_m'))
             spots = self._free_seats(cloud, planes, camera)
         else:
             item = self._item(goal)
-            heights = _SURFACE_HEIGHTS
+            heights = self._param('surface_heights_m')
             if goal.location_id == FLOOR:
                 heights = _FLOOR_HEIGHTS
                 item = replace(item, height=_REACH_HEIGHT)
@@ -217,7 +219,7 @@ class PerceivePlacementServer(LifecycleNode):
             return []
         largest = max(areas, key=lambda area: area.room(item.radius))
         return largest.spots(item.radius, target, 2 * item.radius, self._param('max_candidates'),
-                             comfort=_ARM_ROOM)
+                             comfort=self._param('hand_room_m'))
 
     def _beside(self, cloud: Cloud, planes: Sequence[Plane], item: Item,
                 neighbors: Sequence[Box3D]) -> list[Spot]:
@@ -240,8 +242,9 @@ class PerceivePlacementServer(LifecycleNode):
         spots = []
         for plane in planes:
             area = FreeArea(cloud, plane, _SEAT.height)
-            spots += [spot for spot in area.spots(_SEAT.radius, camera, _SEAT_SPACING,
-                                                  self._param('max_candidates'))
+            spots += [spot for spot in area.spots(
+                          _SEAT.radius, camera, self._param('seat_spacing_m'),
+                          self._param('max_candidates'))
                       if area.has_back(spot, **_BACK)]
         spots.sort(key=lambda spot: spot.cost)
         return spots[:self._param('max_candidates')]

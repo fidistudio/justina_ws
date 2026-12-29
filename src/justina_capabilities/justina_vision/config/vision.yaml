@@ -29,6 +29,8 @@
     max_rate_hz: 15.0         # /perception/people; slower on the CPU
     forget_s: 3.0             # somebody who comes back later gets a new track_id
     default_timeout_s: 5.0    # when the goal has no timeout_s
+    low_head_m: 0.9           # with the head lower than this, nobody is standing nor sitting
+    standing_head_m: 1.45     # with the head higher, standing; in between, the thighs tell
     face_backend: opencv      # justina_vision.face_recognizers entry point
     min_face_score: 0.6       # from 0 to 1; below it, it is not a face
     min_face_px: 28           # width; smaller (farther than about 3 m), it is a guess
@@ -42,3 +44,8 @@
     margin_m: 0.02            # room to leave around the object and over it
     max_candidates: 5
     default_footprint_m: [0.08, 0.08, 0.20]  # a can or a bottle, if the goal has no footprint
+    hand_room_m: 0.10         # better a place with this much room around, for the hand; not a must
+    surface_heights_m: [0.15, 1.8]  # over the floor, the lowest and the highest surface
+    seat_heights_m: [0.25, 0.6]     # from a low sofa to a stool
+    seat_spacing_m: 0.5       # between two places of the same sofa
+    max_range_m: 4.0          # farther, the depth is too noisy

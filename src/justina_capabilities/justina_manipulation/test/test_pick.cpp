@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <atomic>
@@ -36,6 +37,7 @@ using justina_interfaces::msg::ManipulationOutcome;
 using moveit_msgs::action::ExecuteTrajectory;
 using moveit_msgs::action::MoveGroup;
 using moveit_msgs::msg::MoveItErrorCodes;
+using testing::ElementsAre;
 using MoveToNamedPose = justina_interfaces::action::MoveToNamedPose;
 using Pick = justina_interfaces::action::Pick;
 using Place = justina_interfaces::action::Place;
@@ -118,6 +120,13 @@ protected:
         }
         const bool isMotion = !isBlocked && !goal.planning_options.plan_only;
         m_hasMoved = m_hasMoved || isMotion;
+        // Only the poses: the target in front of the object has no joints here.
+        const auto & joints = goal.request.goal_constraints.front().joint_constraints;
+        if (isMotion && isDirect && goal.request.group_name == "arm_left" && !joints.empty()) {
+          const std::scoped_lock lock{m_mutex};
+          m_shoulders.push_back(joints.front().position);
+          m_speeds.push_back(goal.request.max_velocity_scaling_factor);
+        }
         m_hasMovedAllAtOnce = m_hasMovedAllAtOnce ||
         (isMotion && goal.request.group_name == "upper_body");
         m_hasOpenedArm = m_hasOpenedArm ||
@@ -304,6 +313,8 @@ protected:
   std::vector<rclcpp::ServiceBase::SharedPtr> m_services;
   std::mutex m_mutex;
   std::deque<double> m_stops{kAroundACan};
+  std::vector<double> m_shoulders;  // rad, of the poses where the left arm went directly
+  std::vector<double> m_speeds;     // and how fast
   std::atomic<double> m_leftFinger{0.0};
   std::atomic<bool> m_isInReach{true};
   std::atomic<int> m_blockedMotions{0};
@@ -359,6 +370,25 @@ TEST_F(PickTest, NoticesThatTheObjectSlipped)
 
   setStops({kAroundACan});
   EXPECT_EQ(pick(Arm::LEFT).code, ManipulationOutcome::SUCCEEDED);  // the arm is free
+}
+
+TEST_F(PickTest, GoesAndComesBackByTheRouteOfTheParameters)
+{
+  m_manipulation->deactivate();
+  m_manipulation->cleanup();
+  m_manipulation->set_parameters(
+    {{"close_route", std::vector<std::string>{"carry", "raised", "over_edge"}},
+      {"carry_speed", 0.25}});
+  m_manipulation->configure();
+  m_manipulation->activate();
+  ASSERT_TRUE(m_client->wait_for_action_server(5s));
+
+  ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
+
+  const std::scoped_lock lock{m_mutex};
+  // carry, raised and over_edge, and back with the object.
+  EXPECT_THAT(m_shoulders, ElementsAre(-1.1, -0.4, 0.04, 0.04, -0.4, -1.1));
+  EXPECT_THAT(m_speeds, ElementsAre(1.0, 1.0, 1.0, 0.25, 0.25, 0.25));
 }
 
 TEST_F(PickTest, TriesAnotherGraspWhenTheWayIsBlocked)

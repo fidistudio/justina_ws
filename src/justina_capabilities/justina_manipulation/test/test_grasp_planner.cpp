@@ -81,6 +81,16 @@ TEST(GraspPlanner, HasNoGraspForWhatDoesNotFit)
   EXPECT_TRUE(planGrasps(onTheTable({0.3, 0.3, 0.3}), kShoulder).empty());
 }
 
+TEST(GraspPlanner, FollowsTheConfiguration)
+{
+  const Box can = onTheTable({0.065, 0.065, 0.12});
+  EXPECT_TRUE(planGrasps(can, kShoulder, {.maxWidth = 0.05}).empty());
+  EXPECT_TRUE(isFromAbove(planGrasps(can, kShoulder, {.tallHeight = 0.15}).front()));
+  EXPECT_GT(
+    planGrasps(can, kShoulder, {.fingerRoom = 0.04}).front().opening,
+    planGrasps(can, kShoulder).front().opening);
+}
+
 TEST(GraspPlanner, MakesRightHandedFramesOverTheTable)
 {
   for (const auto & grasp : planGrasps(onTheTable({0.08, 0.08, 0.09}), kShoulder)) {
@@ -97,7 +107,7 @@ TEST(GraspPlanner, LeavesUprightWhatItTook)
     const Vector3d spot{0.45, 0.3, 0.70};
     for (const Grasp & grasp : planGrasps(box, kShoulder)) {
       const Box held{grasp.frame.inverse() * box.pose, box.size};
-      const auto placements = planPlacements(held, grasp.opening, spot, kShoulder);
+      const auto placements = planPlacements(held, grasp.opening, spot, kShoulder, 0.005);
 
       ASSERT_FALSE(placements.empty());
       for (const Grasp & placement : placements) {

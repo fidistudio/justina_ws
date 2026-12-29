@@ -33,20 +33,15 @@ using moveit_msgs::msg::RobotTrajectory;
 
 const rclcpp::Logger kLogger{rclcpp::get_logger("pick")};
 
-constexpr int kMaxTries{3};
 constexpr double kMinClosing{0.05};  // rad that the fingers close, at least, if they work
 
 }  // namespace
 
-// Close to the body, the way back in reverse: up behind the edge of the table and
-// then over it.
-const Route Pick::kCloseRoute{.poses = {kCarryPose, kEdgePose}, .isDirect = true};
-// The arm opens to the side, up to 25 cm out of the body.
-const Route Pick::kOpenRoute{.poses = {kRaisedPose}, .isDirect = false};
-
 Pick::Pick(
-  ArmController & arms, GripperController & grippers, SceneEditor & scene, NamedPoses poses)
-: m_arms{arms}, m_grippers{grippers}, m_scene{scene}, m_motions{arms, std::move(poses)}
+  ArmController & arms, GripperController & grippers, SceneEditor & scene, NamedPoses poses,
+  ManipulationConfig config)
+: m_arms{arms}, m_grippers{grippers}, m_scene{scene}, m_config{std::move(config)},
+  m_motions{arms, std::move(poses), m_config}
 {
 }
 
@@ -58,7 +53,7 @@ ManipulationOutcome Pick::run(
   if (sides.empty()) {
     return makeOutcome(ManipulationOutcome::ARM_BUSY, "the arm already holds something");
   }
-  const Route route = mayOpenArm ? kOpenRoute : kCloseRoute;
+  const Route route = mayOpenArm ? openRoute(m_config) : closeRoute(m_config);
   auto outcome = makeOutcome(
     ManipulationOutcome::NO_IK, "no free arm can hold the object from where the robot is");
   const double surface = object.pose.translation().z() - 0.5 * object.size.z();
@@ -107,7 +102,7 @@ ManipulationOutcome Pick::run(
     // MoveIt may not find the way to a grasp that looked good: try another one.
     const bool isWayBlocked = outcome.code == ManipulationOutcome::PLAN_FAILED ||
       outcome.code == ManipulationOutcome::COLLISION;
-    if (isHeld || !isWayBlocked || ++tries == kMaxTries) {
+    if (isHeld || !isWayBlocked || ++tries == m_config.graspTries) {
       break;
     }
     RCLCPP_WARN(kLogger, "%s: trying another grasp", outcome.message.c_str());
@@ -117,14 +112,14 @@ ManipulationOutcome Pick::run(
 }
 
 std::vector<Pick::Candidate> Pick::listCandidates(
-  const Box & object, const std::vector<Side> & sides, const RobotPosture & posture)
+  const Box & object, const std::vector<Side> & sides, const RobotPosture & posture) const
 {
   std::vector<Candidate> candidates;
   for (const double torso : torsoHeights(posture, object.pose.translation().z())) {
     for (const Side side : sides) {
       Eigen::Vector3d shoulder = posture.shoulders.at(side);
       shoulder.z() += torso - posture.torso;
-      for (const Grasp & grasp : planGrasps(object, shoulder)) {
+      for (const Grasp & grasp : planGrasps(object, shoulder, m_config.grasp)) {
         if (isInReach(grasp, shoulder)) {
           candidates.push_back({side, torso, grasp});
         }
@@ -148,14 +143,14 @@ std::optional<RobotTrajectory> Pick::findLine(
     return std::nullopt;
   }
   (*joints)[kTorsoJoint] = torso;
-  const bool canTorsoLift = torso + kLift <= kHighestTorso;
+  const bool canTorsoLift = torso + m_config.lift <= kHighestTorso;
   if (!canTorsoLift && !m_arms.planLine(
-      side, *joints, movedBy(grasp.frame, kLift * Eigen::Vector3d::UnitZ()), false))
+      side, *joints, movedBy(grasp.frame, m_config.lift * Eigen::Vector3d::UnitZ()), false))
   {
     return std::nullopt;
   }
   return m_arms.planLine(
-    side, *joints, movedBy(grasp.frame, -kApproach * grasp.approach), true);
+    side, *joints, movedBy(grasp.frame, -m_config.approach * grasp.approach), true);
 }
 
 bool Pick::canGoInFront(
@@ -195,7 +190,7 @@ ManipulationOutcome Pick::grasp(
       outcome = makeOutcome(ManipulationOutcome::PREEMPTED, "canceled");
     } else if (!angle || *angle > plan.grasp.opening - kMinClosing) {
       outcome = makeOutcome(ManipulationOutcome::GRASP_FAILED, "the gripper does not close");
-    } else if (*angle < kClosedAngle) {
+    } else if (*angle < m_config.closedAngle) {
       outcome = makeOutcome(ManipulationOutcome::GRASP_FAILED, "the gripper closed on nothing");
     } else {
       // Before it moves, or Nav2 would see an obstacle on its way to the body.
@@ -257,7 +252,7 @@ ManipulationOutcome Pick::carry(
   std::ignore = m_scene.attach(plan.side, plan.object);
   // First with the arm, which is fast, and then with the torso, which gives the
   // arm room to fold. If one of them cannot, the other may be enough.
-  const auto lifted = movedBy(plan.grasp.frame, kLift * Eigen::Vector3d::UnitZ());
+  const auto lifted = movedBy(plan.grasp.frame, m_config.lift * Eigen::Vector3d::UnitZ());
   auto outcome = m_motions.moveLine(plan.side, lifted, shouldStop);
   if (outcome.code != ManipulationOutcome::PREEMPTED) {
     outcome = m_motions.moveTorso(plan.torsoAbove, shouldStop);
@@ -283,7 +278,7 @@ ManipulationOutcome Pick::carry(
     m_scene.remove(plan.side);
   }
   outcome = isLifted ?
-    m_motions.carryThrough({kEdgePose, kCarryPose}, plan.side, shouldStop) :
+    m_motions.carryThrough(reversed(closeRoute(m_config)).poses, plan.side, shouldStop) :
     m_motions.fold(plan.side, shouldStop);
   if (outcome.code == ManipulationOutcome::PREEMPTED) {
     return outcome;
@@ -303,14 +298,14 @@ bool Pick::checkGrasp(Side side, const ShouldStop & shouldStop)
 {
   // Closing again does not move the fingers unless the object is gone.
   const auto angle = m_grippers.close(side, shouldStop);
-  return !angle || *angle > kClosedAngle;
+  return !angle || *angle > m_config.closedAngle;
 }
 
 void Pick::goBack(const Plan & plan, const ShouldStop & shouldStop)
 {
   std::ignore = m_grippers.open(plan.side, plan.grasp.opening, shouldStop);
   const Eigen::Vector3d away =
-    kLift * Eigen::Vector3d::UnitZ() - kApproach * plan.grasp.approach;
+    m_config.lift * Eigen::Vector3d::UnitZ() - m_config.approach * plan.grasp.approach;
   std::ignore = m_motions.moveLine(plan.side, movedBy(plan.grasp.frame, away), shouldStop);
   std::ignore = m_motions.moveTorso(plan.torsoAbove, shouldStop);
   std::ignore = m_scene.allowContact(plan.side, false);
