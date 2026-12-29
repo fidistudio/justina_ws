@@ -6,7 +6,7 @@
 PerceivePeople dice quién está enfrente, dónde, en qué postura y qué gesto hace. También aprende una cara y la reconoce después.
 
 \begin{itemize}
-  \item No sigue a nadie. Publica dónde está cada persona, y Gaze la mira.
+  \item No sigue a nadie. Publica dónde está cada persona; Gaze la mira y FollowPerson va detrás de ella (capítulo~\ref{cap:navegacion}).
   \item No guarda las caras. Las convierte en números y se las da a la base de conocimientos.
   \item No describe a una persona con palabras, ni busca sus manos: son los modos \cod{DESCRIBE} y \cod{HANDS}, que faltan.
 \end{itemize}
@@ -38,7 +38,7 @@ Esta Skill es especial, porque contesta de dos formas:
 \midrule
 Cuándo & Todo el tiempo, mientras esté Active & Cuando alguien pregunta \\
 Para qué & Seguir a alguien & Encontrar, aprender o reconocer \\
-Quién lo usa & Gaze & Los árboles \\
+Quién lo usa & Gaze y FollowPerson & Los árboles \\
 \bottomrule
 \end{tabularx}
 

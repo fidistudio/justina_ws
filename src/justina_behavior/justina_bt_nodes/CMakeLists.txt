@@ -23,11 +23,14 @@ add_library(${PROJECT_NAME} SHARED
   src/detect_objects_action.cpp
   src/face_object.cpp
   src/face_point.cpp
+  src/follow_behind_action.cpp
   src/gaze_action.cpp
   src/get_robot_pose.cpp
   src/get_search_plan.cpp
+  src/has_word.cpp
   src/interpret_action.cpp
   src/is_holding.cpp
+  src/is_near.cpp
   src/listen_action.cpp
   src/move_to_named_pose_action.cpp
   src/navigate_to_action.cpp

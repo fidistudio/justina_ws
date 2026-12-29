@@ -38,6 +38,10 @@ install(TARGETS cmd_vel_watchdog_component
   RUNTIME DESTINATION bin
 )
 install(DIRECTORY config launch DESTINATION share/${PROJECT_NAME})
+install(PROGRAMS scripts/person_walker.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME person_walker
+)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

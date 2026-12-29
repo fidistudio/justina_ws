@@ -83,7 +83,7 @@ controller_server:
     min_theta_velocity_threshold: 0.001
     failure_tolerance: 0.3
     progress_checker_plugins: ["progress_checker"]
-    goal_checker_plugins: ["general_goal_checker"]
+    goal_checker_plugins: ["general_goal_checker", "follow_goal_checker"]
     controller_plugins: ["FollowPath"]
     path_handler_plugins: ["PathHandler"]
     speed_limit_topic: "/speed_limit" # stability_guard
@@ -96,6 +96,12 @@ controller_server:
       stateful: true
       xy_goal_tolerance: 0.05 # the arms are short: 8 cm farther from a table they do not reach
       yaw_goal_tolerance: 0.15
+      path_length_tolerance: 1.0
+    follow_goal_checker: # of follow_person.xml: a place behind somebody does not need to be exact
+      plugin: "nav2_controller::SimpleGoalChecker"
+      stateful: true
+      xy_goal_tolerance: 0.2
+      yaw_goal_tolerance: 0.25
       path_length_tolerance: 1.0
     PathHandler:
       plugin: "nav2_controller::FeasiblePathHandler"
@@ -279,7 +285,7 @@ local_costmap:
 global_costmap:
   global_costmap:
     ros__parameters:
-      update_frequency: 1.0
+      update_frequency: 3.0 # FollowPerson plans twice per second, on a fresh costmap
       publish_frequency: 1.0
       global_frame: map
       robot_base_frame: base_footprint
@@ -441,3 +447,14 @@ stability_guard:
 camera_guard:
   ros__parameters:
     cloud_timeout: 7.0 # s
+
+# follow_person (justina_navigation): the FollowPerson Skill.
+follow_person:
+  ros__parameters:
+    follow_tree: $(find-pkg-share justina_navigation)/behavior_trees/follow_person.xml
+    follow_distance: 1.0 # m to the person, when the goal says 0
+    goal_update_distance: 0.2 # m and rad that the place behind the person has to
+    goal_update_angle: 0.35 # change before Nav2 gets a new goal
+    out_of_sight_s: 1.5 # then it goes to where the person was
+    reacquire_radius: 3.0 # m from there, at most; farther away it is somebody else
+    lost_timeout_s: 8.0 # s that it waits there, when the goal says 0

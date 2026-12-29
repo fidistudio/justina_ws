@@ -11,8 +11,9 @@ uint8 code
 geometry_msgs/PoseStamped last_person_pose
 ---
 uint8 TRACKING=0
-uint8 REACQUIRING=1
-uint8 SEARCHING=2
+uint8 REACQUIRING=1                  # out of sight: going to where the person was
+uint8 SEARCHING=2                    # already there: somebody has to move the head
 
+string person_id                     # who it follows now, for Gaze; a track may change its number
 float32 distance_to_person
 uint8 state

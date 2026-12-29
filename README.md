@@ -694,6 +694,38 @@ ros2 action send_goal --feedback /gaze justina_interfaces/action/Gaze \
     "{mode: 1, point: {header: {frame_id: base_footprint}, point: {x: 1.0, y: 1.0, z: 0.8}}}"
 ```
 
+## FollowPerson
+
+`/navigation/follow_person` drives 1 m behind a person until it is canceled or loses the
+person. It takes who from `/perception/people`, so PerceivePeople must be active, and drives
+with Nav2: each time the person walks 20 cm it sends the goal again and Nav2 goes on without
+stopping. The goal is on the way that the person walked, which goes around the corners and
+through the doors. The camera marks the person in the costmaps, so the Skill also clears them
+where the person has already passed.
+
+Out of sight it goes to where the person was last, waits there `lost_timeout_s` and ends with
+`LOST`. A person that comes back near there with another `track_id` counts as the same one,
+unless both were seen together before.
+
+The Skill does not move the head. The `Follow` subtree does: it follows the person with
+`Gaze`, looks from side to side while the person is out of sight, and listens until somebody
+says "stop". If the Skill loses the person, she asks the person to come back, twice at most.
+The `FollowPerson` Task adds who to follow, where to find that person, and where to stop.
+
+To try it in Gazebo, put a person that walks along `justina_gazebo/config/person_routes.yaml`,
+once around the lab:
+
+```bash
+ros2 launch justina_gazebo person.launch.py speed:=0.4   # m/s
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: follow_person}"
+ros2 service call /person/walk std_srvs/srv/Trigger      # when she says that she is ready
+```
+
+The robot drives at 0.4 m/s at most and people walk at about 1 m/s: she falls behind
+somebody who does not wait for her, and catches up when they stop. That limit is for the
+tip-over tests to raise (see the speeds in `nav2.yaml`).
+
 ## Manipulation
 
 Manipulation (`/manipulation`, C++) is the only node that moves the arms, the grippers
@@ -896,6 +928,9 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan` and `RunP
 | `Place placements arm` | leaves what a gripper holds in one of the `candidates` of `PerceivePlacement`, with the Manipulation Skill; outputs `arm_used`, `code` |
 | `IsHolding object` | succeeds if a gripper holds the object; outputs `arm_used` |
 | `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm, or of `arm_used`, and with `distance` (m) until the object is that far ahead; outputs `pose`, and `beside`, a point next to the object on the side of that arm, for `Gaze` |
+| `FollowBehind person_id follow_distance` | calls the FollowPerson Skill, until it is halted; outputs `following`, who it follows now, and `is_in_sight`; fails if it loses the person |
+| `IsNear pose place distance` | succeeds if the two poses are less than `distance` (m) apart |
+| `HasWord text words` | succeeds if one of the words, split by `;`, is in what `Listen` heard |
 | `GetRobotPose` | outputs in `pose` where the robot is, for example to come back |
 | `WaitForCall` | waits until somebody calls her, on `/hri/attention` |
 | `WaitForDoor distance timeout_s` | waits until the laser sees nothing wide closer than `distance` (m) in front of the robot |
@@ -1046,10 +1081,10 @@ repository is mounted at `/justina_ws`. Rebuild the image after changing a
 Packages that Lyrical does not release yet (today only BehaviorTree.ROS2)
 are listed, pinned, in `docker/underlay.repos`. The image builds them into an
 underlay, `/opt/justina/underlay`, that every shell sources before the
-workspace. `docker/behaviortree_ros2.patch` fixes a BehaviorTree.ROS2 bug: a
-reused tree whose action node is halted before its new goal is accepted
-cancels the previous run's goal and throws "Goal handle is not known to this
-client". To do the same on a host without Docker:
+workspace. `docker/behaviortree_ros2.patch` fixes a BehaviorTree.ROS2 bug: an
+action node that is halted before its new goal is accepted, or just after its
+goal ended, cancels a goal that is over and throws "Goal handle is not known
+to this client", which ends the executive. To do the same on a host without Docker:
 
 ```bash
 docker/build_underlay.sh ~/justina_underlay
