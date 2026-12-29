@@ -38,6 +38,7 @@ COPY src/justina_robot/justina_bringup/package.xml src/justina_bringup/
 COPY src/justina_robot/justina_controller_configuration/package.xml \
      src/justina_controller_configuration/
 COPY src/justina_robot/justina_description/package.xml src/justina_description/
+COPY src/justina_robot/justina_dynamixel/package.xml src/justina_dynamixel/
 RUN apt-get update \
     && rosdep update --rosdistro "${ROS_DISTRO}" \
     && rosdep install --from-paths src --ignore-src -y --rosdistro "${ROS_DISTRO}" \
@@ -49,6 +50,7 @@ COPY src/justina_robot/justina_base src/justina_base
 COPY src/justina_robot/justina_bringup src/justina_bringup
 COPY src/justina_robot/justina_controller_configuration src/justina_controller_configuration
 COPY src/justina_robot/justina_description src/justina_description
+COPY src/justina_robot/justina_dynamixel src/justina_dynamixel
 RUN source "/opt/ros/${ROS_DISTRO}/setup.bash" \
     && colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
     && test -x install/justina_base/lib/justina_base/robotino_driver \

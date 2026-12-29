@@ -1,0 +1,37 @@
+# Dynamixel motors (MX-64 and MX-106) of the real robot, by serial port.
+#
+# The values are the ones of the laboratory (arms/config and head/config) and
+# have not been tried with this driver. TODO(robot): check them, joint by joint.
+#
+# Positions are ticks of the motor, 4096 per turn:
+#   zero       position with the joint at 0 rad
+#   direction  1, or -1 if the motor turns the other way than the joint
+#   min, max   the motor is never sent out of these; in the head they are
+#              narrower than the limits of the URDF
+#   sag        how much the joint falls because of its weight, at 90 degrees
+
+arm_right:
+  port: /dev/rightArm
+  joints:
+    arm_right_1_joint: {id: 0, zero: 1950, direction: -1, min:  826, max: 3074, sag: 100}
+    arm_right_2_joint: {id: 2, zero: 2040, direction: -1, min:  916, max: 3164, sag: 100}
+    arm_right_3_joint: {id: 4, zero: 2100, direction:  1, min: 1076, max: 3124, sag:   0}
+    arm_right_4_joint: {id: 5, zero: 2137, direction: -1, min: 1063, max: 3211, sag:  50}
+    arm_right_5_joint: {id: 6, zero: 2450, direction:  1, min: 1426, max: 3474, sag:   0}
+    arm_right_6_joint: {id: 7, zero: 2080, direction: -1, min: 1056, max: 3104, sag:  25}
+
+arm_left:
+  port: /dev/leftArm
+  joints:
+    arm_left_1_joint: {id: 0, zero: 2040, direction: -1, min:  916, max: 3164, sag: 100}
+    arm_left_2_joint: {id: 2, zero: 2050, direction: -1, min:  926, max: 3174, sag: 100}
+    arm_left_3_joint: {id: 4, zero: 2060, direction:  1, min: 1036, max: 3084, sag:   0}
+    arm_left_4_joint: {id: 5, zero: 2160, direction: -1, min: 1086, max: 3234, sag:  50}
+    arm_left_5_joint: {id: 6, zero: 2050, direction: -1, min: 1026, max: 3074, sag:   0}
+    arm_left_6_joint: {id: 7, zero: 2035, direction: -1, min: 1011, max: 3059, sag:  25}
+
+head:
+  port: /dev/head
+  joints:
+    head_pan_joint:  {id: 0, zero: 1940, direction:  1, min: 1440, max: 2440, sag:   0}
+    head_tilt_joint: {id: 1, zero: 2670, direction: -1, min: 2380, max: 3150, sag:   0}

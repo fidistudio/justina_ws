@@ -90,9 +90,9 @@ hardware layer in an image of its own, small and already compiled
 | Robotino | `robotino.launch.py`, the default command of its image | the base and its brake, the laser, the model and the controllers |
 | Main | any launch file with `hardware:=real` | `twist_mux`, the head camera, Nav2, MoveIt and the Skills |
 
-**Not finished:** there is no driver yet for the arms, the head or the torso:
-their joints are mock ones, which move nothing. The driver of the base has not
-been tried on the robot.
+**Not finished:** there is no driver yet for the torso or the grippers: their
+joints are mock ones, which move nothing. The drivers of the base, the arms and
+the head have not been tried on the robot.
 
 Build the image on any computer with the repository, and take it to the
 Robotino over the ethernet:
@@ -139,6 +139,37 @@ at `/base/emergency_stop`: if it is `true` when released, change
 
 The library of Festo is only in the image of the Robotino. Elsewhere the
 package builds and runs its tests without it, but not the executable.
+
+### The arms and the head
+
+`justina_dynamixel` is the ros2_control hardware of the Dynamixel MX motors.
+There is one component for each serial port (`arm_right`, `arm_left` and
+`head`), which runs in its own thread at 50 Hz:
+
+- on activation the joints hold where they are, and nothing moves until a
+  controller gets a goal;
+- the motors never lose their torque, not even when the launch file ends: hold
+  the arms before turning off their power;
+- no joint turns faster than 0.6 rad/s. With `hardware:=real`, Gaze and
+  Manipulation plan at 0.5 rad/s, and Gaze within the limits of the real head
+  (`config/real_robot.yaml` of each one).
+
+`justina_description/ros2_control/dynamixel_motors.yaml` has the id, the zero,
+the direction, the limits and the sag of every motor, taken from the software of
+the laboratory. **The first time on the robot,** hold the arms, start
+`robotino.launch.py` and compare `/joint_states` with the angles that you see
+before sending any goal.
+
+If an arm or the head is missing at the start, the rest works without it. If its
+motors stop answering later, its component goes to `unconfigured`, and its
+controller and `joint_state_broadcaster` stop. Once they answer again, on the
+Robotino:
+
+```bash
+docker exec -it justina_robotino /entrypoint.sh bash
+ros2 run controller_manager hardware_spawner arm_right --activate
+ros2 run controller_manager spawner joint_state_broadcaster arm_right_controller
+```
 
 ### Without the robot
 

@@ -1,0 +1,7 @@
+<library path="justina_dynamixel">
+  <class name="justina_dynamixel/DynamixelSystem"
+         type="justina_dynamixel::DynamixelSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>Joints moved by the Dynamixel MX motors (Protocol 1.0) of one serial port</description>
+  </class>
+</library>

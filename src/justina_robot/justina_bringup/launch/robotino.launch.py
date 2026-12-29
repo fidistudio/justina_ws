@@ -18,10 +18,9 @@ Hardware layer that runs on the PC of the Robotino, inside its own image.
     ros2 launch justina_bringup robotino.launch.py
 
 It serves the hardware contract (see the README) to the main computer, which
-starts main_computer.launch.py. So far: the base with its brake, the laser, the
-model and the controllers. The joints are still mock ones, which echo their
-commands back and move nothing; the drivers of the arms, the head and the
-torso replace them one by one.
+starts main_computer.launch.py: the base with its brake, the laser, the model
+and the controllers, which move the arms and the head. The torso and the
+grippers are still mock ones: they echo their commands back and move nothing.
 """
 
 from launch import LaunchDescription
@@ -32,7 +31,7 @@ from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
 
-def include(package: str, launch_file: str, **arguments: str) -> IncludeLaunchDescription:
+def include(package: str, launch_file: str, **arguments) -> IncludeLaunchDescription:
     return IncludeLaunchDescription(
         PathJoinSubstitution([FindPackageShare(package), 'launch', launch_file]),
         launch_arguments=arguments.items(),
@@ -47,6 +46,9 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument(
             'laser', default_value='true', choices=['true', 'false'],
             description='Start the Hokuyo; false where there is none'),
+        DeclareLaunchArgument(
+            'joints', default_value='real', choices=['real', 'mock'],
+            description='mock where there are no motors: the joints echo their commands'),
         Node(
             package='justina_base',
             executable='robotino_driver',
@@ -60,7 +62,8 @@ def generate_launch_description() -> LaunchDescription:
             condition=IfCondition(LaunchConfiguration('base')),
             output='screen',
         ),
-        include('justina_description', 'robot_state_publisher.launch.py', hardware='mock'),
+        include('justina_description', 'robot_state_publisher.launch.py',
+                hardware=LaunchConfiguration('joints')),
         Node(
             package='controller_manager',
             executable='ros2_control_node',
