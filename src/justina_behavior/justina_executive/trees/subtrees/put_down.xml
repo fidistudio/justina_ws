@@ -12,7 +12,9 @@
   CarryTo is Navigate, with its same pose, but with less than 2 m left the torso
   goes up, even if it was still going down, and the arm holds the object against
   the body (pose carry). On a way of less than 2 m the torso stays up. In front
-  of the table there is no room to do it: the object would meet the edge.
+  of the table there is no room to do it: the object would meet the edge. So with
+  half a metre left the base waits until the arm is there, and if the arm cannot
+  get there, CarryTo fails without going to the table.
 
   PutDown looks for room in front of that arm once it has stopped, because from
   afar other furniture may look free. surface is where to look, a point x;y;z of the
@@ -24,7 +26,8 @@
   object (FaceObject), looks again and tries up to twice more. A tall object needs
   some 42 cm up to the edge to pass over it, and the pose of the furniture may leave
   less, because the robot never knows exactly where it is. So it stands 59 cm from
-  the place, which is some 12 cm inside the edge.
+  the place, which is some 12 cm inside the edge. If the robot touches something no
+  arm can move, so first the base goes back.
 
   The arm goes and comes back close to the body. If it left the object and
   something is in the way of folding, the head looks at that side, and only then
@@ -37,17 +40,41 @@
 
   <BehaviorTree ID="CarryTo">
     <Sequence>
-      <Script code="distance := 1000.0"/>
+      <Script code="distance := 1000.0; is_ready := false"/>
       <Parallel success_count="1" failure_count="1">
         <Parallel success_count="-1" failure_count="1">
-          <NavigateTo goal="{goal}" distance="{distance}"/>
+          <SubTree ID="DriveWhenReady" goal="{goal}" distance="{distance}" is_ready="{is_ready}"/>
           <Sequence>
             <SubTree ID="FoldUntilNear" distance="{distance}"/>
             <SubTree ID="GetReady" pose="carry"/>
+            <Script code="is_ready := true"/>
           </Sequence>
         </Parallel>
         <SubTree ID="LookAhead"/>
       </Parallel>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- NavigateTo, but it stops half a metre before the goal until is_ready. -->
+  <BehaviorTree ID="DriveWhenReady">
+    <Sequence>
+      <Parallel success_count="1" failure_count="1">
+        <NavigateTo goal="{goal}" distance="{distance}"/>
+        <RetryUntilSuccessful num_attempts="-1">
+          <Sequence>
+            <Sleep msec="100"/>
+            <ScriptCondition code="distance &lt; 0.5 &amp;&amp; !is_ready"/>
+          </Sequence>
+        </RetryUntilSuccessful>
+      </Parallel>
+      <RetryUntilSuccessful num_attempts="-1">
+        <Sequence>
+          <Sleep msec="100"/>
+          <ScriptCondition code="is_ready"/>
+        </Sequence>
+      </RetryUntilSuccessful>
+      <!-- If it did not have to stop, it is already there. -->
+      <NavigateTo goal="{goal}"/>
     </Sequence>
   </BehaviorTree>
 
@@ -58,6 +85,13 @@
         <Sequence>
           <!-- GRASP_FAILED or NOT_FOLDED: it does not hold the object any more. -->
           <ScriptCondition code="is_seen &amp;&amp; code != 3 &amp;&amp; code != 8"/>
+          <!-- COLLISION -->
+          <ForceSuccess _skipIf="code != 5">
+            <Sequence>
+              <BackUp distance="0.3"/>
+              <MoveToNamedPose pose="carry"/>
+            </Sequence>
+          </ForceSuccess>
           <Parallel success_count="1" failure_count="1">
             <NavigateTo goal="{goal}"/>
             <SubTree ID="KeepLookingAt" point="{position}"/>

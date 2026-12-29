@@ -94,15 +94,13 @@
     </Sequence>
   </BehaviorTree>
 
-  <!-- After FoldUntilNear, when Manipulation may still be stopping. It never fails. -->
+  <!-- After FoldUntilNear, when Manipulation may still be stopping. -->
   <BehaviorTree ID="GetReady">
-    <ForceSuccess>
-      <RetryUntilSuccessful num_attempts="5">
-        <Sequence>
-          <Sleep msec="1000"/>
-          <MoveToNamedPose pose="{pose}"/>
-        </Sequence>
-      </RetryUntilSuccessful>
-    </ForceSuccess>
+    <RetryUntilSuccessful num_attempts="5">
+      <Sequence>
+        <Sleep msec="1000"/>
+        <MoveToNamedPose pose="{pose}"/>
+      </Sequence>
+    </RetryUntilSuccessful>
   </BehaviorTree>
 </root>

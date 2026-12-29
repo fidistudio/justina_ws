@@ -200,6 +200,109 @@ TEST_F(Missions, WaitToArriveWaitsUntilTheRobotIsNear)
   EXPECT_EQ(tree.tickWhileRunning(), BT::NodeStatus::SUCCESS);
 }
 
+/// CarryTo on a short way: the base is already near, and the arm takes a while.
+class CarryTo : public Missions
+{
+protected:
+  BT::NodeStatus run(BT::NodeStatus armEnds)
+  {
+    m_factory.registerBehaviorTreeFromFile(
+      std::filesystem::path{MISSIONS_DIR} / "../subtrees/put_down.xml");
+    m_factory.addSubstitutionRule("*Gaze*", BT::TestNodeConfig{});
+    // The first drive never ends by itself: it has to be stopped.
+    m_factory.unregisterBuilder("NavigateTo");
+    m_factory.registerBuilder<Drive>("NavigateTo", [this](const auto & name, const auto & config) {
+        return std::make_unique<Drive>(name, config, m_drives, m_isArmReady);
+      });
+    BT::TestNodeConfig arm;
+    arm.async_delay = std::chrono::milliseconds{300};
+    arm.complete_func = [this, armEnds] {
+        m_isArmReady = armEnds == BT::NodeStatus::SUCCESS;
+        return armEnds;
+      };
+    m_factory.addSubstitutionRule("*MoveToNamedPose*", arm);
+    return m_factory.createTree("CarryTo").tickWhileRunning();
+  }
+
+  int m_drives{0};
+
+private:
+  class Drive : public BT::StatefulActionNode
+  {
+public:
+    Drive(
+      const std::string & name, const BT::NodeConfig & config, int & drives,
+      const bool & isArmReady)
+    : BT::StatefulActionNode{name, config}, m_drives{drives}, m_isArmReady{isArmReady} {}
+
+    static BT::PortsList providedPorts()
+    {
+      return {BT::InputPort<std::string>("goal"), BT::OutputPort<double>("distance")};
+    }
+
+    BT::NodeStatus onStart() override
+    {
+      ++m_drives;
+      setOutput("distance", 0.4);
+      return m_isArmReady ? BT::NodeStatus::SUCCESS : BT::NodeStatus::RUNNING;
+    }
+    BT::NodeStatus onRunning() override {return BT::NodeStatus::RUNNING;}
+    void onHalted() override {}
+
+private:
+    int & m_drives;
+    const bool & m_isArmReady;
+  };
+
+  bool m_isArmReady{false};
+};
+
+TEST_F(CarryTo, WaitsForTheArmBeforeTheTable)
+{
+  EXPECT_EQ(run(BT::NodeStatus::SUCCESS), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_drives, 2);
+}
+
+TEST_F(CarryTo, NeverGoesToTheTableWithTheArmOut)
+{
+  EXPECT_EQ(run(BT::NodeStatus::FAILURE), BT::NodeStatus::FAILURE);
+  EXPECT_EQ(m_drives, 1);
+}
+
+TEST_F(Missions, PutDownStepsBackIfTheRobotTouchesSomething)
+{
+  m_factory.registerBehaviorTreeFromFile(
+    std::filesystem::path{MISSIONS_DIR} / "../subtrees/put_down.xml");
+  m_factory.addSubstitutionRule("*PerceivePlacement*", BT::TestNodeConfig{});
+  m_factory.addSubstitutionRule("*NavigateTo*", BT::TestNodeConfig{});
+  BT::TestNodeConfig face;
+  face.success_script = "is_seen := true";
+  m_factory.addSubstitutionRule("*FaceObject*", face);
+  // Slower than Place, because the first one to end stops the other.
+  BT::TestNodeConfig gaze;
+  gaze.async_delay = std::chrono::milliseconds{50};
+  m_factory.addSubstitutionRule("*Gaze*", gaze);
+  std::vector<std::string> steps;
+  const auto step = [&steps](const std::string & name, BT::NodeStatus status) {
+      BT::TestNodeConfig config;
+      config.complete_func = [&steps, name, status] {
+          steps.push_back(name);
+          return status;
+        };
+      return config;
+    };
+  m_factory.addSubstitutionRule("*BackUp*", step("back", BT::NodeStatus::SUCCESS));
+  m_factory.addSubstitutionRule("*MoveToNamedPose*", step("carry", BT::NodeStatus::SUCCESS));
+  auto place = step("place", BT::NodeStatus::FAILURE);
+  place.failure_script = "code := 5";
+  m_factory.addSubstitutionRule("*/Place::*", place);
+
+  EXPECT_EQ(m_factory.createTree("PutDown").tickWhileRunning(), BT::NodeStatus::FAILURE);
+  EXPECT_EQ(
+    steps, (std::vector<std::string>{
+    "place", "back", "carry", "place", "back", "carry", "place"}));
+}
+
 /// FindObject with two places to look, the desk and then the white table, and without
 /// Skills. It counts what she does.
 class FindObject : public Missions
