@@ -27,7 +27,7 @@ src/
     justina_gaze/              Gaze (C++)
     justina_perception/        point cloud pipeline and body filter (C++)
   justina_knowledge/           knowledge base: places, objects, people (C++)
-  justina_robot/               description, controllers, bringup
+  justina_robot/               description, controllers, bringup, driver of the base
   justina_simulation/          Gazebo worlds and simulation
 ```
 
@@ -70,8 +70,8 @@ and frames, the same in Gazebo and on the real Robotino:
 Only `twist_mux` (from `justina_bringup`) publishes `/base/cmd_vel`. Its
 inputs are `/navigation/cmd_vel` (Nav2) and `/teleop/cmd_vel` (a person, who
 wins); `/base/emergency_stop` blocks both. In Gazebo, `cmd_vel_watchdog` plays
-the part of the Robotino driver: it applies the same velocity limits and
-stops the base when commands stop arriving. The head camera connects to the
+the part of the Robotino driver: it stops the base in the same way when
+commands stop arriving, with wider velocity limits. The head camera connects to the
 main computer, not to the PC of the Robotino, so its images never cross the
 network. To try the emergency stop:
 
@@ -87,12 +87,12 @@ hardware layer in an image of its own, small and already compiled
 
 | Computer | Starts | What runs there |
 | --- | --- | --- |
-| Robotino | `robotino.launch.py`, the default command of its image | the laser, the model and the controllers |
+| Robotino | `robotino.launch.py`, the default command of its image | the base and its brake, the laser, the model and the controllers |
 | Main | any launch file with `hardware:=real` | `twist_mux`, the head camera, Nav2, MoveIt and the Skills |
 
-**Not finished:** there is no driver yet for the base, the arms, the head or
-the torso. The joints are mock ones, which move nothing, and there is no
-odometry, so with `hardware:=real` the robot does not navigate yet.
+**Not finished:** there is no driver yet for the arms, the head or the torso:
+their joints are mock ones, which move nothing. The driver of the base has not
+been tried on the robot.
 
 Build the image on any computer with the repository, and take it to the
 Robotino over the ethernet:
@@ -117,6 +117,28 @@ container started without network, start it again.
 Both sides use `ROS_DOMAIN_ID` 42, not the 0 of the image of the laboratory,
 and `docker/fastdds.xml`. Their clocks must agree (chrony), or TF and the
 costmaps reject the data of the other computer.
+
+### The base and its brake
+
+`robotino_driver` (`justina_base`) obeys `/base/cmd_vel` and publishes
+`/base/odom` and `/base/emergency_stop`. It repeats the velocity to the base
+every 20 ms, and that velocity is zero:
+
+- after 0.5 s without a command, for example when the ethernet is cut;
+- while the stop button or the bumper is pressed;
+- until the base tells how the stop button is.
+
+After any of them the base waits for a new command. In Gazebo,
+`cmd_vel_watchdog` brakes with the same code (`VelocityCommand`).
+
+`justina_base/config/robotino_driver.yaml` has the address of the base, the
+limits (0.5 m/s and 1.0 rad/s to begin with) and the stop button. **The first
+time on the robot, with the wheels off the ground,** press the button and look
+at `/base/emergency_stop`: if it is `true` when released, change
+`stop_pressed_value`.
+
+The library of Festo is only in the image of the Robotino. Elsewhere the
+package builds and runs its tests without it, but not the executable.
 
 ### Without the robot
 

@@ -16,20 +16,18 @@
 #define JUSTINA_GAZEBO__CMD_VEL_WATCHDOG_HPP_
 
 #include <chrono>
-#include <optional>
 #include <string_view>
 
-#include "geometry_msgs/msg/twist.hpp"
 #include "geometry_msgs/msg/twist_stamped.hpp"
-#include "justina_gazebo/velocity_limits.hpp"
+#include "justina_base/velocity_command.hpp"
 #include "rclcpp/rclcpp.hpp"
 
 namespace justina_gazebo
 {
 
 /// Stands in for the Robotino driver between /base/cmd_vel and the simulated
-/// base: limits velocities like the driver does and stops the robot when
-/// commands stop arriving or arrive too old.
+/// base: with the same VelocityCommand, limits velocities and stops the robot
+/// when commands stop arriving or arrive too old.
 ///
 /// Time is read from the node clock, so with use_sim_time the timeout is
 /// measured in simulated seconds and nothing is published while the
@@ -40,20 +38,17 @@ public:
   explicit CmdVelWatchdog(const rclcpp::NodeOptions & options);
 
 private:
+  using Time = justina_base::VelocityCommand::Time;
   using TwistStamped = geometry_msgs::msg::TwistStamped;
 
   static constexpr std::chrono::milliseconds kPublishPeriod{50};
 
-  [[nodiscard]] VelocityLimits declareLimits(std::string_view axis, double minimum, double maximum);
-  [[nodiscard]] bool isTooOld(const TwistStamped & command) const;
+  [[nodiscard]] justina_base::VelocityLimits declareLimits(
+    std::string_view axis, double minimum, double maximum);
   void storeCommand(const TwistStamped & command);
   void publishCommand();
 
-  VelocityLimits m_linearLimits;
-  VelocityLimits m_angularLimits;
-  rclcpp::Duration m_timeout;
-  std::optional<geometry_msgs::msg::Twist> m_command;
-  rclcpp::Time m_receivedAt;
+  justina_base::VelocityCommand m_command;
   rclcpp::Publisher<TwistStamped>::SharedPtr m_publisher;
   rclcpp::Subscription<TwistStamped>::SharedPtr m_subscription;
   rclcpp::TimerBase::SharedPtr m_timer;

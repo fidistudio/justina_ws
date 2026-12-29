@@ -12,10 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef JUSTINA_GAZEBO__VELOCITY_LIMITS_HPP_
-#define JUSTINA_GAZEBO__VELOCITY_LIMITS_HPP_
+#ifndef JUSTINA_BASE__VELOCITY_LIMITS_HPP_
+#define JUSTINA_BASE__VELOCITY_LIMITS_HPP_
 
-namespace justina_gazebo
+namespace justina_base
 {
 
 /// Magnitude range of one velocity axis, as enforced by the Robotino driver.
@@ -34,6 +34,6 @@ private:
   double m_maximum;
 };
 
-}  // namespace justina_gazebo
+}  // namespace justina_base
 
-#endif  // JUSTINA_GAZEBO__VELOCITY_LIMITS_HPP_
+#endif  // JUSTINA_BASE__VELOCITY_LIMITS_HPP_

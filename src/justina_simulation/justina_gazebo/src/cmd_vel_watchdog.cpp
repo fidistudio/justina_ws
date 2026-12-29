@@ -15,7 +15,6 @@
 #include "justina_gazebo/cmd_vel_watchdog.hpp"
 
 #include <format>
-#include <stdexcept>
 #include <string>
 
 #include "rclcpp_components/register_node_macro.hpp"
@@ -25,14 +24,10 @@ namespace justina_gazebo
 
 CmdVelWatchdog::CmdVelWatchdog(const rclcpp::NodeOptions & options)
 : Node{"cmd_vel_watchdog", options},
-  m_linearLimits{declareLimits("linear", 0.02, 3.0)},
-  m_angularLimits{declareLimits("angular", 0.07, 3.0)},
-  m_timeout{rclcpp::Duration::from_seconds(declare_parameter("timeout", 0.5))}
+  m_command{
+    declareLimits("linear", 0.02, 3.0), declareLimits("angular", 0.07, 3.0),
+    rclcpp::Duration::from_seconds(declare_parameter("timeout", 0.5)).to_chrono<Time>()}
 {
-  if (m_timeout <= rclcpp::Duration{0, 0}) {
-    throw std::invalid_argument{"timeout must be positive"};
-  }
-
   m_publisher = create_publisher<TwistStamped>("cmd_vel_out", rclcpp::SystemDefaultsQoS{});
   m_subscription = create_subscription<TwistStamped>(
     "cmd_vel_in", rclcpp::SystemDefaultsQoS{},
@@ -40,47 +35,38 @@ CmdVelWatchdog::CmdVelWatchdog(const rclcpp::NodeOptions & options)
   m_timer = create_timer(kPublishPeriod, [this] {publishCommand();});
 }
 
-VelocityLimits CmdVelWatchdog::declareLimits(
+justina_base::VelocityLimits CmdVelWatchdog::declareLimits(
   std::string_view axis, double minimum, double maximum)
 {
-  return VelocityLimits{
+  return justina_base::VelocityLimits{
     declare_parameter(std::format("min_{}_vel", axis), minimum),
     declare_parameter(std::format("max_{}_vel", axis), maximum)};
 }
 
-bool CmdVelWatchdog::isTooOld(const TwistStamped & command) const
+void CmdVelWatchdog::storeCommand(const TwistStamped & command)
 {
   const rclcpp::Time stamp{command.header.stamp, get_clock()->get_clock_type()};
   // A zero stamp means the sender did not fill it in; judge it on arrival only.
-  return stamp.nanoseconds() != 0 && now() - stamp > m_timeout;
-}
-
-void CmdVelWatchdog::storeCommand(const TwistStamped & command)
-{
-  if (isTooOld(command)) {
+  if (stamp.nanoseconds() != 0 && m_command.isTooOld((now() - stamp).to_chrono<Time>())) {
     RCLCPP_WARN_THROTTLE(
       get_logger(), *get_clock(), 1000, "Dropping a command older than the timeout");
     return;
   }
-
-  geometry_msgs::msg::Twist limited;
-  limited.linear.x = m_linearLimits.apply(command.twist.linear.x);
-  limited.linear.y = m_linearLimits.apply(command.twist.linear.y);
-  limited.angular.z = m_angularLimits.apply(command.twist.angular.z);
-  m_command = limited;
-  m_receivedAt = now();
+  m_command.store(
+    {command.twist.linear.x, command.twist.linear.y, command.twist.angular.z},
+    Time{now().nanoseconds()});
 }
 
 void CmdVelWatchdog::publishCommand()
 {
-  if (m_command && now() - m_receivedAt > m_timeout) {
-    m_command.reset();
-  }
+  const auto velocity = m_command.at(Time{now().nanoseconds()});
 
   TwistStamped output;
   output.header.stamp = now();
   output.header.frame_id = "base_footprint";
-  output.twist = m_command.value_or(geometry_msgs::msg::Twist{});
+  output.twist.linear.x = velocity.x;
+  output.twist.linear.y = velocity.y;
+  output.twist.angular.z = velocity.yaw;
   m_publisher->publish(output);
 }
 
