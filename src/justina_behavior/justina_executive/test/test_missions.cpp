@@ -32,6 +32,7 @@
 #include "justina_executive/plan_compiler.hpp"
 #include "justina_executive/plan_nodes.hpp"
 #include "justina_executive/task_catalog.hpp"
+#include "geometry_msgs/msg/point_stamped.hpp"
 #include "geometry_msgs/msg/pose_stamped.hpp"
 #include "justina_interfaces/msg/detection.hpp"
 #include "justina_interfaces/msg/person.hpp"
@@ -289,7 +290,7 @@ protected:
   {
     m_blackboard->set("operator", geometry_msgs::msg::PoseStamped{});
     for (const auto * node :
-      {"PrepareSkill", "ReleaseSkill", "Gaze", "MoveToNamedPose", "NavigateTo", "Sleep"})
+      {"PrepareSkill", "ReleaseSkill", "MoveToNamedPose", "NavigateTo", "Sleep"})
     {
       m_factory.addSubstitutionRule("*" + std::string{node} + "*", BT::TestNodeConfig{});
     }
@@ -297,6 +298,16 @@ protected:
     resolve.success_script = "display_name := 'hallway'";
     m_factory.addSubstitutionRule("*ResolveLocation*", resolve);
 
+    replace(
+      "Gaze",
+      {BT::InputPort<std::string>("mode"), BT::InputPort<std::string>("person_id"),
+        BT::InputPort<geometry_msgs::msg::PointStamped>("point"), BT::InputPort<float>("pan"),
+        BT::InputPort<float>("tilt"), BT::InputPort<std::uint8_t>("priority")},
+      [this](BT::TreeNode & self) {
+        m_gaze = self.getInput<std::string>("mode").value_or("");
+        m_gazePerson = self.getInput<std::string>("person_id").value_or("");
+        return BT::NodeStatus::SUCCESS;
+      });
     replace(
       "GetRobotPose", {BT::OutputPort<geometry_msgs::msg::PoseStamped>("pose")},
       [](BT::TreeNode & self) {
@@ -378,6 +389,8 @@ protected:
   int m_yesTo{0};  // which question gets a yes; 0 is none
   int m_questions{0};
   std::vector<std::string> m_said;
+  std::string m_gaze;  // the last mode of the head, and who it follows
+  std::string m_gazePerson;
 
   void replace(
     const std::string & name, const BT::PortsList & ports,
@@ -448,6 +461,44 @@ TEST_F(PeopleTasks, AsksEachPersonForTheName)
   EXPECT_EQ(
     run("ID=\"FindPerson\" person=\"Alex\" location=\"hallway\""), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(m_questions, 2);
+  EXPECT_EQ(m_said.back(), "person.found|");
+}
+
+/// Looking at the face she would not see a table on the way: the laser only sees its legs.
+TEST_F(PeopleTasks, LooksAtThePathAndThenFollowsThePersonAgain)
+{
+  m_see = [](int look) {
+      auto person = personAt(2.0);
+      person.track_id = look == 0 ? 1 : 7;  // out of sight on the way, it gets another one
+      return std::vector{person};
+    };
+  std::vector<std::string> gazes;  // at the end of each trip
+  BT::TestNodeConfig navigate;
+  navigate.async_delay = std::chrono::milliseconds{50};
+  navigate.complete_func = [this, &gazes] {
+      gazes.push_back(m_gaze + m_gazePerson);
+      return BT::NodeStatus::SUCCESS;
+    };
+  m_factory.addSubstitutionRule("*NavigateTo*", navigate);
+  EXPECT_EQ(
+    run("ID=\"GuidePerson\" person=\"\" source=\"\" destination=\"hallway\""),
+    BT::NodeStatus::SUCCESS);
+  ASSERT_GE(gazes.size(), 2U);
+  EXPECT_EQ(gazes[0], "look_along_path");
+  EXPECT_EQ(gazes[1], "guide7");
+}
+
+TEST_F(PeopleTasks, TurnsToThePersonIfThereIsNoWay)
+{
+  m_see = [](int) {return std::vector{personAt(3.0)};};
+  int trips{0};
+  BT::TestNodeConfig navigate;
+  navigate.complete_func = [&trips] {
+      return ++trips == 1 ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
+    };
+  m_factory.addSubstitutionRule("*NavigateTo*", navigate);
+  EXPECT_EQ(run("ID=\"FindPerson\" person=\"\" location=\"\""), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(trips, 2);
   EXPECT_EQ(m_said.back(), "person.found|");
 }
 
