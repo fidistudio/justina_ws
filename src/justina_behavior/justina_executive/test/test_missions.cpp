@@ -19,6 +19,7 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <iterator>
 #include <memory>
@@ -30,6 +31,7 @@
 #include <vector>
 
 #include "behaviortree_cpp/bt_factory.h"
+#include "behaviortree_cpp/xml_parsing.h"
 #include "justina_bt_nodes/register_nodes.hpp"
 #include "justina_bt_nodes/skill_registry.hpp"
 #include "justina_executive/plan_compiler.hpp"
@@ -109,6 +111,29 @@ TEST_F(Missions, EveryTaskBuilds)
       EXPECT_NO_THROW(std::ignore = m_factory.createTreeFromText(trees->checks));
       EXPECT_NO_THROW(std::ignore = m_factory.createTreeFromText(trees->plan));
     }
+  }
+}
+
+/// Groot2 opens the trees with justina.btproj, which has the ports of every node. If a node
+/// changed, copy the file that this test leaves next to the one of trees/.
+TEST_F(Missions, TheGroot2ProjectHasEveryNode)
+{
+  auto expected = BT::writeTreeNodesModelXML(m_factory);
+  // The gpsr mission and the Tasks reach every subtree. The other missions are left out:
+  // some of their trees have the name of a Task.
+  expected.replace(
+    0, expected.find('>') + 1,
+    "<root BTCPP_format=\"4\" project_name=\"Justina\">\n"
+    "    <include path=\"missions/gpsr.xml\"/>\n"
+    "    <include path=\"tasks.xml\"/>");
+
+  const auto project = std::filesystem::path{MISSIONS_DIR} / "../justina.btproj";
+  std::ostringstream current;
+  current << std::ifstream{project}.rdbuf();
+  if (current.str() != expected) {
+    const auto updated = std::filesystem::absolute("justina.btproj");
+    std::ofstream{updated} << expected;
+    FAIL() << "a node changed; run: cp " << updated << ' ' << project.lexically_normal();
   }
 }
 

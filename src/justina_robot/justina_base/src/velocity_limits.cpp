@@ -12,14 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "justina_gazebo/velocity_limits.hpp"
+#include "justina_base/velocity_limits.hpp"
 
 #include <format>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace justina_gazebo
+namespace justina_base
 {
 
 VelocityLimits::VelocityLimits(double minimum, double maximum)
@@ -40,4 +40,4 @@ double VelocityLimits::apply(double velocity) const
   return std::copysign(std::clamp(std::abs(velocity), m_minimum, m_maximum), velocity);
 }
 
-}  // namespace justina_gazebo
+}  // namespace justina_base

@@ -102,12 +102,12 @@ def generate_launch_description() -> LaunchDescription:
                     use_sim_time=use_sim_time),
         ]),
         GroupAction([
-            include('justina_gaze', 'gaze.launch.py', autostart='false',
+            include('justina_gaze', 'gaze.launch.py', autostart='false', hardware=hardware,
                     use_sim_time=use_sim_time),
         ]),
         GroupAction([
             include('justina_manipulation', 'manipulation.launch.py', autostart='false',
-                    use_sim_time=use_sim_time),
+                    hardware=hardware, use_sim_time=use_sim_time),
         ]),
         GroupAction([
             include('justina_vision', 'vision.launch.py', autostart='false',

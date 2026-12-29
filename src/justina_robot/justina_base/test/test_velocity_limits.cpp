@@ -16,9 +16,9 @@
 
 #include <stdexcept>
 
-#include "justina_gazebo/velocity_limits.hpp"
+#include "justina_base/velocity_limits.hpp"
 
-using justina_gazebo::VelocityLimits;
+using justina_base::VelocityLimits;
 
 namespace
 {

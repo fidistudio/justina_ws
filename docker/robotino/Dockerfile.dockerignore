@@ -2,6 +2,8 @@
 **
 !docker/fastdds.xml
 !docker/robotino/entrypoint.sh
+!src/justina_robot/justina_base
 !src/justina_robot/justina_bringup
 !src/justina_robot/justina_controller_configuration
 !src/justina_robot/justina_description
+!src/justina_robot/justina_dynamixel

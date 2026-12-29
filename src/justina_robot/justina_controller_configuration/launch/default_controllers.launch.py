@@ -12,7 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Load and activate every controller of Justina."""
+"""
+Load and activate every controller of Justina.
+
+Each one has its own spawner: when a part of the robot is missing, such as an
+arm that is unplugged, the controllers of the rest still start.
+"""
 
 from launch import LaunchDescription
 from launch.substitutions import PathJoinSubstitution
@@ -38,8 +43,12 @@ def generate_launch_description():
         Node(
             package='controller_manager',
             executable='spawner',
-            arguments=CONTROLLERS + [
+            # They wait for their turn in a lock that all the spawners share.
+            name=f'spawner_{controller}',
+            arguments=[
+                controller,
                 '--param-file', params, '--controller-manager-timeout', '60'],
             output='screen',
-        ),
+        )
+        for controller in CONTROLLERS
     ])

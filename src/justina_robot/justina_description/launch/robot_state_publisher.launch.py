@@ -31,7 +31,7 @@ def generate_launch_description():
             'use_sim_time', default_value='false', choices=['true', 'false'],
             description='Use the simulation clock'),
         DeclareLaunchArgument(
-            'hardware', default_value='gazebo', choices=['gazebo', 'mock'],
+            'hardware', default_value='gazebo', choices=['gazebo', 'mock', 'real'],
             description='ros2_control backend written into the model'),
         Node(
             package='robot_state_publisher',
