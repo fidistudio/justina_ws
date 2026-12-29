@@ -41,7 +41,7 @@ link() {
 
 docker network create "$network" > /dev/null
 docker run --detach --name "$robotino" --network "$network" "$image" \
-  ros2 launch justina_bringup robotino.launch.py laser:=false > /dev/null
+  ros2 launch justina_bringup robotino.launch.py base:=false laser:=false > /dev/null
 docker run --detach --name "$main" --network "$network" "$image" sleep infinity > /dev/null
 
 receives_joints 60 || fail 'the joints of the Robotino do not reach the main computer'

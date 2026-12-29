@@ -18,10 +18,10 @@ Hardware layer that runs on the PC of the Robotino, inside its own image.
     ros2 launch justina_bringup robotino.launch.py
 
 It serves the hardware contract (see the README) to the main computer, which
-starts main_computer.launch.py. So far: the laser, the model and the
-controllers. The joints are still mock ones, which echo their commands back
-and move nothing; the drivers of the base, the arms, the head and the torso
-replace them one by one.
+starts main_computer.launch.py. So far: the base with its brake, the laser, the
+model and the controllers. The joints are still mock ones, which echo their
+commands back and move nothing; the drivers of the arms, the head and the
+torso replace them one by one.
 """
 
 from launch import LaunchDescription
@@ -42,8 +42,24 @@ def include(package: str, launch_file: str, **arguments: str) -> IncludeLaunchDe
 def generate_launch_description() -> LaunchDescription:
     return LaunchDescription([
         DeclareLaunchArgument(
+            'base', default_value='true', choices=['true', 'false'],
+            description='Start the driver of the wheels; false where there is no Robotino'),
+        DeclareLaunchArgument(
             'laser', default_value='true', choices=['true', 'false'],
             description='Start the Hokuyo; false where there is none'),
+        Node(
+            package='justina_base',
+            executable='robotino_driver',
+            name='robotino_driver',
+            namespace='base',
+            parameters=[PathJoinSubstitution(
+                [FindPackageShare('justina_base'), 'config', 'robotino_driver.yaml'])],
+            # It activates itself, also when it dies and starts again.
+            respawn=True,
+            respawn_delay=1.0,
+            condition=IfCondition(LaunchConfiguration('base')),
+            output='screen',
+        ),
         include('justina_description', 'robot_state_publisher.launch.py', hardware='mock'),
         Node(
             package='controller_manager',
