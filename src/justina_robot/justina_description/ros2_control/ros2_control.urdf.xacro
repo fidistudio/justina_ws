@@ -8,10 +8,26 @@
   <xacro:include filename="$(find justina_description)/urdf/end_effector/gripper.ros2_control.xacro"/>
   <xacro:include filename="$(find justina_description)/urdf/head/head.ros2_control.xacro"/>
 
-  <!-- hardware: gazebo (simulation) or mock (no physics, commands are echoed back) -->
+  <!-- The hardware of the joints whose motors are in one serial port. It has its
+       own thread and rate, so a slow port does not delay the rest. -->
+  <xacro:macro name="dynamixel_ros2_control" params="name port **joints">
+    <ros2_control name="${name}" type="system" rw_rate="50" is_async="true">
+      <hardware>
+        <plugin>justina_dynamixel/DynamixelSystem</plugin>
+        <param name="port">${port}</param>
+        <param name="baud_rate">1000000</param>
+        <!-- rad/s, the one of the laboratory. The trajectories must be slower. -->
+        <param name="max_speed">0.6</param>
+      </hardware>
+      <xacro:insert_block name="joints"/>
+    </ros2_control>
+  </xacro:macro>
+
+  <!-- hardware: gazebo (simulation), mock (no physics, commands are echoed back) or
+       real (the motors; what has no driver yet is still mock) -->
   <xacro:macro name="justina_ros2_control" params="hardware">
 
-    <xacro:unless value="${hardware in ['gazebo', 'mock']}">
+    <xacro:unless value="${hardware in ['gazebo', 'mock', 'real']}">
       ${xacro.fatal('Unknown hardware: ' + hardware)}
     </xacro:unless>
 
@@ -20,22 +36,38 @@
         <xacro:if value="${hardware == 'gazebo'}">
           <plugin>gz_ros2_control/GazeboSimSystem</plugin>
         </xacro:if>
-        <xacro:if value="${hardware == 'mock'}">
+        <xacro:unless value="${hardware == 'gazebo'}">
           <plugin>mock_components/GenericSystem</plugin>
           <param name="calculate_dynamics">true</param>
-        </xacro:if>
+        </xacro:unless>
       </hardware>
 
       <xacro:wheel_ros2_control index="0"/>
       <xacro:wheel_ros2_control index="1"/>
       <xacro:wheel_ros2_control index="2"/>
       <xacro:torso_ros2_control/>
-      <xacro:arm_ros2_control side="right"/>
       <xacro:gripper_ros2_control side="right"/>
-      <xacro:arm_ros2_control side="left"/>
       <xacro:gripper_ros2_control side="left"/>
-      <xacro:head_ros2_control/>
+      <xacro:unless value="${hardware == 'real'}">
+        <xacro:arm_ros2_control side="right"/>
+        <xacro:arm_ros2_control side="left"/>
+        <xacro:head_ros2_control/>
+      </xacro:unless>
     </ros2_control>
+
+    <xacro:if value="${hardware == 'real'}">
+      <xacro:property name="buses"
+        value="${xacro.load_yaml('$(find justina_description)/ros2_control/dynamixel_motors.yaml')}"/>
+      <xacro:dynamixel_ros2_control name="arm_right" port="${buses['arm_right']['port']}">
+        <joints><xacro:arm_ros2_control side="right" motors="${buses['arm_right']['joints']}"/></joints>
+      </xacro:dynamixel_ros2_control>
+      <xacro:dynamixel_ros2_control name="arm_left" port="${buses['arm_left']['port']}">
+        <joints><xacro:arm_ros2_control side="left" motors="${buses['arm_left']['joints']}"/></joints>
+      </xacro:dynamixel_ros2_control>
+      <xacro:dynamixel_ros2_control name="head" port="${buses['head']['port']}">
+        <joints><xacro:head_ros2_control motors="${buses['head']['joints']}"/></joints>
+      </xacro:dynamixel_ros2_control>
+    </xacro:if>
 
     <xacro:if value="${hardware == 'gazebo'}">
       <gazebo>

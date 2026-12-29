@@ -2,8 +2,17 @@
 <robot xmlns:xacro="http://ros.org/wiki/xacro">
 
   <!-- Limits are not repeated here: ros2_control reads them from the URDF joints. -->
-  <xacro:macro name="position_joint" params="name">
+  <!-- motors: only for joints of Dynamixel motors, their part of dynamixel_motors.yaml. -->
+  <xacro:macro name="position_joint" params="name motors:=${None}">
     <joint name="${name}">
+      <xacro:if value="${motors is not None}">
+        <param name="id">${motors[name]['id']}</param>
+        <param name="zero">${motors[name]['zero']}</param>
+        <param name="direction">${motors[name]['direction']}</param>
+        <param name="min">${motors[name]['min']}</param>
+        <param name="max">${motors[name]['max']}</param>
+        <param name="sag">${motors[name]['sag']}</param>
+      </xacro:if>
       <command_interface name="position"/>
       <state_interface name="position">
         <param name="initial_value">0.0</param>

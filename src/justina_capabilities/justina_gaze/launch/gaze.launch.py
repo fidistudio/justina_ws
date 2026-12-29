@@ -24,17 +24,30 @@ It needs the head controller running, so start the robot or Gazebo first:
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import (
+    EqualsSubstitution,
+    IfElseSubstitution,
+    LaunchConfiguration,
+    PathJoinSubstitution,
+)
 from launch_ros.actions import LifecycleNode
 from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description() -> LaunchDescription:
-    default_params = PathJoinSubstitution(
-        [FindPackageShare('justina_gaze'), 'config', 'gaze.yaml'])
+    config = PathJoinSubstitution([FindPackageShare('justina_gaze'), 'config'])
+    default_params = PathJoinSubstitution([config, 'gaze.yaml'])
+    # What the real robot does differently; the rest is in the default file.
+    robot_params = IfElseSubstitution(
+        EqualsSubstitution(LaunchConfiguration('hardware'), 'real'),
+        PathJoinSubstitution([config, 'real_robot.yaml']),
+        default_params)
     return LaunchDescription([
-        DeclareLaunchArgument('params_file', default_value=default_params,
-                              description='Parameters of Gaze'),
+        DeclareLaunchArgument('hardware', default_value='gazebo',
+                              choices=['gazebo', 'remote_gazebo', 'real'],
+                              description='Where the hardware layer runs'),
+        DeclareLaunchArgument('params_file', default_value=robot_params,
+                              description='Parameters of Gaze, over the default ones'),
         DeclareLaunchArgument('use_sim_time', default_value='false',
                               description='Use the Gazebo clock'),
         DeclareLaunchArgument('autostart', default_value='true',
@@ -45,7 +58,7 @@ def generate_launch_description() -> LaunchDescription:
             executable='gaze',
             name='gaze',
             namespace='',
-            parameters=[LaunchConfiguration('params_file'),
+            parameters=[default_params, LaunchConfiguration('params_file'),
                         {'use_sim_time': LaunchConfiguration('use_sim_time')}],
             autostart=LaunchConfiguration('autostart'),
             output='screen',

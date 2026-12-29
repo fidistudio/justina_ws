@@ -54,7 +54,7 @@ def test_every_mesh_exists() -> None:
     assert not missing, f'Missing meshes: {missing}'
 
 
-@pytest.mark.parametrize('hardware', ['gazebo', 'mock'])
+@pytest.mark.parametrize('hardware', ['gazebo', 'mock', 'real'])
 def test_ros2_control_covers_every_movable_joint(
     hardware: str,
 ) -> None:

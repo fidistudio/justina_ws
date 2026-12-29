@@ -1,0 +1,8 @@
+# What changes from gaze.yaml on the real robot (hardware:=real).
+/gaze:
+  ros__parameters:
+    # Limits of the motors, in justina_description/ros2_control/dynamixel_motors.yaml.
+    # TODO(robot): check whether the head can turn further than in the laboratory.
+    pan_limits: [-0.76, 0.76]
+    tilt_limits: [-0.73, 0.44]
+    max_velocity: 0.5  # rad/s; the motors are capped at 0.6

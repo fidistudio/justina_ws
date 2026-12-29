@@ -16,6 +16,7 @@
   <exec_depend>justina_base</exec_depend>
   <exec_depend>justina_controller_configuration</exec_depend>
   <exec_depend>justina_description</exec_depend>
+  <exec_depend>justina_dynamixel</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>openni2_camera</exec_depend>
