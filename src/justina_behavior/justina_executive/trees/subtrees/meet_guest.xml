@@ -32,7 +32,7 @@
       <!-- Before coming closer, while the whole body fits in the image. -->
       <ForceSuccess>
         <Sequence>
-          <Gaze mode="look_at_point" point="{position}"/>
+          <SubTree ID="FindAgain" person_id="{person}" position="{position}"/>
           <PerceivePeople mode="describe" track_id="{person}" description="{clothes}"/>
         </Sequence>
       </ForceSuccess>
@@ -64,7 +64,29 @@
     </Sequence>
   </BehaviorTree>
 
+  <!-- She learns the face while they talk: the test has seven minutes for everything. -->
   <BehaviorTree ID="TalkToGuest">
+    <Sequence>
+      <Script code="is_face_known := false"/>
+      <Parallel success_count="-1" failure_count="1">
+        <SubTree ID="AskGuest" _autoremap="true"/>
+        <ForceSuccess>
+          <PerceivePeople mode="register" track_id="{person}" timeout_s="20"
+                          face_embedding="{face}" _onSuccess="is_face_known := true"/>
+        </ForceSuccess>
+      </Parallel>
+      <!-- Without the face she looks for the guest in the seat that she offered. -->
+      <ForceSuccess>
+        <Sequence>
+          <SubTree ID="LearnFace" _skipIf="is_face_known" person="{person}" face="{face}"/>
+          <RememberPerson person_name="{guest}" face_embedding="{face}" role="GUEST"
+                          favorite_drink="{drink}" description="{clothes}"/>
+        </Sequence>
+      </ForceSuccess>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="AskGuest">
     <Sequence>
       <ForceSuccess>
         <Sequence>
@@ -80,14 +102,6 @@
       </ForceSuccess>
       <Script code="slots := 'name=' .. guest_name"/>
       <Say template_key="guest.welcome" slots="{slots}"/>
-      <!-- Without the face she looks for the guest in the seat that she offered. -->
-      <ForceSuccess>
-        <Sequence>
-          <SubTree ID="LearnFace" person="{person}" face="{face}"/>
-          <RememberPerson person_name="{guest}" face_embedding="{face}" role="GUEST"
-                          favorite_drink="{drink}" description="{clothes}"/>
-        </Sequence>
-      </ForceSuccess>
       <Sequence _skipIf="other_clothes == ''">
         <Script code="slots := 'name=' .. other_name .. ';description=' .. other_clothes"/>
         <Say template_key="guest.describe" slots="{slots}"/>

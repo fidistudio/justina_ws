@@ -48,6 +48,8 @@ RECOGNIZER_GROUP = 'justina_vision.face_recognizers'
 MATCH_SERVICE = '/knowledge/match_person'
 _SERVICE_TIMEOUT_S = 1.0
 _MIN_NOSE_CONFIDENCE = 0.5
+_EDGE = 0.06  # of the height of the image: a point this close to the edge may be outside
+_HIPS = [Keypoint.LEFT_HIP, Keypoint.RIGHT_HIP]
 _MIN_SHARPNESS = 0.7  # of a photo to register, compared to the sharpest one
 _POLL_S = 0.1  # how often the threads check whether to stop
 
@@ -508,27 +510,51 @@ def _clothes(image: np.ndarray, pose: BodyPose) -> dict[str, str]:
 
 
 def _trousers_color(image: np.ndarray, pose: BodyPose) -> str | None:
-    """Return the color along the thighs, if they are visible."""
-    thighs = [(Keypoint.LEFT_HIP, Keypoint.LEFT_KNEE), (Keypoint.RIGHT_HIP, Keypoint.RIGHT_KNEE)]
-    if pose.confidence[np.ravel(thighs)].min() < 0.5:
+    """Return the color along the thighs, if they are in sight."""
+    hips, knees = _HIPS, [Keypoint.LEFT_KNEE, Keypoint.RIGHT_KNEE]
+    if not _is_in_sight(image, pose, hips, knees):
         return None
     pixels = pose.pixels.round().astype(int)
-    hips = np.linalg.norm(pose.pixels[Keypoint.LEFT_HIP] - pose.pixels[Keypoint.RIGHT_HIP])
+    width = max(int(np.linalg.norm(np.subtract(*pose.pixels[hips])) / 2), 1)
     mask = np.zeros(image.shape[:2], np.uint8)
-    for hip, knee in thighs:
-        cv2.line(mask, pixels[hip].tolist(), pixels[knee].tolist(), 1, max(int(hips / 2), 1))
-    thigh_pixels = image[mask.astype(bool)]
-    return dominant_color(thigh_pixels, light_gains(image)) if len(thigh_pixels) else None
+    for hip, knee in zip(hips, knees):
+        cv2.line(mask, pixels[hip].tolist(), pixels[knee].tolist(), 1, width)
+    return _color_in(image, mask)
 
 
 def _shirt_color(image: np.ndarray, pose: BodyPose) -> str | None:
-    """Return the color between the shoulders and the hips, if they are visible."""
-    corners = [Keypoint.LEFT_SHOULDER, Keypoint.RIGHT_SHOULDER,
-               Keypoint.RIGHT_HIP, Keypoint.LEFT_HIP]
-    if pose.confidence[corners].min() < 0.5:
+    """Return the color between the shoulders and the hips, if they are in sight."""
+    shoulders = [Keypoint.LEFT_SHOULDER, Keypoint.RIGHT_SHOULDER]
+    if not _is_in_sight(image, pose, shoulders, _HIPS):
         return None
     mask = np.zeros(image.shape[:2], np.uint8)
-    cv2.fillConvexPoly(mask, pose.pixels[corners].round().astype(np.int32), 1)
+    corners = pose.pixels[[*shoulders, *reversed(_HIPS)]]
+    cv2.fillConvexPoly(mask, corners.round().astype(np.int32), 1)
+    return _color_in(image, mask)
+
+
+def _is_in_sight(image: np.ndarray, pose: BodyPose, top: list[Keypoint],
+                 bottom: list[Keypoint]) -> bool:
+    """
+    Tell whether enough of the garment between two pairs of points is visible.
+
+    Somebody close does not fit in the image: the model puts what is outside on
+    the edge, or beyond, with a low confidence. One of the pairs is enough then.
+    """
+    height, width = image.shape[:2]
+    margin = height * _EDGE
+    x, y = pose.pixels.T
+    is_clear = pose.confidence >= 0.5
+    is_cut = (x < margin) | (x > width - margin) | (y < margin) | (y > height - margin)
+    if not ((is_clear | is_cut)[top + bottom].all()
+            and (is_clear[top].all() or is_clear[bottom].all())):
+        return False
+    inside = pose.pixels.clip(0, [width, height])
+    length = np.linalg.norm(inside[top].mean(axis=0) - inside[bottom].mean(axis=0))
+    return length > np.linalg.norm(np.subtract(*pose.pixels[top])) / 3
+
+
+def _color_in(image: np.ndarray, mask: np.ndarray) -> str | None:
     pixels = image[mask.astype(bool)]
     return dominant_color(pixels, light_gains(image)) if len(pixels) else None
 
