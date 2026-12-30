@@ -1,0 +1,7 @@
+# The controller_manager of the Robotino with joints:=passive: the drivers only
+# read, and the motors get no torque nor goals.
+/controller_manager:
+  ros__parameters:
+    update_rate: 100  # Hz
+    hardware_components_initial_state:
+      inactive: [arm_right, arm_left, head, torso]
