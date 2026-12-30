@@ -90,9 +90,8 @@ hardware layer in an image of its own, small and already compiled
 | Robotino | `robotino.launch.py`, the default command of its image | the base and its brake, the laser, the model and the controllers |
 | Main | any launch file with `hardware:=real` | `twist_mux`, the head camera, Nav2, MoveIt and the Skills |
 
-**Not finished:** there is no driver yet for the torso or the grippers: their
-joints are mock ones, which move nothing. The drivers of the base, the arms and
-the head have not been tried on the robot.
+**Not finished:** there is no driver yet for the grippers: their joints are mock
+ones, which move nothing. The other drivers have not been tried on the robot.
 
 Build the image on any computer with the repository, and take it to the
 Robotino over the ethernet:
@@ -140,7 +139,7 @@ at `/base/emergency_stop`: if it is `true` when released, change
 The library of Festo is only in the image of the Robotino. Elsewhere the
 package builds and runs its tests without it, but not the executable.
 
-### The arms and the head
+### The arms, the head and the torso
 
 `justina_dynamixel` is the ros2_control hardware of the Dynamixel MX motors.
 There is one component for each serial port (`arm_right`, `arm_left` and
@@ -156,14 +155,19 @@ There is one component for each serial port (`arm_right`, `arm_left` and
 
 `justina_description/ros2_control/dynamixel_motors.yaml` has the id, the zero,
 the direction, the limits and the sag of every motor, taken from the software of
-the laboratory. **The first time on the robot,** hold the arms, start
-`robotino.launch.py` and compare `/joint_states` with the angles that you see
-before sending any goal.
+the laboratory. **The first time on the robot,** turn the motors off and on,
+start `robotino.launch.py joints:=passive`, which gives them no torque, move
+each joint by hand and compare `/joint_states` with the angle that you see. The
+controllers of those joints fail to start then, as they should.
 
-If an arm or the head is missing at the start, the rest works without it. If its
-motors stop answering later, its component goes to `unconfigured`, and its
-controller and `joint_state_broadcaster` stop. Once they answer again, on the
-Robotino:
+`justina_torso` does the same with the torso and its Pololu Jrk, at 20 Hz. The
+Jrk keeps the speed, the gains and the two ends of its travel in its own
+configuration, which this software does not change.
+
+If an arm, the head or the torso is missing at the start, the rest works
+without it. If it stops answering later, its component goes to `unconfigured`,
+and its controller and `joint_state_broadcaster` stop. Once it answers again,
+on the Robotino:
 
 ```bash
 docker exec -it justina_robotino /entrypoint.sh bash
