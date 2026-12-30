@@ -10,7 +10,7 @@
 
   object is what DetectObjects looks for and what Justina says, and object_id what she
   took: the coke, if object was the drinks. from is a place of the knowledge base with a
-  surface; with from="" she goes where the object was last seen and then to its usual
+  surface, or a room, and then she goes to its tables one by one; with from="" she goes where the object was last seen and then to its usual
   places, until she sees it. If she cannot take it, she steps back, stands in front of it
   again and tries once more: the first try may have moved it, or a hand may touch the
   table. Pick only reaches what is less than 35 cm from the edge of the table.

@@ -20,6 +20,8 @@
 #
 # needs_surface marks a place where the Task takes or leaves its object: before
 # asking whether the plan is right, she checks that it can be done there.
+# She takes the object from an optional place, which may be a room, and leaves it on the
+# others.
 #
 # An example says the arguments as the person does; leave out the optional
 # ones that the person does not mention.
@@ -50,9 +52,10 @@ PickObject:
   narration: "pick up the {object}[ from the {source}]"
   args:
     object: {kind: object}
-    source: {kind: location, optional: true, needs_surface: true}  # empty: where she last saw it, or its usual places
+    source: {kind: location, optional: true, needs_surface: true}  # empty: where she last saw it, or its usual places; a room: its tables
   examples:
     - {say: pick up the water from the desk, args: {object: water, source: desk}}
+    - {say: go to the bedroom then look for a drink and take it, args: {object: drinks, source: bedroom}}
 
 PlaceObject:
   enabled: true
@@ -70,11 +73,12 @@ BringObject:
   narration: "take the {object}[ from the {source}] to the {destination}"
   args:
     object: {kind: object}
-    source: {kind: location, optional: true, needs_surface: true}  # empty: where she last saw it, or its usual places
+    source: {kind: location, optional: true, needs_surface: true}  # empty: where she last saw it, or its usual places; a room: its tables
     destination: {kind: location, needs_surface: true}
   examples:
     - {say: take the coke to the desk, args: {object: coke, destination: desk}}
     - {say: bring the water from the shelf to the entrance, args: {object: water, source: shelf, destination: entrance}}
+    - {say: go to the kitchen then find a snack and get it and put it on the desk, args: {object: snacks, source: kitchen, destination: desk}}
 
 FindPerson:
   enabled: true

@@ -348,7 +348,11 @@ protected:
     }
     BT::TestNodeConfig resolve;
     resolve.success_script = "display_name := 'a place'";
-    m_factory.addSubstitutionRule("*ResolveLocation*", resolve);
+    m_factory.addSubstitutionRule("LookAtPlace*ResolveLocation*", resolve);
+    if (m_location == "office") {  // a room is not a place
+      resolve.return_status = BT::NodeStatus::FAILURE;
+    }
+    m_factory.addSubstitutionRule("SearchPlaces*ResolveLocation*", resolve);
     BT::TestNodeConfig search;
     search.success_script = "places := 'desk;white_table'";
     m_factory.addSubstitutionRule("*GetSearchPlan*", search);
@@ -409,6 +413,13 @@ TEST_F(FindObject, OnlyLooksWhereThePersonSaid)
   m_location = "shelf";
   EXPECT_EQ(run(0), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(m_trips, 1);
+}
+
+TEST_F(FindObject, GoesToTheTablesOfTheRoomThatThePersonSaid)
+{
+  m_location = "office";
+  EXPECT_EQ(run(3), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_trips, 2);
 }
 
 /// The Tasks with people and those that count, without Skills. PerceivePeople and
@@ -870,6 +881,7 @@ protected:
   {
     m_factory.addSubstitutionRule("*Sleep*", "Sleep");
     m_factory.addSubstitutionRule("*StepBack*", BT::TestNodeConfig{});
+    m_factory.addSubstitutionRule("*CheckSource*", BT::TestNodeConfig{});
     m_factory.addSubstitutionRule("*CheckTable*", BT::TestNodeConfig{});
     m_factory.addSubstitutionRule("*ConfirmPlan*", BT::TestNodeConfig{});
     m_factory.addSubstitutionRule("*SearchPlaces*", lasting(0, "places := 'white_table'"));

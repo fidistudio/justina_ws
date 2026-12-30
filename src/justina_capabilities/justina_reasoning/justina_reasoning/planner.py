@@ -103,6 +103,8 @@ class Planner:
                 said = step[arg]
                 if arg == 'object' and normalize(said or '') in _ANY_OBJECT:
                     said = None
+                if spec['kind'] == 'person' and _is_place_of(step, said):
+                    said = None
                 if not _tells_something(said, spec['kind']):
                     if arg in tools[step['task']]['parameters']['required']:
                         return Interpret.Result(code=Interpret.Result.PARSE_ERROR)
@@ -146,6 +148,14 @@ def _tells_something(said: str | None, kind: str) -> bool:
     if said in (None, 'null'):
         return False
     return bool(describe_person(said) if kind in ('person', 'description') else plain_words(said))
+
+
+def _is_place_of(step: dict[str, str | None], person: str | None) -> bool:
+    """Tell 'the person in the lab' of a step that already has the lab: it is anybody there."""
+    words = describe_person(person or '')
+    return any(words in (f'in {place}', f'at {place}')
+               for place in (describe_person(said or '') for arg, said in step.items()
+                             if arg in ('location', 'source')))
 
 
 def _failure(code: int, what: str) -> Interpret.Result:
