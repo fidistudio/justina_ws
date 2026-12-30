@@ -58,6 +58,9 @@
             <input_port name="robot" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where the robot is</input_port>
             <output_port name="pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where to stand, for NavigateTo</output_port>
         </Action>
+        <Action ID="ForgetPeople">
+            <input_port name="service_name" type="std::string" default="">Service name</input_port>
+        </Action>
         <Action ID="Gaze">
             <input_port name="action_name" type="std::string" default="">Action server name</input_port>
             <input_port name="mode" type="std::string">fixed, look_at_point, track_person, look_at_nav_goal, look_along_path, scan or guide</input_port>
@@ -131,13 +134,14 @@
         </Action>
         <Action ID="PerceivePeople">
             <input_port name="action_name" type="std::string" default="">Action server name</input_port>
-            <input_port name="mode" type="std::string" default="find">find, register or match</input_port>
+            <input_port name="mode" type="std::string" default="find">find, register, match or describe</input_port>
             <input_port name="timeout_s" type="float" default="0.000000">How long to wait for somebody; 0 = its default</input_port>
             <input_port name="track_id" type="unsigned int" default="0">Track to look for; 0 = anybody</input_port>
             <input_port name="want_attributes" type="bool" default="false">Also tell the color of the shirt</input_port>
             <input_port name="who" type="std::string" default="">Name to look for; empty = anybody</input_port>
             <output_port name="code" type="unsigned char">PerceivePeople result code: 0 OK, 1 NOT_FOUND, 2 NO_FACE, 3 UNAVAILABLE</output_port>
             <output_port name="count" type="int">How many there are</output_port>
+            <output_port name="description" type="std::string">describe: such as a red shirt, for Say</output_port>
             <output_port name="face_embedding" type="std::vector&lt;float, std::allocator&lt;float&gt; &gt;">register: for RememberPerson</output_port>
             <output_port name="people" type="std::vector&lt;justina_interfaces::msg::Person_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::Person_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">Everybody it sees, the closest first</output_port>
             <output_port name="person_id" type="std::string">The closest one, for Gaze</output_port>
