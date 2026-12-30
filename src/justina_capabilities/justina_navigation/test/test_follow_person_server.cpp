@@ -103,7 +103,7 @@ protected:
 private:
   rclcpp::Publisher<PersonArray>::SharedPtr m_people{
     m_node->create_publisher<PersonArray>("perception/people", rclcpp::SensorDataQoS{})};
-  tf2_ros::StaticTransformBroadcaster m_tf{m_node};
+  tf2_ros::StaticTransformBroadcaster m_tf{*m_node};
   rclcpp_action::Server<NavigateToPose>::SharedPtr m_nav2{
     rclcpp_action::create_server<NavigateToPose>(
       m_node, "navigate_to_pose",
