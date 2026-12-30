@@ -52,9 +52,9 @@ def lift_body(pose: BodyPose, depth: np.ndarray, intrinsics: Intrinsics,
         _depth_at(depth, *pixel) if confidence >= _MIN_CONFIDENCE else np.nan
         for pixel, confidence in zip(pose.pixels, pose.confidence)])
     # The torso is wide and hard to miss; next to an arm, the pixel may be the wall.
-    torso_z = _median(z[list(TORSO)])
+    torso_z = _lower_median(z[list(TORSO)])
     if np.isnan(torso_z):
-        torso_z = _median(z)
+        torso_z = _lower_median(z)
     if np.isnan(torso_z):
         return None
     z[np.abs(z - torso_z) > _REACH] = np.nan
@@ -85,6 +85,16 @@ def _mean_of_seen(points: np.ndarray, keypoints: Iterable[Keypoint]) -> np.ndarr
 def _median(values: np.ndarray) -> float:
     seen = values[~np.isnan(values)]
     return float(np.median(seen)) if len(seen) else np.nan
+
+
+def _lower_median(values: np.ndarray) -> float:
+    """
+    Return the median, or the closest of the two in the middle; NaN if there are none.
+
+    With half of the points on the wall, their mean is a depth where there is nothing.
+    """
+    seen = np.sort(values[~np.isnan(values)])
+    return float(seen[(len(seen) - 1) // 2]) if len(seen) else np.nan
 
 
 def _depth_at(depth: np.ndarray, x: float, y: float) -> float:
