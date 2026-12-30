@@ -93,11 +93,12 @@
       <!-- An answer takes a second or two; the test does not wait for a slow one. -->
       <Timeout msec="20000">
         <AskImage image="{photo}"
-                  question="Tell how to recognize the person in the center of the image. Name each
-                            garment in sight with its color, then the color of the hair, or the
-                            hat or helmet that covers it, and glasses if there are any. Name only
-                            what the image shows. Answer like this: a green shirt, gray trousers
-                            and blonde hair"
+                  question="Tell how to recognize the person in the center of the image. Name the
+                            main garment of the upper body and the one of the legs, each with its
+                            color, then the color of the hair, or the hat or helmet that covers
+                            it, and glasses if there are any. Name nothing else, and only what the
+                            image shows. Answer like this: a green shirt, gray trousers and blonde
+                            hair"
                   answer="{clothes}"/>
       </Timeout>
     </Sequence>

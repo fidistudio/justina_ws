@@ -130,20 +130,20 @@ Con los valores de hoy:
 \begin{tabular}{@{}lr@{}}
 \toprule
 \cod{listen} & 1000 \\
-\cod{interpret} & 3300 \\
+\cod{interpret} & 4000 \\
 \cod{detect_objects} y \cod{perceive_placement} (el mismo modelo) & 500 \\
 \cod{perceive_people} & 450 \\
 \midrule
-\textbf{Todas a la vez} & \textbf{5250} de 6500 \\
+\textbf{Todas a la vez} & \textbf{5950} de 6500 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 O sea que hoy caben todas, y el mecanismo todavía no tiene que sacar a nadie. Está para cuando agreguemos otro
-modelo o crezca alguno. Quedan 1250~MB.
+modelo o crezca alguno. Quedan 550~MB.
 
-Para ver qué haría, imagina un presupuesto de 4000. Listen está Inactive (1000) y una Task pide Interpret
-(3300). Son 4300: sobran 300. El registro descarga Listen, espera a que termine, y carga
+Para ver qué haría, imagina un presupuesto de 4500. Listen está Inactive (1000) y una Task pide Interpret
+(4000). Son 5000: sobran 500. El registro descarga Listen, espera a que termine, y carga
 Interpret. En el log aparece \cod{unloading listen to make room for /reasoning/llm_server}.
 
 Si no hay a quién sacar, avisa (\cod{does not fit in the VRAM budget}) y \textbf{la carga de todos modos}. Es
@@ -224,7 +224,7 @@ Al arrancar, el ejecutivo escribe qué hará con cada una, por ejemplo \cod{skil
 \begin{enumerate}
   \item Arranca la demo con \cod{default} y corre \cod{understand}, viendo \cod{nvidia-smi}. Repite con
     \cod{gpsr}. ¿Cuándo sube la memoria en cada una?
-  \item Pon \cod{vram_budget_mb} en 4000 y busca los mensajes del registro.
+  \item Pon \cod{vram_budget_mb} en 4500 y busca los mensajes del registro.
   \item Escribe un perfil para una prueba en la que Justina sólo reciba a gente en la puerta. ¿Qué dejarías
     \emph{hot}?
 \end{enumerate}

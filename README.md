@@ -473,12 +473,12 @@ COCO, with the answers checked by eye:
 | | Shirt color right | Trousers color right |
 | --- | --- | --- |
 | Rules over the pixels | 32 of 48 | 39 of 49 |
-| AskImage | 48 of 48 | 47 of 49 |
+| AskImage | 48 of 48 | 48 of 49 |
 
-It also tells the hair and the hat, and the glasses of 6 of the 10 people who wear them. In Gazebo,
+It also tells the hair and the hat, and the glasses of 3 of the 10 people who wear them. In Gazebo,
 with a guest against the light, once it called a white shirt gray and black hair brown. An answer
-takes some 6 s on a CPU of 4 cores. The time and the VRAM on a GPU are not
-measured yet: `vram_mb` adds the 700 MB that `llama-server` estimates for the images.
+takes 0.8 s on an RTX 5080, where the model and its eyes take 3856 MiB of VRAM, and some 9 s on a
+CPU of 4 cores.
 
 ## Knowledge base
 
