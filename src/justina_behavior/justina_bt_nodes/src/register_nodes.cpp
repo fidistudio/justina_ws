@@ -23,6 +23,7 @@
 #include "justina_bt_nodes/ask_image_action.hpp"
 #include "justina_bt_nodes/back_up_action.hpp"
 #include "justina_bt_nodes/detect_objects_action.hpp"
+#include "justina_bt_nodes/detect_sound_action.hpp"
 #include "justina_bt_nodes/face_object.hpp"
 #include "justina_bt_nodes/face_point.hpp"
 #include "justina_bt_nodes/follow_behind_action.hpp"
@@ -96,6 +97,8 @@ void registerNodes(
   factory.registerNodeType<ReleaseSkill>("ReleaseSkill", std::ref(registry));
   factory.registerNodeType<SayAction>(
     "Say", BT::RosNodeParams{node, "/hri/say"}, std::ref(registry));
+  factory.registerNodeType<DetectSoundAction>(
+    "DetectSound", BT::RosNodeParams{node, "/hri/detect_sound"}, std::ref(registry));
   factory.registerNodeType<ListenAction>(
     "Listen", BT::RosNodeParams{node, "/hri/listen"}, std::ref(registry));
   factory.registerNodeType<InterpretAction>(

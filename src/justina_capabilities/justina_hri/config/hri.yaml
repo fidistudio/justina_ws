@@ -1,4 +1,4 @@
-# Parameters of the hri process: the Say and Listen Skills and the microphone.
+# Parameters of the hri process: the Say, Listen and DetectSound Skills and the microphone.
 
 /hri/say:
   ros__parameters:
@@ -32,6 +32,14 @@
     ready_earcon: true        # two short tones when the robot starts listening
     earcon_volume: 0.6
     post_speech_margin_ms: 300  # ignore the microphone this long after Say talks
+
+/hri/detect_sound:            # hri.launch.py sets the path of the model
+  ros__parameters:
+    # The classes of YAMNet that count as each sound (yamnet_class_map.csv has them all).
+    doorbell: ['Doorbell', 'Ding-dong', 'Ding', 'Chime', 'Bell']
+    knock: ['Knock', 'Tap', 'Thump, thud', 'Door']
+    min_score: 0.2            # from 0 to 1; higher, it misses more bells and invents fewer
+    default_timeout_s: 30.0   # when a goal says 0
 
 /hri/audio_capture:
   ros__parameters:

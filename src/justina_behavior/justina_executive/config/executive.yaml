@@ -21,6 +21,9 @@
         node: /hri/listen
         vram_mb: 1000           # Whisper medium int8 on CUDA: some 830 MiB in use (1070 MiB
                                 # measured with its CUDA context, RTX 5080), plus margin
+      detect_sound:
+        node: /hri/detect_sound
+        vram_mb: 0              # YAMNet runs on the CPU
       interpret:
         node: /reasoning/llm_server
         vram_mb: 4000           # Qwen3.5-4B Q4_K_M: 3100 MiB measured in use (RTX 5080), plus
@@ -93,6 +96,7 @@
         manipulation: hot
         say: hot
         listen: warm
+        detect_sound: warm
         interpret: warm         # only to describe the first guest
         detect_objects: cold
         perceive_people: warm
