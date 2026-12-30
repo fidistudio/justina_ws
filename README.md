@@ -484,6 +484,11 @@ To take or leave objects on a piece of furniture it also needs a `surface`: a po
 `usual_locations`, of a category or of one object, says where to look for it when nobody says
 where it is.
 
+`size_cm` and `weight_g` of an object answer "what is the biggest drink on the desk" or "the
+heaviest object" (`/knowledge/compare_objects`). She recognizes the objects of the table and compares these
+numbers, not what the camera measures, which only sees the front. An object without them never
+wins, so measure all of them in the Setup Days. Those of `biorobotics_lab.yaml` are approximate.
+
 It remembers where each object was last seen. The Tasks tell it with
 `/knowledge/update_object` when they see an object, take it or leave it, and
 `/knowledge/search_plan` gives that place first and then the usual ones. It is a hint and

@@ -144,6 +144,24 @@ def test_an_unknown_description_is_reported(planner, llm, tool, tools, vocabular
     assert result.explanation == 'wearing a brown jacket'
 
 
+@pytest.mark.parametrize(('step', 'expected'), [
+    ({'comparison': 'largest', 'object': 'the drinks'},
+     {'comparison': 'biggest', 'object': 'drinks'}),
+    ({'comparison': 'heaviest', 'object': 'object'}, {'comparison': 'heaviest'})])
+def test_objects_are_compared_with_fixed_words(planner, llm, tool, vocabulary, step, expected):
+    compare = tool('CompareObjects', required=['comparison'], optional=['object'])
+    llm.will_plan({'task': 'CompareObjects', **step})
+    assert args_of(planner.plan('...', [compare], vocabulary).plan[0]) == expected
+
+
+def test_an_unknown_comparison_is_reported(planner, llm, tool, vocabulary):
+    compare = tool('CompareObjects', required=['comparison'], optional=['object'])
+    llm.will_plan({'task': 'CompareObjects', 'comparison': 'tastiest', 'object': None})
+    result = planner.plan('...', [compare], vocabulary)
+    assert result.code == Interpret.Result.UNKNOWN_ENTITY
+    assert result.explanation == 'tastiest'
+
+
 def test_a_text_keeps_its_words(planner, llm, tool, tools, vocabulary):
     tell = tool('Tell', required=['question'])
     llm.will_plan({'task': 'Tell', 'question': 'What is the time?'})

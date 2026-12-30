@@ -108,6 +108,16 @@ TEST_F(NextPerson, TakesEachPersonOnce)
   EXPECT_EQ(m_blackboard->get<int>("count"), 3);
 }
 
+TEST_F(NextPerson, SaysWhatThePersonDoes)
+{
+  Person person;
+  person.posture = Person::POSTURE_LYING;
+  m_blackboard->set("people", std::vector{person});
+  EXPECT_EQ(take("posture=\"{posture}\" gesture=\"{gesture}\""), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_blackboard->get<std::string>("posture"), "lying_down");
+  EXPECT_EQ(m_blackboard->get<std::string>("gesture"), "");
+}
+
 TEST_F(NextPerson, LeavesOutWhoeverIsFar)
 {
   m_blackboard->set("robot", geometry_msgs::msg::PoseStamped{});

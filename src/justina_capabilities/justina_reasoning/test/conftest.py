@@ -20,6 +20,9 @@ from justina_reasoning.llm_backend import Generation
 from justina_reasoning.vocabulary import Entity
 import pytest
 
+_KINDS = {'object': 'object', 'person': 'person', 'comparison': 'comparison', 'trait': 'trait',
+          'question': 'text'}
+
 
 def make_tool(name, required=(), optional=(), examples=()):
     """One Task as TaskCatalog::toJsonSchema() writes it; 'object' is the only object."""
@@ -28,9 +31,8 @@ def make_tool(name, required=(), optional=(), examples=()):
         'name': name, 'description': f'Do {name}.', 'examples': list(examples),
         'parameters': {
             'type': 'object', 'required': list(required),
-            'properties': {arg: {'type': 'string', 'kind': 'object' if arg == 'object'
-                                 else 'person' if arg == 'person' else 'text' if arg == 'question'
-                                 else 'location'} for arg in args}}}
+            'properties': {arg: {'type': 'string', 'kind': _KINDS.get(arg, 'location')}
+                           for arg in args}}}
 
 
 @pytest.fixture

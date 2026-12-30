@@ -59,6 +59,18 @@ DESCRIPTIONS = (
       for color in _COLORS))
 
 
+# The kinds whose words do not come from the knowledge base. It compares two objects by these
+# ids (/knowledge/compare_objects), and the tree of DescribePerson finds out these traits.
+FIXED_WORDS: Vocabulary = {
+    'comparison': (
+        Entity('biggest', ('biggest', 'largest')), Entity('smallest', ('smallest',)),
+        Entity('thinnest', ('thinnest',)), Entity('heaviest', ('heaviest',)),
+        Entity('lightest', ('lightest',))),
+    'trait': (
+        Entity('name', ('name',)), Entity('pose', ('pose', 'posture')),
+        Entity('gesture', ('gesture',)))}
+
+
 def normalize(text: str) -> str:
     """Lower case, no punctuation nor article: 'The White_Table!' -> 'white table'."""
     return _ARTICLE.sub('', plain_words(text))

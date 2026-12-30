@@ -66,6 +66,14 @@ constexpr double kSamePerson{0.5};  // m between two sightings of somebody who d
   return fits ? Fit::Yes : Fit::No;
 }
 
+/// The word of a gesture or a posture; empty if there is none, or if it is not known.
+template<typename Words>
+[[nodiscard]] std::string wordOf(const Words & words, std::uint8_t value)
+{
+  const auto word = std::ranges::find(words, value, &Words::value_type::second);
+  return word == words.end() ? "" : std::string{word->first};
+}
+
 }  // namespace
 
 Fit fitOf(const Person & person, std::string_view wanted)
@@ -111,6 +119,8 @@ BT::PortsList NextPerson::providedPorts()
     BT::OutputPort<int>("count", "How many were taken so far"),
     BT::OutputPort<std::string>("person_id", "For Gaze"),
     BT::OutputPort<geometry_msgs::msg::PointStamped>("position", "Where that person is"),
+    BT::OutputPort<std::string>("posture", "standing, sitting, lying_down or empty"),
+    BT::OutputPort<std::string>("gesture", "waving, pointing_to_the_left... or empty"),
     BT::OutputPort<bool>("needs_asking", "Only the person can tell the name"),
   };
 }
@@ -149,6 +159,8 @@ BT::NodeStatus NextPerson::tick()
   setOutput("seen", std::move(seen));
   setOutput("person_id", idOf(*next));
   setOutput("position", position);
+  setOutput("posture", wordOf(kPostures, next->posture));
+  setOutput("gesture", wordOf(kGestures, next->gesture));
   setOutput("needs_asking", fitOf(*next, wanted) == Fit::Maybe);
   return BT::NodeStatus::SUCCESS;
 }

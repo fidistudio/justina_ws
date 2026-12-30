@@ -472,7 +472,9 @@ protected:
       [this](BT::TreeNode & self) {
         std::vector<Detection> detections;
         for (const auto x : m_table(m_looks++)) {
-          detections.emplace_back().detection.bbox.center.position.x = x;
+          auto & detection = detections.emplace_back().detection;
+          detection.bbox.center.position.x = x;
+          detection.results.emplace_back().hypothesis.class_id = "coke";
         }
         self.setOutput("detections", detections);
         if (m_hasCamera) {
@@ -491,9 +493,9 @@ protected:
       });
     replace(
       "Listen",
-      {BT::InputPort<std::string>("mode"), BT::OutputPort<std::string>("entity_id"),
+      {BT::InputPort<std::string>("mode"), BT::InputPort<std::string>("vocabulary"),
         BT::InputPort<int>("min_silence_ms"), BT::InputPort<float>("max_utterance_s"),
-        BT::OutputPort<std::string>("text")},
+        BT::OutputPort<std::string>("entity_id"), BT::OutputPort<std::string>("text")},
       [this](BT::TreeNode & self) {
         self.setOutput("entity_id", std::string{++m_questions == m_yesTo ? "yes" : "no"});
         return BT::NodeStatus::SUCCESS;
@@ -587,6 +589,90 @@ TEST_F(PeopleTasks, CountsTheObjectsOfTheWholeTable)
   EXPECT_EQ(m_said.back(), "count.result|what=drinks;location=hallway;count=0");
   m_hasCamera = false;
   EXPECT_EQ(run(count), BT::NodeStatus::FAILURE);
+}
+
+TEST_F(PeopleTasks, ComparesTheObjectsThatSheSees)
+{
+  std::string compared;
+  replace(
+    "ChooseObject",
+    {BT::InputPort<std::vector<std::string>>("object_ids"),
+      BT::InputPort<std::string>("comparison"), BT::OutputPort<std::string>("display_name")},
+    [&compared](BT::TreeNode & self) {
+      const auto ids = self.getInput<std::vector<std::string>>("object_ids");
+      if (!ids || ids->empty()) {
+        return BT::NodeStatus::FAILURE;
+      }
+      compared = self.getInput<std::string>("comparison").value() + ' ' + ids->front();
+      self.setOutput("display_name", ids->front());
+      return BT::NodeStatus::SUCCESS;
+    });
+  const std::string compare{
+    "ID=\"CompareObjects\" comparison=\"biggest\" object=\"\" location=\"table\""};
+  m_table = [](int) {return std::vector{0.1, 0.5};};
+  EXPECT_EQ(run(compare), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(compared, "biggest coke");
+  EXPECT_EQ(m_said.back(), "compare.result|comparison=biggest;location=hallway;object=coke");
+}
+
+TEST_F(PeopleTasks, ComparingNothingFails)
+{
+  m_table = [](int) {return std::vector<double>{};};
+  EXPECT_EQ(
+    run("ID=\"CompareObjects\" comparison=\"biggest\" object=\"\" location=\"table\""),
+    BT::NodeStatus::FAILURE);
+  EXPECT_EQ(m_said.back(), "compare.unknown|comparison=biggest;location=hallway");
+}
+
+TEST_F(PeopleTasks, SaysTheGestureAndThePoseOfAPerson)
+{
+  const auto describe = [this](const std::string & trait) {
+      return run(
+        "ID=\"DescribePerson\" trait=\"" + trait + "\" location=\"desk\" listener=\"\"");
+    };
+  auto person = personAt(3.0, Person::GESTURE_WAVING);
+  person.posture = Person::POSTURE_SITTING;
+  // Somebody else is closer from the second look on: it is still the first one.
+  m_see = [&person](int look) {
+      return look == 0 ? std::vector{person} : std::vector{personAt(1.0), person};
+    };
+  EXPECT_EQ(describe("gesture"), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_said.back(), "person.trait|trait=gesture;location=desk;value=waving");
+  m_see = [&person](int) {return std::vector{person};};
+  EXPECT_EQ(describe("pose"), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_said.back(), "person.trait|trait=pose;location=desk;value=sitting");
+}
+
+TEST_F(PeopleTasks, NoGestureIsAnAnswerButNoPoseIsNot)
+{
+  m_see = [](int) {return std::vector{personAt(3.0)};};
+  EXPECT_EQ(
+    run("ID=\"DescribePerson\" trait=\"gesture\" location=\"desk\" listener=\"\""),
+    BT::NodeStatus::SUCCESS);
+  EXPECT_TRUE(m_said.back().starts_with("person.no_gesture|"));
+  EXPECT_EQ(
+    run("ID=\"DescribePerson\" trait=\"pose\" location=\"desk\" listener=\"\""),
+    BT::NodeStatus::FAILURE);
+  EXPECT_EQ(m_said.back(), "person.unclear|");
+}
+
+TEST_F(PeopleTasks, AsksTheNameAndTellsItToTheListener)
+{
+  m_see = [](int) {return std::vector{personAt(3.0)};};
+  replace(
+    "Listen",
+    {BT::InputPort<std::string>("mode"), BT::InputPort<std::string>("vocabulary"),
+      BT::InputPort<int>("min_silence_ms"), BT::InputPort<float>("max_utterance_s"),
+      BT::OutputPort<std::string>("text"), BT::OutputPort<std::string>("entity_id")},
+    [](BT::TreeNode & self) {
+      self.setOutput("entity_id", std::string{"Jane"});
+      return BT::NodeStatus::SUCCESS;
+    });
+  EXPECT_EQ(
+    run("ID=\"DescribePerson\" trait=\"name\" location=\"entrance\" listener=\"desk\""),
+    BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_said.back(), "person.trait|trait=name;location=entrance;value=Jane");
+  EXPECT_NE(m_gaze, "look_along_path") << "she looks at the listener";
 }
 
 TEST_F(PeopleTasks, AsksEachPersonForTheName)

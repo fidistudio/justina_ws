@@ -146,6 +146,10 @@ KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_activate(
     "~/update_object", [this](
       const std::shared_ptr<UpdateObject::Request> request,
       std::shared_ptr<UpdateObject::Response> response) {onUpdateObject(request, response);});
+  m_compareObjectsService = create_service<CompareObjects>(
+    "~/compare_objects", [this](
+      const std::shared_ptr<CompareObjects::Request> request,
+      std::shared_ptr<CompareObjects::Response> response) {onCompareObjects(request, response);});
   m_queryObjectsService = create_service<QueryObjects>(
     "~/query_objects", [this](
       const std::shared_ptr<QueryObjects::Request> request,
@@ -225,6 +229,7 @@ void KnowledgeManagerNode::closeServices()
   m_searchPlanService.reset();
   m_updateObjectService.reset();
   m_queryObjectsService.reset();
+  m_compareObjectsService.reset();
   m_rememberService.reset();
   m_matchService.reset();
   m_forgetService.reset();
@@ -344,6 +349,23 @@ void KnowledgeManagerNode::onQueryObjects(
     sighting.owner_id = seen.ownerId;
     sighting.stamp = rclcpp::Time{seen.stamp.count()};
   }
+}
+
+void KnowledgeManagerNode::onCompareObjects(
+  const std::shared_ptr<CompareObjects::Request> request,
+  std::shared_ptr<CompareObjects::Response> response) const
+{
+  const auto object = m_world->compareObjects(request->type_ids, request->comparison);
+  if (!object) {
+    RCLCPP_WARN(
+      get_logger(), "compare_objects: no size_cm or weight_g to tell the %s",
+      request->comparison.c_str());
+    response->code = CompareObjects::Response::UNKNOWN;
+    return;
+  }
+  response->code = CompareObjects::Response::OK;
+  response->type_id = object->entityId;
+  response->display_name = object->displayName;
 }
 
 void KnowledgeManagerNode::onRememberPerson(

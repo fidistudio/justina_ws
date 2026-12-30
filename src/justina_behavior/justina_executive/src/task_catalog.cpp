@@ -28,8 +28,8 @@ namespace justina_executive
 namespace
 {
 
-constexpr std::array<std::string_view, 5> kArgKinds{
-  "location", "object", "person", "description", "text"};
+constexpr std::array<std::string_view, 7> kArgKinds{
+  "location", "object", "person", "description", "comparison", "trait", "text"};
 
 [[nodiscard]] TaskSpec readTask(const std::string & name, const YAML::Node & node)
 {

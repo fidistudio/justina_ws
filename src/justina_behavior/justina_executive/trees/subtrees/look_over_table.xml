@@ -1,0 +1,61 @@
+<?xml version="1.0"?>
+<!--
+  Goes to a place and looks at all the objects on it:
+
+    <include path="../subtrees/look_over_table.xml"/>
+    ...
+    <SubTree ID="LookOverTable" object="drinks" location="desk" display_name="{name}"
+             count="{count}" object_ids="{object_ids}"/>
+
+  object="" is any object. One view does not cover a table, so she turns the head from side to
+  side; each object counts once in count, and each type once in object_ids. None is also an
+  answer: it fails, and says so, only if she cannot get there or sees nothing at all.
+-->
+<root BTCPP_format="4">
+  <include path="go_to_place.xml"/>
+
+  <BehaviorTree ID="LookOverTable">
+    <Sequence>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="detect_objects" state="active"/>
+        <SubTree ID="GoToPlace" place="{location}" display_name="{display_name}"/>
+      </Parallel>
+      <Script code="count := 0; has_looked := false"/>
+      <!-- At the pose of a table of 1.2 m, both ends of it are inside these views. -->
+      <LoopString queue="0.6;0.0;-0.6" value="{pan}">
+        <Sequence>
+          <ForceSuccess>
+            <Gaze mode="fixed" pan="{pan}" tilt="-0.5"/>
+          </ForceSuccess>
+          <Repeat num_cycles="2">
+            <SubTree ID="AddObjectsInView" object="{object}" seen="{seen}" count="{count}"
+                     object_ids="{object_ids}" has_looked="{has_looked}"/>
+          </Repeat>
+        </Sequence>
+      </LoopString>
+      <Fallback>
+        <ScriptCondition code="has_looked"/>
+        <ForceFailure>
+          <Say template_key="look.failed"/>
+        </ForceFailure>
+      </Fallback>
+      <ReleaseSkill skill="detect_objects"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Adds the objects that are not in seen yet. It never fails. -->
+  <BehaviorTree ID="AddObjectsInView">
+    <Sequence>
+      <Script code="code := 2"/>
+      <ForceSuccess>
+        <Sequence>
+          <DetectObjects queries="{object}" detections="{detections}" code="{code}"/>
+          <AddObjects detections="{detections}" seen="{seen}" count="{count}"
+                      object_ids="{object_ids}"/>
+        </Sequence>
+      </ForceSuccess>
+      <!-- 2 is UNAVAILABLE: with no image, nothing is not an answer. -->
+      <Script code="has_looked := has_looked || code != 2"/>
+    </Sequence>
+  </BehaviorTree>
+</root>
