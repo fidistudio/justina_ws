@@ -67,6 +67,12 @@ constexpr double kFarForTheTorso{0.10};  // m: 4 s, enough for the arms to go sl
   }
 }
 
+/// The left one if the Goal does not say: the right one points at things.
+[[nodiscard]] Side handoverSide(const Arm & arm)
+{
+  return arm.value == Arm::RIGHT ? Side::Right : Side::Left;
+}
+
 }  // namespace
 
 ManipulationServer::ManipulationServer(const rclcpp::NodeOptions & options)
@@ -87,6 +93,8 @@ ManipulationServer::ManipulationServer(const rclcpp::NodeOptions & options)
   declare_parameter("drop_m", defaults.drop);
   declare_parameter("grasp_tries", defaults.graspTries);
   declare_parameter("closed_angle", defaults.closedAngle);
+  declare_parameter("handover_timeout_s", defaults.handoverTimeout);
+  declare_parameter("close_delay_s", defaults.closeDelay);
   declare_parameter("max_width_m", defaults.grasp.maxWidth);
   declare_parameter("finger_room_m", defaults.grasp.fingerRoom);
   declare_parameter("tall_height_m", defaults.grasp.tallHeight);
@@ -104,6 +112,8 @@ ManipulationConfig ManipulationServer::readConfig() const
     .drop = getPositive(*this, "drop_m"),
     .graspTries = static_cast<int>(get_parameter("grasp_tries").as_int()),
     .closedAngle = getPositive(*this, "closed_angle"),
+    .handoverTimeout = getPositive(*this, "handover_timeout_s"),
+    .closeDelay = getPositive(*this, "close_delay_s"),
     .grasp = {
       .maxWidth = getPositive(*this, "max_width_m"),
       .fingerRoom = getPositive(*this, "finger_room_m"),
@@ -154,6 +164,8 @@ ManipulationServer::CallbackReturn ManipulationServer::on_configure(
   m_joints = std::make_unique<JointReader>(*this);
   m_tfBuffer = std::make_unique<tf2_ros::Buffer>(get_clock());
   m_tfListener = std::make_unique<tf2_ros::TransformListener>(*m_tfBuffer);
+  m_handover = std::make_unique<Handover>(
+    *this, *m_tfBuffer, *m_arms, *m_grippers, *m_scene, *m_poses, m_config);
   m_statusPublisher =
     rclcpp::create_publisher<Status>(*this, "~/status", rclcpp::QoS{1}.transient_local());
 
@@ -161,6 +173,7 @@ ManipulationServer::CallbackReturn ManipulationServer::on_configure(
     serve<MoveToNamedPose>("~/move_to_named_pose", &ManipulationServer::moveToNamedPose);
   m_pickServer = serve<PickAction>("~/pick", &ManipulationServer::pick);
   m_placeServer = serve<PlaceAction>("~/place", &ManipulationServer::place);
+  m_handoverServer = serve<HandoverAction>("~/handover", &ManipulationServer::handover);
   return CallbackReturn::SUCCESS;
 }
 
@@ -217,7 +230,9 @@ void ManipulationServer::release()
   m_moveServer.reset();
   m_pickServer.reset();
   m_placeServer.reset();
+  m_handoverServer.reset();
   m_statusPublisher.reset();
+  m_handover.reset();
   m_tfListener.reset();
   m_tfBuffer.reset();
   m_joints.reset();
@@ -330,6 +345,22 @@ bool ManipulationServer::isValid(const PlaceAction::Goal & goal) const
   return true;
 }
 
+bool ManipulationServer::isValid(const HandoverAction::Goal & goal) const
+{
+  if (goal.direction == HandoverAction::Goal::GIVE) {
+    RCLCPP_WARN(get_logger(), "Goal rejected: Handover does not give anything yet");
+    return false;
+  }
+  const Side side = handoverSide(goal.arm);
+  if (!m_poses->find(kHandoverPose, side) || !m_poses->find(kDropPose, side)) {
+    RCLCPP_WARN(
+      get_logger(), "Goal rejected: poses.yaml does not have %s and %s for that arm",
+      kHandoverPose, kDropPose);
+    return false;
+  }
+  return true;
+}
+
 ManipulationOutcome ManipulationServer::moveToNamedPose(
   const GoalHandle<MoveToNamedPose> & goal, const ShouldStop & shouldStop)
 {
@@ -338,9 +369,19 @@ ManipulationOutcome ManipulationServer::moveToNamedPose(
   const auto target = m_poses->find(request.name, side).value();
   const bool isCarrying = std::ranges::any_of(
     kSides, [this](Side arm) {return m_allocator.held(arm).has_value();});
-  auto outcome = isCarrying && target.group == kUpperBody ?
-    carryTo(request.name, target, shouldStop) :
-    m_arms->moveTo(target, shouldStop);
+  const auto hanging = std::ranges::find_if(
+    kSides, [this](Side arm) {
+      const auto held = m_allocator.held(arm);
+      return held && held->isHanging;
+    });
+  auto outcome = makeOutcome(ManipulationOutcome::SUCCEEDED);
+  if (!isCarrying || target.group != kUpperBody) {
+    outcome = m_arms->moveTo(target, shouldStop);
+  } else if (hanging != kSides.end()) {
+    outcome = moveAround(*hanging, request.name, target, shouldStop);
+  } else {
+    outcome = carryTo(request.name, target, shouldStop);
+  }
   if (isDone(outcome)) {
     // Pick or Place may have left a hand open where it could not fold.
     for (const Side arm : kSides) {
@@ -350,6 +391,18 @@ ManipulationOutcome ManipulationServer::moveToNamedPose(
     }
   }
   return outcome;
+}
+
+ManipulationOutcome ManipulationServer::moveAround(
+  Side side, const std::string & pose, const JointTarget & target, const ShouldStop & shouldStop)
+{
+  const Side other = side == Side::Left ? Side::Right : Side::Left;
+  const auto outcome = m_arms->moveTo(m_poses->find(pose, other).value(), shouldStop);
+  if (!isDone(outcome)) {
+    return outcome;
+  }
+  ArmMotions motions{*m_arms, *m_poses, m_config};
+  return motions.moveTorso(target.positions.at(kTorsoJoint), shouldStop);
 }
 
 ManipulationOutcome ManipulationServer::carryTo(
@@ -470,6 +523,43 @@ ManipulationOutcome ManipulationServer::place(
     };
   auto outcome = m_place->run(
     *held, side, spots, *posture, onStep, onReleased, shouldStop);
+  outcome.arm_used = toString(side) + "_arm";
+  return outcome;
+}
+
+ManipulationOutcome ManipulationServer::handover(
+  const GoalHandle<HandoverAction> & goal, const ShouldStop & shouldStop)
+{
+  const auto & request = *goal->get_goal();
+  const Side side = handoverSide(request.arm);
+  const bool isReceiving = request.direction == HandoverAction::Goal::RECEIVE;
+  if (m_allocator.held(side).has_value() == isReceiving) {
+    return makeOutcome(
+      ManipulationOutcome::GRASP_FAILED,
+      isReceiving ? "the gripper already holds something" : "the gripper holds nothing");
+  }
+
+  const auto onStep = [&goal](const std::string & step) {
+      auto feedback = std::make_shared<HandoverAction::Feedback>();
+      feedback->step = step;
+      goal->publish_feedback(feedback);
+    };
+  const auto onHeld = [this, side](const HeldObject & bag) {
+      m_allocator.hold(side, bag);
+      publishStatus();
+    };
+  const auto onReleased = [this, side] {
+      m_allocator.release(side);
+      publishStatus();
+    };
+  auto outcome = makeOutcome(ManipulationOutcome::PLAN_FAILED);
+  try {
+    outcome = isReceiving ?
+      m_handover->receive(side, onStep, onHeld, shouldStop) :
+      m_handover->drop(side, onStep, onReleased, shouldStop);
+  } catch (const tf2::TransformException & error) {
+    outcome.message = error.what();
+  }
   outcome.arm_used = toString(side) + "_arm";
   return outcome;
 }

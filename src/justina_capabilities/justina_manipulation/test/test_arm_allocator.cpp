@@ -73,6 +73,16 @@ TEST(ArmAllocator, OffersAnArmThatLetTheObjectGo)
   EXPECT_EQ(allocator.freeArms(Side::Left, 0.2), std::vector{Side::Left});
 }
 
+TEST(ArmAllocator, KeepsABagWithTheFingersClosed)
+{
+  ArmAllocator allocator;
+  auto bag = kCoke;
+  bag.isHanging = true;
+  allocator.hold(Side::Left, bag);
+
+  EXPECT_FALSE(isGone(allocator, 0.0));
+}
+
 TEST(ArmAllocator, NoticesThatTheObjectIsGone)
 {
   ArmAllocator allocator;

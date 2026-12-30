@@ -24,6 +24,10 @@
     drop_m: 0.005               # height over the surface where the hand lets go
     grasp_tries: 3              # grasps to try when the arm finds the way blocked
 
+    # Handover.
+    handover_timeout_s: 20.0    # with the hand open, waiting for the bag
+    close_delay_s: 6.0          # from seeing the bag in the hand to closing it: she warns meanwhile
+
     # Which grasps it proposes. They depend on the gripper.
     max_width_m: 0.12           # of the object between the fingers; wider, it does not try
     finger_room_m: 0.025        # between each finger and the object before closing

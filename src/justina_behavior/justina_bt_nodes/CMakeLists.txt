@@ -30,6 +30,7 @@ add_library(${PROJECT_NAME} SHARED
   src/gaze_action.cpp
   src/get_robot_pose.cpp
   src/get_search_plan.cpp
+  src/handover_action.cpp
   src/has_word.cpp
   src/interpret_action.cpp
   src/is_holding.cpp
@@ -108,6 +109,9 @@ if(BUILD_TESTING)
 
   ament_add_gtest(test_conversions test/test_conversions.cpp)
   target_link_libraries(test_conversions ${PROJECT_NAME})
+
+  ament_add_gtest(test_drained_action_node test/test_drained_action_node.cpp)
+  target_link_libraries(test_drained_action_node ${PROJECT_NAME})
 
   ament_add_gtest(test_next_person test/test_next_person.cpp)
   target_link_libraries(test_next_person ${PROJECT_NAME})

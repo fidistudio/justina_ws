@@ -3,12 +3,13 @@
 
 \section{Qué hace, y qué no}
 
-Manipulación mueve los brazos, las pinzas y el torso, y es el único nodo que lo hace. Ofrece tres Actions:
+Manipulación mueve los brazos, las pinzas y el torso, y es el único nodo que lo hace. Ofrece cuatro Actions:
 
 \begin{tabularx}{\linewidth}{@{}P{6.4cm}L@{}}
 \toprule
 \cod{/manipulation/pick} & Toma un objeto \\
 \cod{/manipulation/place} & Deja lo que lleva \\
+\cod{/manipulation/handover} & Recibe una bolsa de una persona, y la deja en el piso \\
 \cod{/manipulation/move_to_named_pose} & Va a una postura con nombre \\
 \bottomrule
 \end{tabularx}
@@ -52,7 +53,7 @@ ros2 topic echo /manipulation/status
 \bottomrule
 \end{tabularx}
 
-\cod{Place} recibe \cod{placements}, los lugares que propone PerceivePlacement, y \cod{arm}. Las tres Actions contestan lo mismo, un \cod{ManipulationOutcome}: el brazo que usó, un mensaje y un código.
+\cod{Place} recibe \cod{placements}, los lugares que propone PerceivePlacement, y \cod{arm}. \cod{Handover} recibe \cod{direction}: \cod{RECEIVE} (1) o \cod{DROP} (2). Las cuatro Actions contestan lo mismo, un \cod{ManipulationOutcome}: el brazo que usó, un mensaje y un código.
 
 \begin{longtable}{@{}P{4.1cm}P{5.4cm}P{5.3cm}@{}}
 \toprule
@@ -177,6 +178,43 @@ puede intentar otra cosa sin deshacer.
 
 \cod{Place} es lo mismo al revés: contra el cuerpo, sobre la orilla, encima del lugar, y \emph{baja sólo el torso}, para que el objeto descienda derecho. Abre a 5~mm
 de la mesa y retira la mano hacia atrás. Nunca usa la ruta abierta.
+
+\subsection{Recibir una bolsa}
+\label{sec:handover}
+
+El reglamento no deja que el robot estire la mano hacia la persona. Por eso \cod{Handover} abre la mano enfrente del robot, se queda quieta y espera a que la persona cuelgue ahí la bolsa.
+La mano va de lado, con un dedo arriba del otro: el asa cuelga del dedo de abajo, y el de arriba no la deja salir.
+
+¿Cómo sabe que ya está? La pinza no siente, y un asa es tan delgada que los dedos cierran igual con ella o sin ella. Lo dice la cámara: cuenta los puntos que hay
+de 12 a 40~cm abajo de la mano. Por eso \textbf{la cabeza tiene que ver la mano}, y de eso se encarga el árbol (\cod{WatchHand}, en \cod{bag.xml}).
+
+\begin{enumerate}
+  \item \cod{ready}: la mano está abierta. Justina dice que está lista.
+  \item \cod{detected}: la bolsa lleva ahí 1~s. Justina avisa que va a cerrar.
+  \item \cod{close}: cierra. Si a los 2~s la bolsa ya no está, abre y espera otra vez, una sola vez más.
+\end{enumerate}
+
+Con la bolsa colgada ese brazo ya no se mueve, aunque el árbol pida \cod{navigate}: sólo se mueven el torso y el otro brazo. Así los árboles de siempre sirven igual con la bolsa.
+
+\begin{cuidado}[La mano sobresale]
+  Con la bolsa, la mano queda unos 25~cm adelante de la base, y Nav2 no lo sabe: para él, el robot sigue midiendo lo mismo. En Gazebo, al girar junto a una mesa, la bolsa se atoró con la orilla. Por eso
+  en \cod{hri} la pide hasta después de las presentaciones, y no en la puerta.
+\end{cuidado}
+
+Para dejarla baja la mano, abre y ahí se queda. El árbol echa la base 30~cm hacia atrás antes de doblar el brazo; si no, jalaría el asa.
+
+Pruébala en Gazebo, con la cabeza viendo la mano:
+
+\begin{lstlisting}[language=consola]
+ros2 action send_goal /manipulation/move_to_named_pose \
+    justina_interfaces/action/MoveToNamedPose "{name: greet}"
+ros2 action send_goal /gaze justina_interfaces/action/Gaze "{mode: 0, pan: 0.4, tilt: -0.72}"
+ros2 action send_goal --feedback /manipulation/handover \
+    justina_interfaces/action/Handover "{direction: 1}"
+ros2 run justina_gazebo give_bag       # en otra terminal, cuando diga ready
+\end{lstlisting}
+
+La cabeza regresa a su lugar a los 10~s: si la bolsa tarda más, repite el comando de \cod{/gaze}.
 
 \subsection{Quién planea}
 
@@ -360,11 +398,13 @@ siempre es lento, y cuando los brazos lo siguen, él pone el paso.
 \cod{finger_room_m} & 2.5 cm & Cuánto abre de más, de cada lado \\
 \cod{tall_height_m} & 8 cm & Desde qué altura se toma de frente \\
 \cod{hold_height_m} & 7 cm & Qué tan arriba de la mesa lo agarra, a lo más \\
+\cod{handover_timeout_s} & 20 s & Cuánto espera la bolsa con la mano abierta \\
+\cod{close_delay_s} & 6 s & Desde que ve la bolsa hasta que cierra: es lo que tarda en avisar \\
 \cod{closed_angle} & 0.05 rad & Con los dedos más cerrados que esto, no hay nada en la mano \\
 \bottomrule
 \end{tabularx}
 
-Los cinco últimos dependen de la pinza: revísalos si la cambias, y con la real. Las medidas de la pinza y del brazo se quedaron en el código, en \cod{grasp_planner.cpp} y
+Los de medidas y \cod{closed_angle} dependen de la pinza: revísalos si la cambias, y con la real. Las medidas de la pinza y del brazo se quedaron en el código, en \cod{grasp_planner.cpp} y
 \cod{arm_motions.cpp}, porque sólo cambian si cambia el robot.
 
 \subsection{Qué tan lejos pasa MoveIt de las cosas}
@@ -389,6 +429,8 @@ En el log, \cod{Pick} dice qué brazo escogió y las dos alturas del torso. Si f
 \cod{the torso goes before the arms: ...} & Algo estorbó para subir todo junto, y el mensaje dice qué. Tarda unos 4~s más, pero llega a la misma pose \\
 \cod{the gripper closed on nothing} & La caja estaba corrida, u objeto de menos de 3~cm (\cod{closed_angle}). Mira la foto de DetectObjects \\
 \cod{no direct way to ...: looking for another} & Algo estorbó el regreso y OMPL buscó otro camino. El objeto pudo inclinarse \\
+\cod{nobody put a bag in the hand} & La cabeza no ve la mano, o la bolsa mide menos de 12~cm. Mira \cod{/perception/points_filtered} en RViz \\
+\cod{it lets the bag go here: ...} & La bolsa tocó el piso antes de que la mano llegara abajo. Es normal con una bolsa alta \\
 \cod{move_group is not running} & MoveIt no arrancó, o tardó más de 30~s \\
 \cod{Goal rejected: poses.yaml has no pose} & La pose no existe para ese brazo, o no has compilado \cod{justina_bringup} \\
 MoveIt esquiva algo que ya no está & Es lo último que vio la cámara. Que la cabeza mire ahí otra vez \\
@@ -429,6 +471,8 @@ ros2 action send_goal /gripper_left_controller/gripper_cmd \
 \multicolumn{2}{@{}l}{\emph{Lo que se lee para entender}} \\
 \archivo{src/justina_capabilities/justina_manipulation/src/pick.cpp} & La receta de tomar \\
 \archivo{src/justina_capabilities/justina_manipulation/src/place.cpp} & La receta de dejar \\
+\archivo{src/justina_capabilities/justina_manipulation/src/handover.cpp} & Recibir la bolsa y dejarla en el piso \\
+\archivo{src/justina_capabilities/justina_manipulation/src/hand_watcher.cpp} & Saber si hay una bolsa en la mano \\
 \archivo{src/justina_capabilities/justina_manipulation/src/grasp_planner.cpp} & De dónde agarrar \\
 \archivo{src/justina_capabilities/justina_manipulation/src/arm_motions.cpp} & Los movimientos que comparten \\
 \archivo{src/justina_capabilities/justina_manipulation/src/arm_controller.cpp} & Hablar con MoveIt \\

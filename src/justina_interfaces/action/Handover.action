@@ -1,13 +1,15 @@
-# Contract 12: give an object to a person or receive one.
-# RECEIVE keeps the gripper still near the wrist and never moves toward the person.
+# Contract 12: give an object to a person, receive a bag or leave it on the floor.
+# RECEIVE opens the hand in front of the robot and waits: it never moves toward the person.
+# DROP takes the bag down and lets it go. Go back a bit before folding the arm.
 uint8 GIVE=0
 uint8 RECEIVE=1
+uint8 DROP=2
 
 uint8 direction
-string person_id
-geometry_msgs/PoseStamped hand       # from PerceivePeople (HANDS)
+string person_id                     # GIVE
+geometry_msgs/PoseStamped hand       # GIVE, from PerceivePeople (HANDS)
 Arm arm
 ---
 ManipulationOutcome outcome
 ---
-string step
+string step                          # approach, ready, detected, close; lower, release

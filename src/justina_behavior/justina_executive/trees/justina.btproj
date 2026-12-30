@@ -93,6 +93,13 @@
             <input_port name="service_name" type="std::string" default="">Service name</input_port>
             <output_port name="locations" type="std::vector&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, std::allocator&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt; &gt; &gt;">Knowledge ids, best place first</output_port>
         </Action>
+        <Action ID="Handover">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="arm" type="std::string" default="any">left or right; any is the left one</input_port>
+            <input_port name="direction" type="std::string">receive a bag from a person, or drop it on the floor</input_port>
+            <output_port name="code" type="unsigned char">Code of ManipulationOutcome, 0 SUCCEEDED</output_port>
+            <output_port name="step" type="std::string">approach, ready, detected, close; lower, release</output_port>
+        </Action>
         <Condition ID="HasWord">
             <input_port name="text" type="std::string">What somebody said, from Listen</input_port>
             <input_port name="words" type="std::string">The words, separated by ;</input_port>

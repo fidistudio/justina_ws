@@ -27,6 +27,8 @@ add_library(manipulation_component SHARED
   src/arm_motions.cpp
   src/grasp_planner.cpp
   src/gripper_controller.cpp
+  src/hand_watcher.cpp
+  src/handover.cpp
   src/manipulation_server.cpp
   src/named_poses.cpp
   src/pick.cpp
@@ -88,6 +90,9 @@ if(BUILD_TESTING)
 
   ament_add_gtest(test_arm_allocator test/test_arm_allocator.cpp)
   target_link_libraries(test_arm_allocator manipulation_component)
+
+  ament_add_gtest(test_hand_watcher test/test_hand_watcher.cpp)
+  target_link_libraries(test_hand_watcher manipulation_component)
 
   ament_add_gmock(test_pick test/test_pick.cpp)
   target_link_libraries(test_pick manipulation_component)

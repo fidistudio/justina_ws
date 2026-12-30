@@ -1120,7 +1120,26 @@ protected:
   Hri()
   {
     m_factory.addSubstitutionRule("*ForgetPeople*", BT::TestNodeConfig{});
-    m_see = [this](int) {return m_guests < 2 ? std::vector{personAt(1.0)} : std::vector<Person>{};};
+    m_see = [](int) {
+        auto person = personAt(1.0);
+        person.posture = Person::POSTURE_STANDING;
+        return std::vector{person};
+      };
+    // The rest of Follow has its own tests.
+    m_factory.addSubstitutionRule("*FollowToTheEnd*", BT::TestNodeConfig{});
+    m_factory.addSubstitutionRule("*BackUp*", BT::TestNodeConfig{});
+    replace(
+      "Handover",
+      {BT::InputPort<std::string>("direction"), BT::OutputPort<std::string>("step")},
+      [this](BT::TreeNode & self) {
+        const auto direction = self.getInput<std::string>("direction").value();
+        if (direction == "receive" && !m_hasBag) {
+          return BT::NodeStatus::FAILURE;
+        }
+        m_handovers.push_back(direction);
+        self.setOutput("step", std::string{"close"});
+        return BT::NodeStatus::SUCCESS;
+      });
     replace(
       "DetectSound",
       {BT::InputPort<std::string>("sound_class"), BT::InputPort<float>("timeout_s")},
@@ -1196,6 +1215,8 @@ protected:
   bool m_canHear{true};
   bool m_hasDoorbell{true};
   bool m_hasSeats{true};
+  bool m_hasBag{true};
+  std::vector<std::string> m_handovers;
   std::vector<std::string> m_known;
   std::vector<std::string> m_introductions;  // who she was looking at, and what she said
 
@@ -1283,4 +1304,24 @@ TEST_F(Hri, IntroducesNobodyIfTheSecondGuestDoesNotCome)
   EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(times("person.not_found|"), 1);
   EXPECT_TRUE(m_introductions.empty());
+}
+
+TEST_F(Hri, CarriesTheBagBehindTheHost)
+{
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_handovers, (std::vector<std::string>{"receive", "drop"}));
+  EXPECT_EQ(times("bag.detected|"), 1);
+  EXPECT_EQ(times("bag.ask_host|"), 1);
+  EXPECT_EQ(times("follow.arrived|"), 1);
+  EXPECT_EQ(m_said.back(), "bag.left|");
+}
+
+TEST_F(Hri, FollowsTheHostAlsoWithoutTheBag)
+{
+  m_hasBag = false;
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_TRUE(m_handovers.empty());
+  EXPECT_EQ(times("bag.not_received|"), 1);
+  EXPECT_EQ(times("follow.ask_host|"), 1);
+  EXPECT_EQ(times("follow.arrived|"), 1);
 }
