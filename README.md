@@ -23,7 +23,7 @@ src/
     justina_vision/            DetectObjects, PerceivePeople, PerceivePlacement,
                                PerceiveCloth (Python)
     justina_navigation/        Nav2, mapping, stability_guard, FollowPerson (C++)
-    justina_manipulation/      MoveToNamedPose, Pick and Place; later handover (C++)
+    justina_manipulation/      MoveToNamedPose, Pick, Place, Handover (C++)
     justina_gaze/              Gaze (C++)
     justina_perception/        point cloud pipeline and body filter (C++)
   justina_knowledge/           knowledge base: places, objects, people (C++)
@@ -970,6 +970,35 @@ robot already touches something (`COLLISION`), no arm can move, so the base firs
 back 30 cm. The `carry_object` mission uses both, through `LeaveObject`
 (`trees/subtrees/leave_object.xml`).
 
+### Handover
+
+`/manipulation/handover` receives a bag from a person (`direction: 1`) and leaves it on the
+floor (`direction: 2`). It uses the left arm unless told otherwise.
+
+```bash
+ros2 action send_goal --feedback /manipulation/handover \
+    justina_interfaces/action/Handover "{direction: 1}"
+ros2 run justina_gazebo give_bag       # only in Gazebo: puts a bag in the hand
+ros2 action send_goal /manipulation/handover justina_interfaces/action/Handover "{direction: 2}"
+```
+
+The hand waits still in front of the robot (pose `handover`) and the person comes to it: the
+rulebook does not let the robot reach for the bag. The hand is on its side, with one finger over the
+other, so the handle hangs from the one below. The grippers do not feel, and a handle is
+too thin for the fingers to notice it, so the head camera tells whether there is a bag: it counts
+the points of `/perception/points_filtered` from 12 to 40 cm under the hand. **The head has to look
+at the hand**, as the `TakeBag` subtree does. The feedback says the step:
+
+| `step` | What happens |
+| --- | --- |
+| `ready` | the hand is open and waits, 20 s at most (`handover_timeout_s`) |
+| `detected` | the bag has been there for 1 s: she warns, and the hand closes 6 s later (`close_delay_s`) |
+| `close` | the hand closes; if 2 s later the bag is not there, it opens and waits once more |
+
+From then on that arm does not move, whatever `MoveToNamedPose` says: the torso and the
+other arm do. To leave the bag, the hand goes down (pose `drop`) and opens. It stays there: go
+back 30 cm before folding the arm, as `LeaveBag` does, or it pulls the handle.
+
 ### MoveIt
 
 `justina_moveit_config` has what MoveIt needs: the groups and the links that may touch
@@ -1018,6 +1047,7 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan` and `RunP
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
 | `MoveToNamedPose pose arm` | takes the arms and the torso to a pose with the Manipulation Skill; outputs `code` |
 | `Pick object arm may_open_arm leave_arm_out` | takes what `DetectObjects` found with the Manipulation Skill; outputs `arm_used`, `code` |
+| `Handover direction arm` | `receive`: opens the hand and waits for a person to hang a bag there; `drop`: leaves it on the floor. With the Manipulation Skill; outputs `step`, to know when to speak, and `code` |
 | `Place placements arm` | leaves what a gripper holds in one of the `candidates` of `PerceivePlacement`, with the Manipulation Skill; outputs `arm_used`, `code` |
 | `IsHolding object` | succeeds if a gripper holds the object; outputs `arm_used` |
 | `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm, or of `arm_used`, and with `distance` (m) until the object is that far ahead; outputs `pose`, and `beside`, a point next to the object on the side of that arm, for `Gaze` |
@@ -1188,8 +1218,21 @@ The rulebook only rings the doorbell while she waits where she started, so she g
 there for the second guest. If she does not hear it in 30 seconds, she goes to the entrance
 anyway. Without `yamnet.onnx` she does not wait.
 
-Still missing: the door, the bag of the second guest and following the host.
-Until then somebody has to open the door.
+After the introductions she asks the second guest for the bag (see [Handover](#handover)) and
+asks the host to stand in front of her. She follows the first person that she sees standing
+there and leaves the bag where they say stop. Without a bag she follows the host all the
+same. The hand with the bag is 25 cm in front of the base, and Nav2 does not know it: in the
+arena, leave room at the turns of the way of the host.
+
+In Gazebo, put the bag in her hand when she says that it is open, and the host in front of her
+when she asks for them:
+
+```bash
+ros2 run justina_gazebo give_bag                  # Enter when she says that she has it
+ros2 run ros_gz_sim create -name host -file model://person_standing -x -1.9 -y 1.1 -Y 3.0
+```
+
+Still missing: the door. Until then somebody has to open it.
 
 ## Build and test with Docker
 

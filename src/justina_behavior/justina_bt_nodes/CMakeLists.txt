@@ -30,6 +30,7 @@ add_library(${PROJECT_NAME} SHARED
   src/gaze_action.cpp
   src/get_robot_pose.cpp
   src/get_search_plan.cpp
+  src/handover_action.cpp
   src/has_word.cpp
   src/interpret_action.cpp
   src/is_holding.cpp

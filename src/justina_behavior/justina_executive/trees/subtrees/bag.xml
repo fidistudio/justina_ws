@@ -1,0 +1,115 @@
+<?xml version="1.0"?>
+<!--
+  The bag that a guest brings for the host:
+
+    <include path="../subtrees/bag.xml"/>
+    ...
+    <SubTree ID="TakeBag" guest_name="{name}" has_bag="{has_bag}"/>
+    <SubTree ID="TakeBagToHost" has_bag="{has_bag}"/>
+
+  TakeBag asks the guest for it. Her hand waits still in front of her and the guest puts the
+  bag there, because the rulebook does not let her reach for it. It fails, and says so, if
+  the guest does not; has_bag tells how it went.
+
+  TakeBagToHost asks the host to stand in front of her, follows the host until they say
+  stop and leaves the bag there. Without a bag she follows the host all the same. The people who
+  are sitting do not count. perceive_people and listen have to be active.
+-->
+<root BTCPP_format="4">
+  <include path="follow.xml"/>
+  <include path="go_to_person.xml"/>
+
+  <BehaviorTree ID="TakeBag">
+    <Sequence>
+      <Script code="has_bag := false; step := ''; slots := 'name=' .. guest_name"/>
+      <Fallback>
+        <Parallel success_count="1" failure_count="1">
+          <Parallel success_count="-1" failure_count="1">
+            <Handover direction="receive" step="{step}"/>
+            <Sequence>
+              <Say template_key="bag.offer" slots="{slots}"/>
+              <SubTree ID="WaitForStep" step="{step}" wanted="ready"/>
+              <Say template_key="bag.ready"/>
+              <SubTree ID="WaitForStep" step="{step}" wanted="detected"/>
+              <Say template_key="bag.detected"/>
+            </Sequence>
+          </Parallel>
+          <SubTree ID="WatchHand"/>
+        </Parallel>
+        <ForceFailure>
+          <Say template_key="bag.not_received"/>
+        </ForceFailure>
+      </Fallback>
+      <Script code="has_bag := true"/>
+      <Say template_key="bag.thanks"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Once the step has gone by, it does not wait for it. -->
+  <BehaviorTree ID="WaitForStep">
+    <RetryUntilSuccessful num_attempts="-1">
+      <Sequence>
+        <Sleep msec="100"/>
+        <ScriptCondition code="step == wanted || step == 'close'"/>
+      </Sequence>
+    </RetryUntilSuccessful>
+  </BehaviorTree>
+
+  <!-- The camera is what tells her that the bag is in the left hand. The angles are the ones
+       of the pose handover, within the limits of the real head. -->
+  <BehaviorTree ID="WatchHand">
+    <KeepRunningUntilFailure>
+      <Sequence>
+        <ForceSuccess>
+          <Gaze mode="fixed" pan="0.4" tilt="-0.72" priority="2"/>
+        </ForceSuccess>
+        <Sleep msec="1000"/>
+      </Sequence>
+    </KeepRunningUntilFailure>
+  </BehaviorTree>
+
+  <BehaviorTree ID="TakeBagToHost">
+    <Sequence>
+      <ForceSuccess>
+        <Sequence>
+          <Fallback>
+            <SubTree ID="FindHost" has_bag="{has_bag}" person_id="{host}"/>
+            <SubTree ID="FindHost" has_bag="{has_bag}" person_id="{host}"/>
+            <ForceFailure>
+              <Say template_key="person.not_found"/>
+            </ForceFailure>
+          </Fallback>
+          <SubTree ID="Follow" person_id="{host}" destination="" goal=""/>
+        </Sequence>
+      </ForceSuccess>
+      <SubTree ID="LeaveBag" _skipIf="!has_bag"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="FindHost">
+    <Sequence>
+      <Say _skipIf="!has_bag" template_key="bag.ask_host"/>
+      <Say _skipIf="has_bag" template_key="follow.ask_host"/>
+      <!-- The host stands up and comes. -->
+      <Sleep msec="4000"/>
+      <UnsetBlackboard key="seen"/>
+      <GetRobotPose pose="{here}"/>
+      <SubTree ID="LookForPerson" person="standing" near="{here}" seen="{seen}"
+               person_id="{person_id}" position="{position}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- She goes back before folding the arm, or it would pull the handle. -->
+  <BehaviorTree ID="LeaveBag">
+    <Sequence>
+      <Handover direction="drop"/>
+      <Say template_key="bag.left"/>
+      <ForceSuccess>
+        <BackUp distance="0.3"/>
+      </ForceSuccess>
+      <ForceSuccess>
+        <MoveToNamedPose pose="navigate"/>
+      </ForceSuccess>
+    </Sequence>
+  </BehaviorTree>
+</root>

@@ -35,6 +35,10 @@ install(PROGRAMS scripts/person_walker.py
   DESTINATION lib/${PROJECT_NAME}
   RENAME person_walker
 )
+install(PROGRAMS scripts/give_bag.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME give_bag
+)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

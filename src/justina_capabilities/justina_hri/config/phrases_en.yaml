@@ -109,6 +109,9 @@ guide.arrived:
 guide.lost:
   - "Sorry, I got to the {location}, but I lost the person I was guiding."
 
+follow.ask_host:
+  - "Could the host please stand in front of me? I will follow you."
+
 follow.start:
   - "I am ready to follow you. When we arrive, say stop."
   - "Please walk, I will follow you. Say stop when we arrive."
@@ -225,6 +228,28 @@ guest.introduce:
 
 guest.done:
   - "Now you know each other. Enjoy the party."
+
+bag.offer:
+  - "{name}, I can carry the bag that you brought. One moment, please."
+  - "Let me take the bag that you brought, {name}. Give me a moment, please."
+
+bag.ready:
+  - "My hand is open. I am ready to receive the bag."
+
+bag.detected:
+  - "I detect the bag in my hand. I will close my gripper in three seconds, please be careful."
+
+bag.thanks:
+  - "Thank you. I have the bag."
+
+bag.not_received:
+  - "All right, please keep the bag for now."
+
+bag.ask_host:
+  - "I have a bag for the host. Could the host please stand in front of me, and show me where to leave it?"
+
+bag.left:
+  - "I leave the bag here."
 
 ask.where:
   - "Where should I go?"
