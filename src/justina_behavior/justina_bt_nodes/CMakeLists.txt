@@ -110,6 +110,9 @@ if(BUILD_TESTING)
   ament_add_gtest(test_conversions test/test_conversions.cpp)
   target_link_libraries(test_conversions ${PROJECT_NAME})
 
+  ament_add_gtest(test_drained_action_node test/test_drained_action_node.cpp)
+  target_link_libraries(test_drained_action_node ${PROJECT_NAME})
+
   ament_add_gtest(test_next_person test/test_next_person.cpp)
   target_link_libraries(test_next_person ${PROJECT_NAME})
 
