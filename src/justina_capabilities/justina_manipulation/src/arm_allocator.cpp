@@ -63,7 +63,9 @@ bool ArmAllocator::checkFingers(Side side, double fingerAngle, double closedAngl
   }
   // They keep pressing, so they may close a bit more while it settles.
   auto & [object, doubts] = held->second;
-  if (fingerAngle > closedAngle && fingerAngle < object.fingerAngle + kMaxOpening) {
+  if (object.isHanging ||
+    (fingerAngle > closedAngle && fingerAngle < object.fingerAngle + kMaxOpening))
+  {
     doubts = 0;
     return false;
   }

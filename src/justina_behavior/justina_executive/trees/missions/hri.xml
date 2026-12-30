@@ -2,7 +2,7 @@
 <!--
   Human Robot Interaction Challenge (rulebook 5.1): she meets two guests at the entrance,
   one after the other, takes each one to a free seat of the living room and introduces them
-  to each other.
+  to each other. The second one brings a bag, which she carries behind the host.
 
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: hri}"
@@ -12,13 +12,13 @@
 
   She waits for the doorbell where the test starts, as the rulebook asks, and after 30 seconds
   she goes to the entrance anyway. The door has to be open: opening it needs
-  OperateArticulated. The bag of the second guest and the host are missing too, until there
-  are Handover and FollowPerson.
+  OperateArticulated.
 
   Nothing that goes wrong with a guest ends the test: what she did not hear has a name that
   is still true, such as "our first guest".
 -->
 <root BTCPP_format="4" main_tree_to_execute="Hri">
+  <include path="../subtrees/bag.xml"/>
   <include path="../subtrees/introduce_guest.xml"/>
   <include path="../subtrees/meet_guest.xml"/>
   <include path="../subtrees/navigate.xml"/>
@@ -28,7 +28,7 @@
     <Sequence>
       <Script code="name_1 := 'our first guest'; drink_1 := 'a secret'; clothes_1 := '';
                     name_2 := 'our second guest'; drink_2 := 'a secret'; clothes_2 := '';
-                    is_here_1 := false; is_here_2 := false"/>
+                    is_here_1 := false; is_here_2 := false; has_bag := false"/>
       <!-- Her pose may take a moment to arrive when the mission starts. -->
       <ForceSuccess>
         <RetryUntilSuccessful num_attempts="5">
@@ -76,6 +76,16 @@
         <SubTree ID="IntroduceGuest" listener="second_guest" listener_name="{name_2}"
                  seat="{seat_2}" guest_name="{name_1}" drink="{drink_1}"/>
         <Say template_key="guest.done"/>
+      </Sequence>
+      <!-- Only now, as the rulebook says: with the bag in the hand she takes up more room,
+           and she would carry it from the door and among the seats. -->
+      <Sequence _skipIf="!is_here_2">
+        <ForceSuccess>
+          <SubTree ID="TakeBag" guest_name="{name_2}" has_bag="{has_bag}"/>
+        </ForceSuccess>
+        <ForceSuccess>
+          <SubTree ID="TakeBagToHost" has_bag="{has_bag}"/>
+        </ForceSuccess>
       </Sequence>
       <Parallel success_count="-1" failure_count="1">
         <ReleaseSkill skill="perceive_placement"/>

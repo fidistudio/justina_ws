@@ -34,6 +34,7 @@ struct HeldObject
   double fingerAngle;  // rad, around the object
   double opening;      // rad, to let it go
   Box box;             // in the grasping frame; it was upright when it was taken
+  bool isHanging{false};  // a bag: the fingers may close completely around its handle
 };
 
 /// Knows what each gripper holds, and so which arms are free. It can be used
@@ -50,7 +51,8 @@ public:
 
   /// Forgets the object if the fingers closed (below `closedAngle`), because it fell
   /// or somebody took it, or if they opened. Returns whether that happened. It takes
-  /// five calls in a row to believe it, because the fingers shake while the arm moves.
+  /// five calls in a row to believe it, because the fingers shake while the arm moves. The
+  /// fingers know nothing of what hangs from them.
   bool checkFingers(Side side, double fingerAngle, double closedAngle);
 
   /// std::nullopt if the gripper is free.

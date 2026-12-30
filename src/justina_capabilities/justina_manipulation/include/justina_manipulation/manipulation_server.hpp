@@ -23,6 +23,7 @@
 
 #include "geometry_msgs/msg/pose_stamped.hpp"
 #include "geometry_msgs/msg/vector3.hpp"
+#include "justina_interfaces/action/handover.hpp"
 #include "justina_interfaces/action/move_to_named_pose.hpp"
 #include "justina_interfaces/action/pick.hpp"
 #include "justina_interfaces/action/place.hpp"
@@ -30,6 +31,7 @@
 #include "justina_manipulation/arm_allocator.hpp"
 #include "justina_manipulation/arm_controller.hpp"
 #include "justina_manipulation/gripper_controller.hpp"
+#include "justina_manipulation/handover.hpp"
 #include "justina_manipulation/joint_reader.hpp"
 #include "justina_manipulation/manipulation_config.hpp"
 #include "justina_manipulation/named_poses.hpp"
@@ -46,8 +48,8 @@ namespace justina_manipulation
 {
 
 /// The Manipulation Skill (/manipulation): only owner of the arms, the
-/// grippers and the torso. It serves /manipulation/move_to_named_pose and
-/// /manipulation/pick; the other Actions come with their own deliveries.
+/// grippers and the torso. It serves move_to_named_pose, pick, place and handover, all
+/// under /manipulation; the other Actions come with their own deliveries.
 /// /manipulation/status tells what each gripper holds.
 ///
 /// One Goal at a time: while the robot moves, another one ends with ARM_BUSY.
@@ -71,6 +73,7 @@ private:
   using MoveToNamedPose = justina_interfaces::action::MoveToNamedPose;
   using PickAction = justina_interfaces::action::Pick;
   using PlaceAction = justina_interfaces::action::Place;
+  using HandoverAction = justina_interfaces::action::Handover;
   using Outcome = justina_interfaces::msg::ManipulationOutcome;
   using Status = justina_interfaces::msg::ManipulationStatus;
   template<class ActionT>
@@ -88,6 +91,7 @@ private:
   [[nodiscard]] bool isValid(const MoveToNamedPose::Goal & goal) const;
   [[nodiscard]] bool isValid(const PickAction::Goal & goal) const;
   [[nodiscard]] bool isValid(const PlaceAction::Goal & goal) const;
+  [[nodiscard]] bool isValid(const HandoverAction::Goal & goal) const;
   [[nodiscard]] Outcome moveToNamedPose(
     const GoalHandle<MoveToNamedPose> & goal, const ShouldStop & shouldStop);
   /// Takes both arms and the torso to a pose with an object in a hand. MoveIt could
@@ -96,8 +100,16 @@ private:
   /// far up, the arms move meanwhile.
   [[nodiscard]] Outcome carryTo(
     const std::string & pose, const JointTarget & target, const ShouldStop & shouldStop);
+  /// The same with a bag that hangs from `side`: that arm stays as it is, so the bag
+  /// does not swing.
+  [[nodiscard]] Outcome moveAround(
+    Side side, const std::string & pose, const JointTarget & target,
+    const ShouldStop & shouldStop);
   [[nodiscard]] Outcome pick(const GoalHandle<PickAction> & goal, const ShouldStop & shouldStop);
   [[nodiscard]] Outcome place(const GoalHandle<PlaceAction> & goal, const ShouldStop & shouldStop);
+
+  [[nodiscard]] Outcome handover(
+    const GoalHandle<HandoverAction> & goal, const ShouldStop & shouldStop);
 
   /// Throws std::invalid_argument if a parameter makes no sense.
   [[nodiscard]] ManipulationConfig readConfig() const;
@@ -128,11 +140,13 @@ private:
   std::unique_ptr<SceneEditor> m_scene;
   std::unique_ptr<Pick> m_pick;
   std::unique_ptr<Place> m_place;
+  std::unique_ptr<Handover> m_handover;
   rclcpp::Publisher<Status>::SharedPtr m_statusPublisher;
   rclcpp::TimerBase::SharedPtr m_statusTimer;
   rclcpp_action::Server<MoveToNamedPose>::SharedPtr m_moveServer;
   rclcpp_action::Server<PickAction>::SharedPtr m_pickServer;
   rclcpp_action::Server<PlaceAction>::SharedPtr m_placeServer;
+  rclcpp_action::Server<HandoverAction>::SharedPtr m_handoverServer;
   std::jthread m_worker;  // last: it uses all of the above
 };
 

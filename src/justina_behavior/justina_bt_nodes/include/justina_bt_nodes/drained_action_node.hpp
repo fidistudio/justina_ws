@@ -33,6 +33,10 @@ namespace justina_bt_nodes
 /// other client (RViz) sends a Goal, a backlog of feedback is waiting; with
 /// Nav2 publishing more than the node takes, the Goal response of the next
 /// Goal is never taken and the node fails with SEND_GOAL_TIMEOUT.
+///
+/// The client is shared by the nodes of the tree too, so the result of one node
+/// may arrive while another one is spinning. Halting the first one then cancels
+/// a Goal that is over, and rclcpp_action throws: that must not end the mission.
 template<class ActionT>
 class DrainedActionNode : public BT::RosActionNode<ActionT>
 {
@@ -46,6 +50,15 @@ public:
       this->client_instance_->callback_executor.spin_all(kDrainBudget);
     }
     return BT::RosActionNode<ActionT>::tick();
+  }
+
+  void halt() override
+  {
+    try {
+      BT::RosActionNode<ActionT>::halt();
+    } catch (const rclcpp_action::exceptions::UnknownGoalHandleError &) {
+      this->onHalt();  // the Goal is over, with nothing to cancel
+    }
   }
 
 private:

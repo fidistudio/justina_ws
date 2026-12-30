@@ -64,3 +64,14 @@ def test_from_behind_the_head_is_over_the_shoulders():
 def test_without_depth_there_is_no_body(nothing):
     pose, depth = picture(standing_points())
     assert lift_body(pose, np.full_like(depth, nothing), CAMERA, MAP_FROM_CAMERA) is None
+
+
+def test_half_a_torso_on_the_wall_is_still_a_body():
+    # Between the person and the wall there is nobody: the depth in the middle is of neither.
+    pose, depth = picture(standing_points())
+    for keypoint in (Keypoint.LEFT_SHOULDER, Keypoint.LEFT_HIP):
+        x, y = pose.pixels[keypoint].round().astype(int)
+        depth[y - 3:y + 4, x - 3:x + 4] = WALL + 1.0
+    body = lift_body(pose, depth, CAMERA, MAP_FROM_CAMERA)
+    assert body.torso[0] == pytest.approx(0.0, abs=0.05)
+    assert np.isnan(body.points[Keypoint.LEFT_SHOULDER]).all()

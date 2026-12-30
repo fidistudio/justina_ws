@@ -117,6 +117,29 @@ point:
     arm_right_5_joint: 0.0
     arm_right_6_joint: 0.0
 
+# To receive a bag and to carry it: the hand in front, on its side, so the handle hangs from
+# the lower finger, and a little up, so it does not slip off. Only the left arm, because
+# the right one points at the seats.
+handover:
+  arm_left_controller:
+    arm_left_1_joint: 0.3
+    arm_left_2_joint: 0.0
+    arm_left_3_joint: 0.0
+    arm_left_4_joint: 1.5
+    arm_left_5_joint: 1.57
+    arm_left_6_joint: 0.0
+
+# To leave the bag on the floor, with the torso at its lowest: the hand down, at the
+# height of a bag, so the handle slides off when it opens.
+drop:
+  arm_left_controller:
+    arm_left_1_joint: 0.7
+    arm_left_2_joint: 0.0
+    arm_left_3_joint: 0.0
+    arm_left_4_joint: 0.2
+    arm_left_5_joint: 1.57
+    arm_left_6_joint: 0.0
+
 # To talk with a person who stands: the camera at the height of the face.
 greet:
   torso_controller:

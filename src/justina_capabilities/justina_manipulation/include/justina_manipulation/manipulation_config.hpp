@@ -30,7 +30,7 @@ struct GraspConfig
   double holdHeight{0.07};
 };
 
-/// What Pick and Place take from config/manipulation.yaml, which explains each value.
+/// What Pick, Place and Handover take from config/manipulation.yaml, which explains each value.
 /// The defaults are those of the parameters.
 struct ManipulationConfig
 {
@@ -42,6 +42,8 @@ struct ManipulationConfig
   double drop{0.005};        // m
   int graspTries{3};
   double closedAngle{0.05};  // rad
+  double handoverTimeout{20.0};  // s
+  double closeDelay{6.0};    // s
   GraspConfig grasp{};
 };
 

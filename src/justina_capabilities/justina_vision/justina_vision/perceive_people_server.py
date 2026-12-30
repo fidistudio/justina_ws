@@ -216,7 +216,11 @@ class PerceivePeopleServer(LifecycleNode):
             map_from_camera = self._source.camera_pose(frame, map_frame)
             if map_from_camera is None:
                 continue
-            sighting = self._look(frame, map_from_camera, tracker)
+            try:
+                sighting = self._look(frame, map_from_camera, tracker)
+            except Exception as error:  # one bad image must not leave the robot blind
+                self.get_logger().error(f'image skipped: {error!r}', throttle_duration_sec=5.0)
+                continue
             message = PersonArray(people=[person.message for person in sighting.people])
             message.header.frame_id = map_frame
             message.header.stamp = frame.stamp.to_msg()

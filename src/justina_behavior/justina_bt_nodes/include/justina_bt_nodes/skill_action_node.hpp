@@ -83,7 +83,7 @@ public:
       m_isWaitingForSkill = false;  // no Goal to cancel; the Skill keeps loading
       return;
     }
-    BT::RosActionNode<ActionT>::halt();
+    DrainedActionNode<ActionT>::halt();
   }
 
 private:
