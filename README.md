@@ -1211,8 +1211,10 @@ It needs in the arena file:
   fewer there are, the better she tells them apart.
 
 A name or a drink that she does not understand in three attempts does not stop the test:
-she says "our first guest". She looks for each guest by the face, and if she does not find
-it, for whoever is in the seat that she offered.
+she says "our first guest". She looks for the face of each guest, first in the seat that
+she offered and then all around for 10 seconds. If she does not find it, she talks to
+whoever is in that seat. Two people with the same face, as two `person` in Gazebo, are one
+for her: the first of them is always found by the seat.
 
 The rulebook only rings the doorbell while she waits where she started, so she goes back
 there for the second guest. If she does not hear it in 30 seconds, she goes to the entrance
