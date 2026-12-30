@@ -367,6 +367,39 @@ With the first voice of the team, on an RTX 5080, with hints and `denoise_streng
 | `medium` | 29 | 0.11 s | 1070 MiB |
 | `large-v3-turbo` | 26 | 0.13 s | 1070 MiB |
 
+### DetectSound
+
+DetectSound waits for a known sound, a doorbell or a knock on the door, and answers as
+soon as it hears it. It is the lifecycle node `/hri/detect_sound`: every 160 ms it asks
+[YAMNet](https://www.kaggle.com/models/google/yamnet) (Apache-2.0), on the CPU, what
+sounds are in the last second of `/hri/audio`. Download the model once, into the folder of
+the others (see [DetectObjects](#detectobjects)):
+
+```bash
+cd models
+yamnet=https://huggingface.co/zeropointnine/yamnet-onnx/resolve/ac2ca3bd45d12ec1f19f1144205ea529b4e9dedf
+wget $yamnet/yamnet.onnx $yamnet/yamnet_class_map.csv
+```
+
+```bash
+ros2 action send_goal /hri/detect_sound justina_interfaces/action/DetectSound \
+    "{sound_class: doorbell, timeout_s: 30}"      # or knock
+```
+
+`code` is 0 `DETECTED`, 1 `TIMEOUT` or 2 `UNAVAILABLE`: a sound that it does not know. The
+classes of YAMNet that count as each sound are in `hri.yaml`, with `min_score`. Measured with
+503 recordings of [FSD50K](https://zenodo.org/records/4060432), and `min_score: 0.2`:
+
+| Recordings | `doorbell` | `knock` |
+| --- | --- | --- |
+| 144 doorbells | 83 % (78 % if they are quieter) | 3 % |
+| 70 knocks | 4 % | 70 % |
+| 289 others, with music, dishes and bells | 9 % | 9 % |
+| of them, the ones with voices | 3 % | 3 % |
+
+It has not been measured with the microphone of the robot. On Setup Day, ring the
+doorbell of the arena, if there is one: `score` says how sure it is.
+
 ## Interpret
 
 Interpret turns what a person said into a plan: a list of Tasks with the ids
@@ -967,6 +1000,7 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan` and `RunP
 | `ReleaseSkill skill` | hands a Skill back to its profile's keep (hot, warm or cold) once no Task needs it |
 | `Say template_key slots text interrupt` | calls the Say Skill; activates it first if nobody did |
 | `Listen mode vocabulary timeout_s` | calls the Listen Skill; outputs `text`, `entity_id`, `code` |
+| `DetectSound sound_class timeout_s` | waits with the DetectSound Skill until a `doorbell` or a `knock` sounds; fails if it does not |
 | `Interpret mode text task_schema` | calls the Interpret Skill; `plan` outputs `plan`, `code` and `explanation`, with the TaskCatalog as `task_schema` unless told otherwise, `amend` takes the `current_plan` and outputs the `patch` for `AmendPlan`, and `answer` outputs `answer`, for `Say` |
 | `CompilePlan plan` | checks the plan of `Interpret`; outputs `checks` and `tree`, both for `RunPlan`, and its `summary`, for `Say`, or `code` and `explanation` if it cannot be done |
 | `AmendPlan plan patch` | puts the change of `Interpret` in a plan that somebody interrupted; outputs the same as `CompilePlan`, with only what is left to do in `tree`, and `leftover` and `leftover_place`, what she holds and the order does not want any more |
@@ -1046,7 +1080,7 @@ she asks again, and a minute of silence counts as one try. After three tries wit
 she skips the order. "Nothing, thank you" ends the mission, once the person says yes to "do you need nothing else?".
 
 While she does an order, a person may call her to change one thing of it, as the rulebook of GPSR
-says (`DoPlan`, in `trees/subtrees/do_plan.xml`). `DetectSound` does not exist yet, so call her by hand:
+says (`DoPlan`, in `trees/subtrees/do_plan.xml`). `DetectSound` does not know her name yet, so call her by hand:
 
 ```bash
 ros2 topic pub --once /hri/attention justina_interfaces/msg/Attention "{phrase: Justina}"
@@ -1129,8 +1163,8 @@ reused, so restart the executive after editing a mission's XML. To watch the tre
 
 ### HRI
 
-The `hri` mission is the Human Robot Interaction Challenge: Justina waits at the
-entrance, asks each guest for the name and the favorite drink, takes the guest to the
+The `hri` mission is the Human Robot Interaction Challenge: Justina waits for the
+doorbell where the test starts, goes to the entrance, asks each guest for the name and the favorite drink, takes the guest to the
 living room and points at a free seat. She tells the second guest what the first one
 wears, and then introduces them to each other, looking at who listens.
 
@@ -1150,7 +1184,11 @@ A name or a drink that she does not understand in three attempts does not stop t
 she says "our first guest". She looks for each guest by the face, and if she does not find
 it, for whoever is in the seat that she offered.
 
-Still missing: the doorbell, the door, the bag of the second guest and following the host.
+The rulebook only rings the doorbell while she waits where she started, so she goes back
+there for the second guest. If she does not hear it in 30 seconds, she goes to the entrance
+anyway. Without `yamnet.onnx` she does not wait.
+
+Still missing: the door, the bag of the second guest and following the host.
 Until then somebody has to open the door.
 
 ## Build and test with Docker

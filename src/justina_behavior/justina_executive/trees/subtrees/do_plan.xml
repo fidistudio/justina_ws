@@ -8,7 +8,7 @@
     <SubTree ID="AskForPlan" plan="{plan}" tree="{tree}" finished="{finished}"/>
     <SubTree ID="DoPlan" plan="{plan}" tree="{tree}"/>
 
-  It ends like the plan. While DetectSound does not exist, a person is called by hand:
+  It ends like the plan. While DetectSound does not know her name, a person is called by hand:
 
     ros2 topic pub -1 /hri/attention justina_interfaces/msg/Attention "{phrase: Justina}"
 

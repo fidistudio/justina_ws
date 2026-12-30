@@ -10,9 +10,10 @@
   With profile:=hri the models are loaded before the test. The arena file needs the place
   entrance, facing who arrives, and the room living_room, with the seats in sight.
 
-  She waits for the guests at the open door: the doorbell needs DetectSound, and opening the
-  door OperateArticulated. The bag of the second guest and the host are missing too, until
-  there are Handover and FollowPerson.
+  She waits for the doorbell where the test starts, as the rulebook asks, and after 30 seconds
+  she goes to the entrance anyway. The door has to be open: opening it needs
+  OperateArticulated. The bag of the second guest and the host are missing too, until there
+  are Handover and FollowPerson.
 
   Nothing that goes wrong with a guest ends the test: what she did not hear has a name that
   is still true, such as "our first guest".
@@ -20,6 +21,7 @@
 <root BTCPP_format="4" main_tree_to_execute="Hri">
   <include path="../subtrees/introduce_guest.xml"/>
   <include path="../subtrees/meet_guest.xml"/>
+  <include path="../subtrees/navigate.xml"/>
   <include path="../subtrees/offer_seat.xml"/>
 
   <BehaviorTree ID="Hri">
@@ -27,6 +29,12 @@
       <Script code="name_1 := 'our first guest'; drink_1 := 'a secret'; clothes_1 := '';
                     name_2 := 'our second guest'; drink_2 := 'a secret'; clothes_2 := '';
                     is_here_1 := false; is_here_2 := false"/>
+      <!-- Her pose may take a moment to arrive when the mission starts. -->
+      <ForceSuccess>
+        <RetryUntilSuccessful num_attempts="5">
+          <GetRobotPose pose="{start}"/>
+        </RetryUntilSuccessful>
+      </ForceSuccess>
       <UnsetBlackboard key="seat_1"/>
       <UnsetBlackboard key="seat_2"/>
       <ForceSuccess>
@@ -40,6 +48,7 @@
       </Parallel>
       <ForceSuccess>
         <Sequence>
+          <SubTree ID="WaitForDoorbell" start="{start}"/>
           <SubTree ID="MeetGuest" guest="first_guest" guest_name="{name_1}" drink="{drink_1}"
                    clothes="{clothes_1}" other_name="" other_clothes=""/>
           <Script code="is_here_1 := true"/>
@@ -48,6 +57,7 @@
       </ForceSuccess>
       <ForceSuccess>
         <Sequence>
+          <SubTree ID="WaitForDoorbell" start="{start}"/>
           <SubTree ID="MeetGuest" guest="second_guest" guest_name="{name_2}" drink="{drink_2}"
                    clothes="{clothes_2}" other_name="{name_1}" other_clothes="{clothes_1}"/>
           <Script code="is_here_2 := true"/>
@@ -67,8 +77,21 @@
         <ReleaseSkill skill="perceive_placement"/>
         <ReleaseSkill skill="perceive_people"/>
         <ReleaseSkill skill="listen"/>
+        <ReleaseSkill skill="detect_sound"/>
         <ReleaseSkill skill="say"/>
       </Parallel>
     </Sequence>
+  </BehaviorTree>
+
+  <!-- It never fails: without the bell, the guest is at the door all the same. -->
+  <BehaviorTree ID="WaitForDoorbell">
+    <ForceSuccess>
+      <Sequence>
+        <SubTree ID="Navigate" goal="{start}"/>
+        <Say template_key="guest.waiting"/>
+        <DetectSound sound_class="doorbell" timeout_s="30"/>
+        <Say template_key="guest.doorbell"/>
+      </Sequence>
+    </ForceSuccess>
   </BehaviorTree>
 </root>

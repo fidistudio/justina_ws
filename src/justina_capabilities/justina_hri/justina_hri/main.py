@@ -19,6 +19,7 @@ import argparse
 
 from justina_hri.audio_capture import AudioCapture
 from justina_hri.audio_sink import AudioSink
+from justina_hri.detect_sound_server import DetectSoundServer
 from justina_hri.listen_server import ListenServer
 from justina_hri.say_server import SayServer
 from justina_skill_utils import spin_skills
@@ -30,12 +31,12 @@ def main(args: list[str] | None = None) -> None:
     rclpy.init(args=args)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--autostart', choices=('true', 'false'), default='false',
-                        help='configure and activate Say and Listen right away')
+                        help='configure and activate the Skills right away')
     options = parser.parse_args(rclpy.utilities.remove_ros_args(args)[1:])
 
     sink = AudioSink()  # shared by every Skill of the process that plays sound
     capture = AudioCapture()
-    skills = [SayServer(sink), ListenServer(sink)]
+    skills = [SayServer(sink), ListenServer(sink), DetectSoundServer()]
     capture.start()
     if options.autostart == 'true':
         for skill in skills:
