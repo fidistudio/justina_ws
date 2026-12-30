@@ -95,9 +95,10 @@ TEST_F(Plans, ThePlacesOfTheObjectsAreChecked)
       {"GoTo", {{"location", "entrance"}}}}));
   ASSERT_TRUE(std::holds_alternative<CompiledPlan>(compiled));
   const auto & xml = std::get<CompiledPlan>(compiled).checks;
-  EXPECT_NE(xml.find("<SubTree ID=\"CheckTable\" object=\"coke\" place=\"\"/>"), std::string::npos);
   EXPECT_NE(
-    xml.find("<SubTree ID=\"CheckTable\" object=\"coke\" place=\"fridge\"/>"), std::string::npos);
+    xml.find("<SubTree ID=\"CheckSource\" object=\"coke\" place=\"\"/>"), std::string::npos);
+  EXPECT_NE(
+    xml.find("<SubTree ID=\"CheckTable\" place=\"fridge\"/>"), std::string::npos);
   EXPECT_EQ(xml.find("entrance"), std::string::npos) << "GoTo needs no surface";
 }
 

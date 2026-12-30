@@ -257,6 +257,13 @@ std::optional<std::vector<std::string>> WorldStateService::searchPlan(
   }
   const bool hasOwnPlaces = object != nullptr && !object->usualLocationIds.empty();
   std::ranges::for_each((hasOwnPlaces ? object : category)->usualLocationIds, add);
+  if (onlyRoom != nullptr) {  // somebody said that it is there
+    for (const auto & location : m_arena.locations) {
+      if (location.surface) {
+        add(location.id);
+      }
+    }
+  }
   return places;
 }
 

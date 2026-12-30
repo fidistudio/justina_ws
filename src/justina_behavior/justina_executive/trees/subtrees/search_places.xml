@@ -15,16 +15,20 @@
       </LoopString>
     </Inverter>
 
-  place is where the person said that it is, and then there is no other. needs_surface
-  leaves only the places where she can take it. LoopString goes on while its child
+  place is where the person said that it is, and then there is no other; if it is a room,
+  they are the places of the room. needs_surface leaves only those where she can take it,
+  but it does not check a place that the person said: ResolveTable does. LoopString goes on while its child
   succeeds; with both Inverters it goes on until it succeeds, and fails if no place is
   left.
 -->
 <root BTCPP_format="4">
   <BehaviorTree ID="SearchPlaces">
     <Fallback>
-      <Script _skipIf="place == ''" code="places := place"/>
-      <GetSearchPlan object="{object}" needs_surface="{needs_surface}" locations="{places}"/>
+      <Sequence _skipIf="place == ''">
+        <ResolveLocation spoken="{place}"/>
+        <Script code="places := place"/>
+      </Sequence>
+      <GetSearchPlan object="{object}" room="{place}" needs_surface="{needs_surface}" locations="{places}"/>
       <ForceFailure>
         <Sequence>
           <Script code="slots := 'object=' .. object"/>

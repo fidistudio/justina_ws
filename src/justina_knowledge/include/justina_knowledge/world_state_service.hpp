@@ -81,8 +81,9 @@ public:
   [[nodiscard]] std::vector<Entity> vocabulary(Kind kind) const;
 
   /// Where to look for an object or a category of objects, best place first:
-  /// where it was last seen, and then where it usually is. Only in one room
-  /// and its parts unless room is empty, and only on furniture with a surface if needsSurface.
+  /// where it was last seen, and then where it usually is. With a room, only in it and its
+  /// parts, and then on the rest of its furniture with a surface. needsSurface leaves out the
+  /// places without one.
   /// std::nullopt if a name is unknown.
   [[nodiscard]] std::optional<std::vector<std::string>> searchPlan(
     std::string_view objectOrCategory, std::string_view room, bool needsSurface = false) const;

@@ -219,12 +219,13 @@ También arma la frase para decirlo, con la \cod{narration} de cada Task en \cod
 \cod{CompilePlan} produce además un segundo árbol, sólo de preguntas:
 
 \begin{lstlisting}[language=XML]
-<SubTree ID="CheckTable" object="coke" place=""/>
-<SubTree ID="CheckTable" object="coke" place="desk"/>
+<SubTree ID="CheckSource" object="coke" place=""/>
+<SubTree ID="CheckTable" place="desk"/>
 \end{lstlisting}
 
 Hay uno por cada argumento marcado con \cod{needs_surface} en \cod{tasks.yaml}, es decir, donde se toma o se deja
-algo. El primero pregunta si se sabe dónde buscar una coca; el segundo, si el escritorio tiene una superficie
+algo: \cod{CheckSource} donde se toma, que también puede ser un cuarto, y \cod{CheckTable} donde se deja. El primero
+pregunta si se sabe dónde buscar una coca; el segundo, si el escritorio tiene una superficie
 donde dejarla. Sólo se le pregunta a la base de conocimientos. Si pides «take the coke to the hallway»,
 Justina dice que ahí no hay dónde dejarla \emph{antes} de moverse.
 

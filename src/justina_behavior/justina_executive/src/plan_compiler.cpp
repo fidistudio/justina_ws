@@ -139,15 +139,17 @@ using justina_interfaces::msg::PlannedTask;
   return xml + "/>\n";
 }
 
-/// One CheckTable per place where the Task takes or leaves its object.
+/// One check per place where the Task takes or leaves its object. She takes it from an
+/// optional place, because without it she looks for the object, and leaves it on the others.
 [[nodiscard]] std::string checksOf(const PlannedTask & step, const TaskSpec & task)
 {
   std::string xml;
   for (const auto & arg : task.args) {
     if (arg.needsSurface) {
       const auto * place = findArg(step, arg.name);
-      xml += "      <SubTree ID=\"CheckTable\" object=\"" + *findArg(step, "object") +
-        "\" place=\"" + (place == nullptr ? "" : *place) + "\"/>\n";
+      xml += "      <SubTree ID=\"";
+      xml += arg.isOptional ? "CheckSource\" object=\"" + *findArg(step, "object") : "CheckTable";
+      xml += "\" place=\"" + (place == nullptr ? "" : *place) + "\"/>\n";
     }
   }
   return xml;

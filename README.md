@@ -441,7 +441,7 @@ python3 src/justina_capabilities/justina_reasoning/tools/measure_interpret.py
 ```
 
 With `--orders src/justina_capabilities/justina_reasoning/tools/changes_biorobotics_lab.yaml` it
-measures 30 changes to an order, the mode `AMEND`. Without it, it reads the 80 orders of `tools/orders_biorobotics_lab.yaml` and needs neither Gazebo nor any
+measures 30 changes to an order, the mode `AMEND`. Without it, it reads the 86 orders of `tools/orders_biorobotics_lab.yaml` and needs neither Gazebo nor any
 node. After changing the prompt, a Task or the model (`--model <file.gguf>`), run it
 again. Before the lab had rooms, the model of 4B got 62 of 69 right. With 50 orders and fewer Tasks, on an RTX 5080 an order takes 0.26 s (0.5 s
 at most) and the model 3100 MiB of VRAM. On a CPU an order takes many seconds.
@@ -1047,7 +1047,7 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan` and `RunP
 | `RememberPerson person_name face_embedding role favorite_drink description` | tells the knowledge base whose face it is |
 | `ForgetPeople` | makes the knowledge base forget everybody: a new test has other people |
 | `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` and, for furniture, `surface` |
-| `GetSearchPlan object room needs_surface` | asks the knowledge base where to look for an object; outputs `locations`, best place first, for `LoopString` |
+| `GetSearchPlan object room needs_surface` | asks the knowledge base where to look for an object; outputs `locations`, best place first, for `LoopString`. With a `room`, also the rest of its tables |
 | `UpdateObject object state owner` | tells the knowledge base where an object is now: `at_location`, `held_by_robot`, `held_by_person` or `missing`; never fails |
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
 | `MoveToNamedPose pose arm` | takes the arms and the torso to a pose with the Manipulation Skill; outputs `code` |
@@ -1080,7 +1080,8 @@ one for `Interpret`, with the words to say it (`narration`), and `trees/tasks/` 
 the same name and the arguments as ports:
 `<SubTree ID="BringObject" object="coke" source="" destination="desk"/>`. The names are those of the
 knowledge base, and an empty argument is one that nobody said: here, where she
-last saw the object, or its usual places. An argument with `needs_surface` is a place where she takes or leaves the object: if
+last saw the object, or its usual places. She may also take it knowing only the room: then she
+goes to its tables one by one. An argument with `needs_surface` is a place where she takes or leaves the object: if
 it has none, she says so before asking whether the plan is right. A plan is a
 sequence of Tasks, and stops at the first one that fails. To add a Task, write its entry in
 `tasks.yaml` and its tree, and include the tree in `trees/tasks.xml`.
