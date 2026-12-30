@@ -23,7 +23,8 @@ $JUSTINA_MAPS_DIR, or ~/justina_maps when it is unset.
 
 Every node runs in one process, the 'navigation' container, with
 intra-process communication. One lifecycle manager brings them up in order
-and watches them through bonds; stability_guard and camera_guard are two of them.
+and watches them through bonds; stability_guard, camera_guard and follow_person
+(the FollowPerson Skill) are three of them.
 
 The head camera feeds the costmaps through justina_perception, in its own
 process: if it stops, the robot waits a few seconds and goes on slowly with
@@ -79,6 +80,7 @@ MANAGED_NODES = (
     ManagedNode('nav2_bt_navigator', 'nav2_bt_navigator::BtNavigator', 'bt_navigator'),
     ManagedNode('justina_navigation', 'justina_navigation::StabilityGuard', 'stability_guard'),
     ManagedNode('justina_navigation', 'justina_navigation::CameraGuard', 'camera_guard'),
+    ManagedNode('justina_navigation', 'justina_navigation::FollowPersonServer', 'follow_person'),
 )
 
 

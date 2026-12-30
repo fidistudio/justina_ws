@@ -1,5 +1,5 @@
 diff --git a/behaviortree_ros2/include/behaviortree_ros2/bt_action_node.hpp b/behaviortree_ros2/include/behaviortree_ros2/bt_action_node.hpp
-index 11bfc96..1c7643e 100644
+index 11bfc96..5cc3b6d 100644
 --- a/behaviortree_ros2/include/behaviortree_ros2/bt_action_node.hpp
 +++ b/behaviortree_ros2/include/behaviortree_ros2/bt_action_node.hpp
 @@ -15,6 +15,7 @@
@@ -51,3 +51,15 @@ index 11bfc96..1c7643e 100644
        }
      }
      else
+@@ -556,6 +566,11 @@ inline void RosActionNode<T>::cancelGoal()
+     }
+   }
+ 
++  if(result_.code != rclcpp_action::ResultCode::UNKNOWN)
++  {
++    return;  // the goal ended before the next tick(): the client forgot the handle
++  }
++
+   auto& action_client = client_instance_->action_client;
+ 
+   auto future_result = action_client->async_get_result(goal_handle_);

@@ -58,6 +58,13 @@
             <input_port name="robot" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where the robot is</input_port>
             <output_port name="pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where to stand, for NavigateTo</output_port>
         </Action>
+        <Action ID="FollowBehind">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="follow_distance" type="float" default="0.000000">Metres to the person; 0 = its default</input_port>
+            <input_port name="person_id" type="std::string" default="">From PerceivePeople; empty = the closest one</input_port>
+            <output_port name="following" type="std::string">Who it follows now, for Gaze</output_port>
+            <output_port name="is_in_sight" type="bool">false while it looks for the person</output_port>
+        </Action>
         <Action ID="ForgetPeople">
             <input_port name="service_name" type="std::string" default="">Service name</input_port>
         </Action>
@@ -81,6 +88,10 @@
             <input_port name="service_name" type="std::string" default="">Service name</input_port>
             <output_port name="locations" type="std::vector&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, std::allocator&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt; &gt; &gt;">Knowledge ids, best place first</output_port>
         </Action>
+        <Condition ID="HasWord">
+            <input_port name="text" type="std::string">What somebody said, from Listen</input_port>
+            <input_port name="words" type="std::string">The words, separated by ;</input_port>
+        </Condition>
         <Action ID="Interpret">
             <input_port name="action_name" type="std::string" default="">Action server name</input_port>
             <input_port name="current_plan" type="std::vector&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">amend: what she is doing</input_port>
@@ -97,6 +108,11 @@
             <input_port name="object" type="std::string">Knowledge id of the object</input_port>
             <output_port name="arm_used" type="std::string">The arm that holds it: left_arm or right_arm</output_port>
         </Action>
+        <Condition ID="IsNear">
+            <input_port name="distance" type="double">Less than these metres is near</input_port>
+            <input_port name="place" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">From ResolveLocation</input_port>
+            <input_port name="pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">From GetRobotPose</input_port>
+        </Condition>
         <Action ID="Listen">
             <input_port name="action_name" type="std::string" default="">Action server name</input_port>
             <input_port name="max_utterance_s" type="float" default="0.000000">Longest phrase; 0 = Listen's parameter</input_port>
