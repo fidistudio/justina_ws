@@ -160,6 +160,16 @@
 - say: lead the person wearing a black t-shirt from the shelf to the door
   plan: [{task: GuidePerson, person: wearing_black, source: shelf, destination: entrance}]
 
+# Follow people
+- say: follow me
+  plan: [{task: FollowPerson}]
+- say: follow the person sitting at the desk
+  plan: [{task: FollowPerson, person: sitting, source: desk}]
+- say: find Alex in the lab and follow them
+  plan: [{task: FollowPerson, person: Alex, source: lab}]
+- say: follow the waving person from the entrance to the fridge
+  plan: [{task: FollowPerson, person: waving, source: entrance, destination: fridge}]
+
 # Names that the knowledge base does not have
 - say: guide Peter to the entrance
   unknown: peter

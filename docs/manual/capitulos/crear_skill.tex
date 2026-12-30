@@ -5,8 +5,9 @@ Vamos a construir una Skill desde cero: \textbf{DetectSound}, que espera un soni
 puerta. Es pequeña a propósito. No tiene un modelo de inteligencia artificial, para que se vea bien todo lo demás, que
 es igual en cualquier Skill.
 
-El código de este capítulo está compilado y probado, pero \textbf{no está en el repositorio}: agregarlo es
-el ejercicio. Si lo haces en tu rama, terminas con una Skill que funciona desde una misión.
+El repositorio ya tiene una DetectSound más completa, que reconoce un timbre con un modelo de sonidos. La de este
+capítulo es su primera versión: cualquier sonido fuerte. Tiene las mismas piezas, en los mismos archivos, así que puedes
+leerlas lado a lado.
 
 \section{Antes de empezar: ¿seguro que es una Skill?}
 
@@ -562,7 +563,7 @@ estuvo lista. Con \cod{ReleaseSkill} regresó a \cod{cold}.
 
 \section{Si tu Skill trae un modelo}
 
-DetectSound cabe en la CPU. Con una red, cambian cuatro cosas:
+La DetectSound del repositorio usa YAMNet, una red chica que corre en la CPU. Con una red, cambian cuatro cosas:
 
 \begin{itemize}
   \item \textbf{Carga en \cod{on_configure}}, dentro de un \cod{try}. Si no puede, escribe por qué, libera lo que alcanzó a
@@ -615,11 +616,11 @@ Funciona la primera vez y la segunda no & Algo no se soltó en \cod{on_cleanup}.
 \section{Ejercicios}
 
 \begin{enumerate}
-  \item Agrega DetectSound completa y corre \cod{wait_for_knock}.
+  \item Escribe \cod{wait_for_knock} con la DetectSound del repositorio, con \cod{sound_class="knock"}, y córrela.
   \item Justina se oye a sí misma: habla durante la espera y se detecta. Haz que ignore el micrófono mientras \cod{/hri/speaking}
     es verdadero. Listen ya lo hace.
-  \item Un golpe dura poco y la música no. Pide que el sonido fuerte dure menos de 0.3~s, en \cod{loudness.py}, con una
-    prueba que lo demuestre.
+  \item Agrega otro sonido a la DetectSound del repositorio, como un perro que ladra. Los nombres están en
+    \cod{yamnet_class_map.csv}.
   \item Agrega un puerto \cod{code} al nodo del árbol, y haz que la misión diga algo distinto si nadie tocó.
 \end{enumerate}
 

@@ -61,6 +61,7 @@ protected:
   justina_bt_nodes::SkillRegistry m_registry{
     *m_node,
     {{"say", {.lifecycleNode = "/hri/say"}}, {"listen", {.lifecycleNode = "/hri/listen"}},
+      {"detect_sound", {.lifecycleNode = "/hri/detect_sound"}},
       {"interpret", {.lifecycleNode = "/reasoning/llm_server"}},
       {"gaze", {.lifecycleNode = "/gaze"}},
       {"manipulation", {.lifecycleNode = "/manipulation"}},
@@ -731,6 +732,103 @@ TEST_F(PeopleTasks, ArrivesOnlyWithThePerson)
   EXPECT_EQ(m_said.back(), "guide.arrived|location=hallway");
 }
 
+/// The Task FollowPerson with a Skill that follows until it is halted or loses the person.
+class FollowTask : public PeopleTasks
+{
+protected:
+  class FollowBehind : public BT::StatefulActionNode
+  {
+public:
+    FollowBehind(
+      const std::string & name, const BT::NodeConfig & config, int * follows, const int * losses)
+    : StatefulActionNode{name, config}, m_follows{follows}, m_losses{losses} {}
+
+    static BT::PortsList providedPorts()
+    {
+      return {BT::InputPort<std::string>("person_id"), BT::OutputPort<std::string>("following"),
+        BT::OutputPort<bool>("is_in_sight")};
+    }
+    BT::NodeStatus onStart() override
+    {
+      setOutput("following", std::string{"8"});
+      return ++*m_follows <= *m_losses ? BT::NodeStatus::FAILURE : BT::NodeStatus::RUNNING;
+    }
+    BT::NodeStatus onRunning() override {return BT::NodeStatus::RUNNING;}
+    void onHalted() override {}
+
+private:
+    int * m_follows;
+    const int * m_losses;
+  };
+
+  FollowTask()
+  {
+    m_see = [](int) {return std::vector{personAt(2.0)};};
+    m_factory.unregisterBuilder("FollowBehind");
+    m_factory.registerNodeType<FollowBehind>("FollowBehind", &m_follows, &m_losses);
+    replace(
+      "Listen",
+      {BT::InputPort<std::string>("mode"), BT::InputPort<float>("timeout_s"),
+        BT::OutputPort<std::string>("entity_id"), BT::InputPort<int>("min_silence_ms"),
+        BT::InputPort<float>("max_utterance_s"), BT::OutputPort<std::string>("text")},
+      [this](BT::TreeNode & self) {
+        self.setOutput("text", m_words.empty() ? std::string{} : m_words.front());
+        if (m_words.size() > 1) {
+          m_words.erase(m_words.begin());
+        }
+        return BT::NodeStatus::SUCCESS;
+      });
+  }
+
+  int m_follows{0};
+  int m_losses{0};  // how many times she loses the person
+  std::vector<std::string> m_words;  // what she hears; the last one, forever
+};
+
+TEST_F(FollowTask, FollowsUntilThePersonSaysStop)
+{
+  m_words = {"nice weather", "you can stop here"};
+  EXPECT_EQ(
+    run("ID=\"FollowPerson\" person=\"\" source=\"\" destination=\"\""),
+    BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_follows, 1);
+  EXPECT_EQ(m_gaze + m_gazePerson, "track_person8");  // who the Skill follows now
+  EXPECT_EQ(m_said, (std::vector<std::string>{"follow.start|", "follow.arrived|"}));
+}
+
+TEST_F(FollowTask, StopsAtTheDestination)
+{
+  m_factory.registerSimpleAction(
+    "PlaceAtTheOrigin", [](BT::TreeNode & self) {
+      self.setOutput("pose", geometry_msgs::msg::PoseStamped{});
+      return BT::NodeStatus::SUCCESS;
+    },
+    {BT::InputPort<std::string>("spoken"),
+      BT::OutputPort<geometry_msgs::msg::PoseStamped>("pose"),
+      BT::OutputPort<std::string>("display_name")});
+  m_factory.addSubstitutionRule("*ResolveLocation*", std::string{"PlaceAtTheOrigin"});
+  EXPECT_EQ(
+    run("ID=\"FollowPerson\" person=\"\" source=\"\" destination=\"hallway\""),
+    BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_said.back(), "follow.arrived|");
+}
+
+TEST_F(FollowTask, AsksThePersonToComeBackTwiceAtMost)
+{
+  const std::string follow{"ID=\"FollowPerson\" person=\"\" source=\"\" destination=\"\""};
+  m_losses = 2;
+  m_words = {"stop"};
+  EXPECT_EQ(run(follow), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(
+    m_said, (std::vector<std::string>{
+    "follow.start|", "follow.wait|", "follow.wait|", "follow.arrived|"}));
+
+  m_losses = 100;
+  EXPECT_EQ(run(follow), BT::NodeStatus::FAILURE);
+  EXPECT_EQ(m_follows, 6);
+  EXPECT_EQ(m_said.back(), "follow.lost|");
+}
+
 /// Guiding somebody, the place changes on the way: the person is still behind her.
 TEST_F(PeopleTasks, DoesNotLookAgainForWhoComesWithHer)
 {
@@ -1110,6 +1208,12 @@ protected:
     m_factory.addSubstitutionRule("*ForgetPeople*", BT::TestNodeConfig{});
     m_see = [this](int) {return m_guests < 2 ? std::vector{personAt(1.0)} : std::vector<Person>{};};
     replace(
+      "DetectSound",
+      {BT::InputPort<std::string>("sound_class"), BT::InputPort<float>("timeout_s")},
+      [this](BT::TreeNode &) {
+        return m_hasDoorbell ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+      });
+    replace(
       "RememberPerson",
       {BT::InputPort<std::string>("person_name"),
         BT::InputPort<std::vector<float>>("face_embedding"), BT::InputPort<std::string>("role"),
@@ -1176,6 +1280,7 @@ protected:
 
   int m_guests{0};  // who have come to the entrance so far
   bool m_canHear{true};
+  bool m_hasDoorbell{true};
   bool m_hasSeats{true};
   std::vector<std::string> m_known;
   std::vector<std::string> m_introductions;  // who she was looking at, and what she said
@@ -1214,6 +1319,7 @@ TEST_F(Hri, IntroducesTheGuestsLookingAtWhoListens)
   EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(m_introductions, expected);
   EXPECT_EQ(times("guest.describe|name=Emma;description=a red shirt"), 1);
+  EXPECT_EQ(times("guest.doorbell|"), 2);
   EXPECT_EQ(times("guest.seat|name=Emma"), 1);
   EXPECT_EQ(times("guest.seat|name=Liam"), 1);
 }
@@ -1235,6 +1341,14 @@ TEST_F(Hri, NeverSaysANameThatSheDidNotHear)
   EXPECT_EQ(
     m_introductions[0],
     "first_guest|listener=our first guest;name=our second guest;drink=a secret");
+}
+
+TEST_F(Hri, WithoutADoorbellSheGoesToTheEntranceAnyway)
+{
+  m_hasDoorbell = false;
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(times("guest.doorbell|"), 0);
+  EXPECT_EQ(m_introductions.size(), 2U);
 }
 
 TEST_F(Hri, WithoutAFreeSeatInSightAnyWillDo)

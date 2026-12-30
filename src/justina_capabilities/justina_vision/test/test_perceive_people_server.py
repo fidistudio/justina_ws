@@ -159,6 +159,19 @@ def test_publishes_people_in_the_map_while_active(harness):
         person.track_id for person in first.people]
 
 
+def test_goes_on_after_an_image_that_it_cannot_read(harness, monkeypatch):
+    estimate, images = FakeEstimator.estimate, itertools.count()
+
+    def fail_first(self, image):
+        if next(images) == 0:
+            raise ValueError('a bad image')
+        return estimate(self, image)
+
+    monkeypatch.setattr(FakeEstimator, 'estimate', fail_first)
+    assert harness.run(mode=Goal.FIND, timeout_s=3.0).result.code == Result.OK
+    assert next(images) > 1
+
+
 def test_finds_the_closest_person_first(harness):
     response = harness.run(want_attributes=True)
     assert response.status == GoalStatus.STATUS_SUCCEEDED

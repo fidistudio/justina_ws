@@ -109,6 +109,21 @@ guide.arrived:
 guide.lost:
   - "Sorry, I got to the {location}, but I lost the person I was guiding."
 
+follow.start:
+  - "I am ready to follow you. When we arrive, say stop."
+  - "Please walk, I will follow you. Say stop when we arrive."
+
+follow.wait:
+  - "I lost you. Can you come back, please?"
+  - "Sorry, I cannot see you. Please come back in front of me."
+
+follow.arrived:
+  - "All right, I will stop here."
+  - "OK, I will not follow you anymore."
+
+follow.lost:
+  - "Sorry, I lost the person I was following."
+
 count.result:
   - "The number of {what} at the {location} is {count}."
   - "I counted the {what} at the {location}. The number is {count}."
@@ -200,7 +215,11 @@ ask.drink:
   - "And what is your favorite drink?"
 
 guest.waiting:
-  - "I am at the entrance, ready to welcome the next guest."
+  - "I am ready for the next guest. I am waiting for the doorbell."
+
+guest.doorbell:
+  - "I heard the doorbell."
+  - "That is the doorbell."
 
 guest.welcome:
   - "Nice to meet you, {name}. Welcome to the party."

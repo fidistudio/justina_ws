@@ -99,6 +99,19 @@ GuidePerson:
     - {say: guide the person wearing a red shirt from the hallway to the desk, args: {person: wearing red, source: hallway, destination: desk}}
     - {say: take me to the shelf, args: {destination: shelf}}
 
+FollowPerson:
+  enabled: true
+  description: Follow a person who walks, until the person says stop or they arrive. It already includes looking for the person, who is at the source.
+  narration: "follow the person[ {person}][ from the {source}][ to the {destination}]"
+  args:
+    person: {kind: person, optional: true}
+    source: {kind: location, optional: true}
+    destination: {kind: location, optional: true}
+  examples:
+    - {say: follow the person waving at the entrance, args: {person: waving, source: entrance}}
+    - {say: follow Jane from the desk to the shelf, args: {person: Jane, source: desk, destination: shelf}}
+    - {say: follow me, args: {}}
+
 GiveInformation:
   enabled: true
   description: Tell a person something, such as the time, the date, a joke or something about yourself. It already includes looking for the person. Without person and location it is for who gives the order. For the number of objects or people, use the tasks that count.
