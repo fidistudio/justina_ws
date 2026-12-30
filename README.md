@@ -475,8 +475,9 @@ COCO, with the answers checked by eye:
 | Rules over the pixels | 32 of 48 | 39 of 49 |
 | AskImage | 48 of 48 | 47 of 49 |
 
-It also tells the hair, the hat and the glasses; once it put on somebody the glasses of the person
-behind. An answer takes some 5 s on a CPU of 4 cores. The time and the VRAM on a GPU are not
+It also tells the hair and the hat, and the glasses of 6 of the 10 people who wear them. In Gazebo,
+with a guest against the light, once it called a white shirt gray and black hair brown. An answer
+takes some 6 s on a CPU of 4 cores. The time and the VRAM on a GPU are not
 measured yet: `vram_mb` adds the 700 MB that `llama-server` estimates for the images.
 
 ## Knowledge base
