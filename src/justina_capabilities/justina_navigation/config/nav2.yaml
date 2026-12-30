@@ -83,7 +83,7 @@ controller_server:
     min_theta_velocity_threshold: 0.001
     failure_tolerance: 0.3
     progress_checker_plugins: ["progress_checker"]
-    goal_checker_plugins: ["general_goal_checker", "follow_goal_checker"]
+    goal_checker_plugins: ["general_goal_checker"]
     controller_plugins: ["FollowPath"]
     path_handler_plugins: ["PathHandler"]
     speed_limit_topic: "/speed_limit" # stability_guard
@@ -96,12 +96,6 @@ controller_server:
       stateful: true
       xy_goal_tolerance: 0.05 # the arms are short: 8 cm farther from a table they do not reach
       yaw_goal_tolerance: 0.15
-      path_length_tolerance: 1.0
-    follow_goal_checker: # of follow_person.xml: a place behind somebody does not need to be exact
-      plugin: "nav2_controller::SimpleGoalChecker"
-      stateful: true
-      xy_goal_tolerance: 0.2
-      yaw_goal_tolerance: 0.25
       path_length_tolerance: 1.0
     PathHandler:
       plugin: "nav2_controller::FeasiblePathHandler"

@@ -17,7 +17,6 @@
                              error_msg="{compute_path_error_msg}"/>
         </RateController>
         <FollowPath path="{path}" controller_id="FollowPath"
-                    goal_checker_id="follow_goal_checker"
                     error_code_id="{follow_path_error_code}"
                     error_msg="{follow_path_error_msg}"/>
       </PipelineSequence>
