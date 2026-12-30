@@ -162,13 +162,13 @@ TEST_F(FollowPersonServer, ClearsTheCostmapsWhereThePersonWalked)
   ASSERT_TRUE(spinUntil([this] {return m_feedback.has_value();}));
   m_personX = 3.5;
   EXPECT_FALSE(spinUntil([this] {return !m_cleared.empty();}, 300ms));  // still too close
-  m_personX = 4.0;
+  m_personX = 3.8;
   ASSERT_TRUE(spinUntil([this] {return m_cleared.size() == 1;}));
   EXPECT_NEAR(m_cleared[0], 3.0, 0.01);
-  m_personX = 5.0;  // and the place that it left before is at 4.0
-  ASSERT_TRUE(spinUntil([this] {return m_cleared.size() == 4;}));
+  m_personX = 5.2;
+  ASSERT_TRUE(spinUntil([this] {return m_cleared.size() == 6;}));
   EXPECT_NEAR(m_cleared[1], 3.3, 0.01);
-  EXPECT_NEAR(m_cleared[3], 3.9, 0.01);
+  EXPECT_NEAR(m_cleared[5], 4.5, 0.01);
 }
 
 TEST_F(FollowPersonServer, GoesWhereThePersonWasBeforeGivingUp)

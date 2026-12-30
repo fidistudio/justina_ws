@@ -649,25 +649,41 @@ TEST_F(PeopleTasks, ArrivesOnlyWithThePerson)
 class FollowTask : public PeopleTasks
 {
 protected:
+  class FollowBehind : public BT::StatefulActionNode
+  {
+public:
+    FollowBehind(
+      const std::string & name, const BT::NodeConfig & config, int * follows, const int * losses)
+    : StatefulActionNode{name, config}, m_follows{follows}, m_losses{losses} {}
+
+    static BT::PortsList providedPorts()
+    {
+      return {BT::InputPort<std::string>("person_id"), BT::OutputPort<std::string>("following"),
+        BT::OutputPort<bool>("is_in_sight")};
+    }
+    BT::NodeStatus onStart() override
+    {
+      setOutput("following", std::string{"8"});
+      return ++*m_follows <= *m_losses ? BT::NodeStatus::FAILURE : BT::NodeStatus::RUNNING;
+    }
+    BT::NodeStatus onRunning() override {return BT::NodeStatus::RUNNING;}
+    void onHalted() override {}
+
+private:
+    int * m_follows;
+    const int * m_losses;
+  };
+
   FollowTask()
   {
     m_see = [](int) {return std::vector{personAt(2.0)};};
-    replace(
-      "FollowBehind",
-      {BT::InputPort<std::string>("person_id"), BT::OutputPort<std::string>("following"),
-        BT::OutputPort<bool>("is_in_sight")},
-      [this](BT::TreeNode & self) {
-        self.setOutput("following", std::string{"8"});
-        self.setOutput("is_in_sight", true);
-        if (self.status() == BT::NodeStatus::IDLE) {
-          ++m_follows;
-        }
-        return m_follows <= m_losses ? BT::NodeStatus::FAILURE : BT::NodeStatus::RUNNING;
-      });
+    m_factory.unregisterBuilder("FollowBehind");
+    m_factory.registerNodeType<FollowBehind>("FollowBehind", &m_follows, &m_losses);
     replace(
       "Listen",
       {BT::InputPort<std::string>("mode"), BT::InputPort<float>("timeout_s"),
-        BT::OutputPort<std::string>("text")},
+        BT::OutputPort<std::string>("entity_id"), BT::InputPort<int>("min_silence_ms"),
+        BT::InputPort<float>("max_utterance_s"), BT::OutputPort<std::string>("text")},
       [this](BT::TreeNode & self) {
         self.setOutput("text", m_words.empty() ? std::string{} : m_words.front());
         if (m_words.size() > 1) {
@@ -718,7 +734,7 @@ TEST_F(FollowTask, AsksThePersonToComeBackTwiceAtMost)
   EXPECT_EQ(run(follow), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(
     m_said, (std::vector<std::string>{
-      "follow.start|", "follow.wait|", "follow.wait|", "follow.arrived|"}));
+    "follow.start|", "follow.wait|", "follow.wait|", "follow.arrived|"}));
 
   m_losses = 100;
   EXPECT_EQ(run(follow), BT::NodeStatus::FAILURE);

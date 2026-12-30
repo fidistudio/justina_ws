@@ -307,10 +307,9 @@ void FollowPersonServer::clearTrail()
     return;
   }
   if (!m_lastCleared) {
-    m_lastCleared = *place;
-    clearAround(*place);
+    m_lastCleared = trail.front();
+    clearAround(*m_lastCleared);
   }
-  // In steps, because a fast person leaves gaps in the trail.
   for (double left = distance(*m_lastCleared, *place); left >= kClearedStep;
     left = distance(*m_lastCleared, *place))
   {

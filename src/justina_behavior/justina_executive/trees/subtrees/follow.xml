@@ -29,19 +29,23 @@
       </Parallel>
       <Fallback>
         <SubTree ID="FollowToTheEnd" _autoremap="true"/>
-        <RetryUntilSuccessful num_attempts="2">
-          <Sequence>
-            <Say template_key="follow.wait"/>
-            <SubTree ID="LookForPerson" person="" person_id="{person_id}"/>
-            <SubTree ID="FollowToTheEnd" _autoremap="true"/>
-          </Sequence>
-        </RetryUntilSuccessful>
+        <!-- Not a Retry: LookForPerson would skip who comes back to the same place. -->
+        <SubTree ID="WaitAndFollow" _autoremap="true"/>
+        <SubTree ID="WaitAndFollow" _autoremap="true"/>
         <ForceFailure>
           <Say template_key="follow.lost"/>
         </ForceFailure>
       </Fallback>
       <ReleaseSkill skill="listen"/>
       <Say template_key="follow.arrived"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="WaitAndFollow">
+    <Sequence>
+      <Say template_key="follow.wait"/>
+      <SubTree ID="LookForPerson" person="" person_id="{person_id}"/>
+      <SubTree ID="FollowToTheEnd" _autoremap="true"/>
     </Sequence>
   </BehaviorTree>
 

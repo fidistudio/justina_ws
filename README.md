@@ -404,7 +404,7 @@ python3 src/justina_capabilities/justina_reasoning/tools/measure_interpret.py
 ```
 
 With `--orders src/justina_capabilities/justina_reasoning/tools/changes_biorobotics_lab.yaml` it
-measures 30 changes to an order, the mode `AMEND`. Without it, it reads the 73 orders of `tools/orders_biorobotics_lab.yaml` and needs neither Gazebo nor any
+measures 30 changes to an order, the mode `AMEND`. Without it, it reads the 80 orders of `tools/orders_biorobotics_lab.yaml` and needs neither Gazebo nor any
 node. After changing the prompt, a Task or the model (`--model <file.gguf>`), run it
 again. Before the lab had rooms, the model of 4B got 62 of 69 right. With 50 orders and fewer Tasks, on an RTX 5080 an order takes 0.26 s (0.5 s
 at most) and the model 3100 MiB of VRAM. On a CPU an order takes many seconds.

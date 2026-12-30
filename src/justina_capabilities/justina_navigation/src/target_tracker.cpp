@@ -105,8 +105,18 @@ void TargetTracker::remember(const Position & position)
     m_trail.back() = position;
     return;
   }
+  if (!m_trail.empty()) {
+    // Between two images, a fast person walks more than a step.
+    const Position last = m_trail.back();
+    const int steps = static_cast<int>(distance(last, position) / kTrailStep);
+    for (int i = 1; i < steps; ++i) {
+      const double fraction = static_cast<double>(i) / steps;
+      m_trail.push_back(
+        {std::lerp(last.x, position.x, fraction), std::lerp(last.y, position.y, fraction)});
+    }
+  }
   m_trail.push_back(position);
-  if (m_trail.size() > kMaxTrail) {
+  while (m_trail.size() > kMaxTrail) {
     m_trail.pop_front();
   }
 }

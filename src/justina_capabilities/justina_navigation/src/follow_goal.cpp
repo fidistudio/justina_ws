@@ -14,9 +14,9 @@
 
 #include "justina_navigation/follow_goal.hpp"
 
+#include <numbers>
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 
 namespace justina_navigation
 {

@@ -14,9 +14,9 @@
 
 #include <gtest/gtest.h>
 
+#include <numbers>
 #include <cstdint>
 #include <initializer_list>
-#include <numbers>
 #include <string>
 #include <vector>
 
@@ -131,6 +131,15 @@ TEST(TargetTracker, TheTrailEndsWhereThePersonIs)
     expectNear(tracker.trail().back(), 0.02 * i, 0.0);
   }
   EXPECT_LT(tracker.trail().size(), 25U) << "a person who hardly moves must not fill it";
+}
+
+TEST(TargetTracker, TheTrailHasNoGaps)
+{
+  TargetTracker tracker{"", 3.0};
+  ASSERT_TRUE(tracker.update(imageOf({{1, {0.0, 0.0}}})));
+  ASSERT_TRUE(tracker.update(imageOf({{1, {1.0, 0.0}}})));
+  ASSERT_EQ(tracker.trail().size(), 11U);
+  expectNear(tracker.trail()[4], 0.4, 0.0);
 }
 
 TEST(FollowGoal, IsOnTheWayOfThePerson)
