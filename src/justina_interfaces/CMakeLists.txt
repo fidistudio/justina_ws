@@ -34,6 +34,7 @@ set(msg_files
 )
 
 set(srv_files
+  "srv/CompareObjects.srv"
   "srv/ComputeBasePlacement.srv"
   "srv/GetCapabilities.srv"
   "srv/GetFacts.srv"

@@ -16,6 +16,7 @@
 #ifndef JUSTINA_KNOWLEDGE__ARENA_HPP_
 #define JUSTINA_KNOWLEDGE__ARENA_HPP_
 
+#include <array>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -56,6 +57,9 @@ struct ObjectType : Entity
   // Where it usually is, best place first. An object without any is where its
   // category is.
   std::vector<std::string> usualLocationIds;
+  // Only to compare objects, if somebody measured them.
+  std::optional<std::array<double, 3>> sizeCm;
+  std::optional<double> weightG;
 };
 
 /// A zone of the arena, such as the kitchen.

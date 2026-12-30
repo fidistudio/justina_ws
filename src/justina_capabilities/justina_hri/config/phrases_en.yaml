@@ -113,6 +113,22 @@ count.result:
   - "The number of {what} at the {location} is {count}."
   - "I counted the {what} at the {location}. The number is {count}."
 
+compare.result:
+  - "The {comparison} one at the {location} is the {object}."
+  - "I looked at the {location}. The {comparison} one is the {object}."
+
+compare.unknown:
+  - "Sorry, I could not tell which is the {comparison} one at the {location}."
+
+person.trait:
+  - "The {trait} of the person at the {location} is {value}."
+
+person.no_gesture:
+  - "The person at the {location} is not making any gesture."
+
+person.unclear:
+  - "Sorry, I cannot see that person well."
+
 look.failed:
   - "Sorry, I cannot see anything right now."
 

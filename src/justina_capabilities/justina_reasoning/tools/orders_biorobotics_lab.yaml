@@ -136,6 +136,16 @@
 - say: how many persons are there in the corridor
   plan: [{task: CountPeople, location: hallway}]
 
+# Compare objects and describe people
+- say: tell me what is the biggest drink on the white table
+  plan: [{task: CompareObjects, comparison: biggest, object: drinks, location: white_table}]
+- say: which is the heaviest object on the drawer desk
+  plan: [{task: CompareObjects, comparison: heaviest, location: work_desk}]
+- say: tell me the gesture of the person at the entrance
+  plan: [{task: DescribePerson, trait: gesture, location: entrance}]
+- say: ask the person in the kitchen for their name and tell it to the person in the bedroom
+  plan: [{task: DescribePerson, trait: name, location: kitchen, listener: bedroom}]
+
 # Look for people and guide them
 - say: find the person sitting in the lab
   plan: [{task: FindPerson, person: sitting, location: lab}]

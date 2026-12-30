@@ -1,0 +1,97 @@
+<?xml version="1.0"?>
+<!--
+  Finds out the name, the pose or the gesture of the person at a place. Then she comes back
+  to say it or, with listener, tells it to the person who is there.
+
+  She asks the name. The pose and the gesture she sees from where she arrives: closer,
+  the legs are out of the image and the pose is unknown.
+-->
+<root BTCPP_format="4">
+  <include path="../subtrees/ask_person.xml"/>
+  <include path="../subtrees/go_to_person.xml"/>
+  <include path="../subtrees/report.xml"/>
+
+  <BehaviorTree ID="DescribePerson">
+    <Sequence>
+      <Script code="phrase := 'person.trait'"/>
+      <SubTree ID="FindOutName" _skipIf="trait != 'name'" location="{location}"
+               value="{value}"/>
+      <SubTree ID="FindOutPose" _skipIf="trait == 'name'" location="{location}"
+               trait="{trait}" value="{value}" phrase="{phrase}"/>
+      <Script code="slots := 'trait=' .. trait .. ';location=' .. location .. ';value=' .. value"/>
+      <SubTree ID="Report" _skipIf="listener != ''" template_key="{phrase}" slots="{slots}"/>
+      <SubTree ID="TellListener" _skipIf="listener == ''" location="{listener}"
+               template_key="{phrase}" slots="{slots}"/>
+      <ReleaseSkill skill="perceive_people"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="FindOutName">
+    <Sequence>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="listen" state="active"/>
+        <SubTree ID="GoToPerson" person="" location="{location}" person_id="{person_id}"
+                 position="{position}"/>
+      </Parallel>
+      <Parallel success_count="1" failure_count="1">
+        <SubTree ID="Ask" question="ask.name" slots="" vocabulary="persons" answer="{value}"/>
+        <SubTree ID="KeepLooking" person_id="{person_id}"/>
+      </Parallel>
+      <ReleaseSkill skill="listen"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- No gesture is also an answer, with another phrase; no pose is not. -->
+  <BehaviorTree ID="FindOutPose">
+    <Sequence>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="perceive_people" state="active"/>
+        <SubTree ID="GoToPlace" place="{location}" display_name="{name}"/>
+      </Parallel>
+      <Fallback>
+        <SubTree ID="LookForPerson" person="" person_id="{person_id}" position="{position}"/>
+        <ForceFailure>
+          <Say template_key="person.not_found"/>
+        </ForceFailure>
+      </Fallback>
+      <ForceSuccess>
+        <Gaze mode="look_at_point" point="{position}"/>
+      </ForceSuccess>
+      <GetRobotPose pose="{robot}"/>
+      <FacePoint robot="{robot}" point="{position}" distance="0.0" pose="{there}"/>
+      <!-- Until a hand swings it is only a raised arm. -->
+      <Sleep msec="1500"/>
+      <Script code="value := ''"/>
+      <Fallback>
+        <RetryUntilSuccessful num_attempts="10">
+          <Sequence>
+            <Sleep msec="200"/>
+            <PerceivePeople mode="find" timeout_s="1" people="{people}"/>
+            <NextPerson people="{people}" near="{there}" max_distance="1.0"
+                        posture="{posture}" gesture="{gesture}"/>
+            <Script code="value := (trait == 'gesture') ? gesture : posture"/>
+            <ScriptCondition code="value != ''"/>
+          </Sequence>
+        </RetryUntilSuccessful>
+        <Sequence>
+          <ScriptCondition code="trait == 'gesture'"/>
+          <Script code="phrase := 'person.no_gesture'"/>
+        </Sequence>
+        <ForceFailure>
+          <Say template_key="person.unclear"/>
+        </ForceFailure>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="TellListener">
+    <Sequence>
+      <SubTree ID="GoToPerson" person="" location="{location}" person_id="{person_id}"
+               position="{position}"/>
+      <Parallel success_count="1" failure_count="1">
+        <Say template_key="{template_key}" slots="{slots}"/>
+        <SubTree ID="KeepLooking" person_id="{person_id}"/>
+      </Parallel>
+    </Sequence>
+  </BehaviorTree>
+</root>

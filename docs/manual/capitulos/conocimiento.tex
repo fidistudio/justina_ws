@@ -111,11 +111,17 @@ objects:
     aliases: [coca cola, cola]
     category: drinks                 # takes the usual_locations of drinks
     detector_phrase: red soda can    # how it looks, for the detector
+    size_cm: [6.6, 6.6, 12.3]        # width, depth and height, to compare it
+    weight_g: 370                    # with its content
 
 person_names: [Adam, Alex, Angel, ...]
 guest_names: [Emma, Liam, ...]      # only for HRI
 drink_names: [milk, green tea, ...] # drinks that are not objects
 \end{lstlisting}
+
+\cod{size_cm} y \cod{weight_g} sólo sirven para contestar «which is the biggest drink» o «the heaviest object». Justina
+reconoce qué objetos hay en la mesa y los compara con estos datos, no con lo que mide la cámara, que sólo ve el
+frente. Un objeto sin ellos nunca gana, así que mídelos todos con una regla y una báscula de cocina.
 
 Un objeto usa los \cod{usual_locations} de su categoría, salvo que tenga los suyos. \cod{person_names} son los nombres
 que Listen espera oír, no personas que ya conozca. \cod{guest_names} y \cod{drink_names} son los nombres y las bebidas
@@ -136,6 +142,7 @@ nombres haya en \cod{person_names}, peor entiende las órdenes de GPSR.
 \cod{/knowledge/search_plan} & Dónde buscar un objeto, el mejor lugar primero \\
 \cod{/knowledge/update_object} & Anota dónde está un objeto, quién lo tiene, o que ya no está ahí \\
 \cod{/knowledge/query_objects} & Lo que recuerda de los objetos \\
+\cod{/knowledge/compare_objects} & De varios objetos, cuál es el más grande, pequeño, delgado, pesado o ligero \\
 \cod{/knowledge/remember_person} & Registra a una persona con su cara \\
 \cod{/knowledge/match_person} & De una cara, quién es \\
 \cod{/knowledge/forget_people} & Olvida a todas las personas \\

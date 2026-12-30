@@ -408,7 +408,7 @@ python3 src/justina_capabilities/justina_reasoning/tools/measure_interpret.py
 ```
 
 With `--orders src/justina_capabilities/justina_reasoning/tools/changes_biorobotics_lab.yaml` it
-measures 30 changes to an order, the mode `AMEND`. Without it, it reads the 73 orders of `tools/orders_biorobotics_lab.yaml` and needs neither Gazebo nor any
+measures 30 changes to an order, the mode `AMEND`. Without it, it reads the 80 orders of `tools/orders_biorobotics_lab.yaml` and needs neither Gazebo nor any
 node. After changing the prompt, a Task or the model (`--model <file.gguf>`), run it
 again. Before the lab had rooms, the model of 4B got 62 of 69 right. With 50 orders and fewer Tasks, on an RTX 5080 an order takes 0.26 s (0.5 s
 at most) and the model 3100 MiB of VRAM. On a CPU an order takes many seconds.
@@ -450,6 +450,11 @@ To take or leave objects on a piece of furniture it also needs a `surface`: a po
 (Publish Point in RViz). The tables and the desks have one; the shelves and the fridge do not.
 `usual_locations`, of a category or of one object, says where to look for it when nobody says
 where it is.
+
+`size_cm` and `weight_g` of an object answer "what is the biggest drink on the desk" or "the
+heaviest object" (`/knowledge/compare_objects`). She recognizes the objects of the table and compares these
+numbers, not what the camera measures, which only sees the front. An object without them never
+wins, so measure all of them in the Setup Days. Those of `biorobotics_lab.yaml` are approximate.
 
 It remembers where each object was last seen. The Tasks tell it with
 `/knowledge/update_object` when they see an object, take it or leave it, and

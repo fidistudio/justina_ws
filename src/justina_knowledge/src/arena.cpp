@@ -16,6 +16,7 @@
 #include "justina_knowledge/arena.hpp"
 
 #include <algorithm>
+#include <array>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -115,6 +116,12 @@ void readObject(const YAML::Node & yaml, ObjectType & object)
 {
   readCategory(yaml, object);
   object.categoryId = yaml["category"].as<std::string>();
+  if (yaml["size_cm"]) {
+    object.sizeCm = yaml["size_cm"].as<std::array<double, 3>>();
+  }
+  if (yaml["weight_g"]) {
+    object.weightG = yaml["weight_g"].as<double>();
+  }
 }
 
 // Person names may be plain strings: "- Alex".

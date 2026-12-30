@@ -21,6 +21,7 @@ set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
 add_library(${PROJECT_NAME} SHARED
   src/add_objects.cpp
   src/back_up_action.cpp
+  src/choose_object.cpp
   src/detect_objects_action.cpp
   src/face_object.cpp
   src/face_point.cpp

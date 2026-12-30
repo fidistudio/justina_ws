@@ -9,7 +9,9 @@
 #   object     an object or a category of objects (drinks, snacks...)
 #   person     a name or a description; without it, anybody
 #   description  how somebody looks: DESCRIPTIONS in justina_reasoning/vocabulary.py
-#   text       any words, such as what to tell somebody
+#   comparison   biggest, smallest, thinnest, heaviest or lightest
+#   trait        what to find out of somebody: name, pose or gesture
+#   text         any words, such as what to tell somebody
 # narration is how Justina says the Task before doing it, after "I will"; a part
 # between brackets is left out if its argument is missing.
 #
@@ -128,6 +130,30 @@ CountObjects:
     location: {kind: location}
   examples:
     - {say: tell me how many snacks are on the shelf, args: {object: snacks, location: shelf}}
+
+CompareObjects:
+  enabled: true
+  description: Find out which object of a place is the biggest, largest, smallest, thinnest, heaviest or lightest, and come back to say it. The object is a category, or null for any object.
+  narration: "find the {comparison} one[ of the {object}] at the {location} and come back to tell you"
+  args:
+    comparison: {kind: comparison}
+    object: {kind: object, optional: true}
+    location: {kind: location}
+  examples:
+    - {say: tell me what is the biggest drink on the desk, args: {comparison: biggest, object: drinks, location: desk}}
+    - {say: which object on the shelf is the lightest, args: {comparison: lightest, location: shelf}}
+
+DescribePerson:
+  enabled: true
+  description: Find out the name, the pose or the gesture of the person at a place. Without listener it comes back to say it; the listener is the place of another person who has to know it.
+  narration: "find out the {trait} of the person at the {location}[ and tell it to the person at the {listener}]"
+  args:
+    trait: {kind: trait}
+    location: {kind: location}
+    listener: {kind: location, optional: true}
+  examples:
+    - {say: tell me the pose of the person in the hallway, args: {trait: pose, location: hallway}}
+    - {say: tell the name of the person at the entrance to the person at the desk, args: {trait: name, location: entrance, listener: desk}}
 
 CountPeople:
   enabled: true

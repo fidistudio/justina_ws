@@ -297,3 +297,20 @@ TEST_F(ObjectMemory, ForgetsEverything)
   m_world.forgetObjects();
   EXPECT_EQ(m_world.searchPlan("coke", ""), Places{"white_table"});
 }
+
+TEST(WorldStateService, ComparesObjectsBySizeAndWeight)
+{
+  const auto world = labWorld();
+  const auto best = [&world](const std::string & comparison) {
+      const auto object = world.compareObjects({"water", "chips", "coke"}, comparison);
+      return object ? object->entityId : "";
+    };
+  EXPECT_EQ(best("biggest"), "chips");
+  EXPECT_EQ(best("smallest"), "coke");
+  EXPECT_EQ(best("thinnest"), "water");
+  EXPECT_EQ(best("heaviest"), "water");
+  EXPECT_EQ(best("lightest"), "chips");
+  EXPECT_EQ(best("tastiest"), "");
+  EXPECT_EQ(world.compareObjects({"coke"}, "biggest")->entityId, "coke") << "only those seen";
+  EXPECT_FALSE(world.compareObjects({}, "biggest"));
+}

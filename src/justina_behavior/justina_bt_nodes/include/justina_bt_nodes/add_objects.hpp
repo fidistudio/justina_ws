@@ -35,7 +35,8 @@ void addNewObjects(
 ///   <DetectObjects queries="drinks" detections="{detections}"/>
 ///   <AddObjects detections="{detections}" seen="{seen}" count="{count}"/>
 ///
-/// seen has where the objects so far are, and count how many. It never fails.
+/// seen has where the objects so far are, count how many and object_ids of what types,
+/// each one once. It never fails.
 class AddObjects : public BT::SyncActionNode
 {
 public:
