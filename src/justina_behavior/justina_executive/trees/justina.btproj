@@ -44,6 +44,11 @@
             <output_port name="object_id" type="std::string">Knowledge id of the best one</output_port>
             <output_port name="position" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">Center of the best one</output_port>
         </Action>
+        <Action ID="DetectSound">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="sound_class" type="std::string" default="doorbell">doorbell or knock</input_port>
+            <input_port name="timeout_s" type="float" default="0.000000">How long to wait; 0 = DetectSound's parameter</input_port>
+        </Action>
         <Action ID="FaceObject">
             <input_port name="arm_used" type="std::string" default="">left_arm or right_arm; empty = the nearest one</input_port>
             <input_port name="distance" type="double" default="0.000000">m to the object; 0 = the ones from the place</input_port>

@@ -61,6 +61,7 @@ protected:
   justina_bt_nodes::SkillRegistry m_registry{
     *m_node,
     {{"say", {.lifecycleNode = "/hri/say"}}, {"listen", {.lifecycleNode = "/hri/listen"}},
+      {"detect_sound", {.lifecycleNode = "/hri/detect_sound"}},
       {"interpret", {.lifecycleNode = "/reasoning/llm_server"}},
       {"gaze", {.lifecycleNode = "/gaze"}},
       {"manipulation", {.lifecycleNode = "/manipulation"}},
@@ -1024,6 +1025,12 @@ protected:
     m_factory.addSubstitutionRule("*ForgetPeople*", BT::TestNodeConfig{});
     m_see = [this](int) {return m_guests < 2 ? std::vector{personAt(1.0)} : std::vector<Person>{};};
     replace(
+      "DetectSound",
+      {BT::InputPort<std::string>("sound_class"), BT::InputPort<float>("timeout_s")},
+      [this](BT::TreeNode &) {
+        return m_hasDoorbell ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+      });
+    replace(
       "RememberPerson",
       {BT::InputPort<std::string>("person_name"),
         BT::InputPort<std::vector<float>>("face_embedding"), BT::InputPort<std::string>("role"),
@@ -1090,6 +1097,7 @@ protected:
 
   int m_guests{0};  // who have come to the entrance so far
   bool m_canHear{true};
+  bool m_hasDoorbell{true};
   bool m_hasSeats{true};
   std::vector<std::string> m_known;
   std::vector<std::string> m_introductions;  // who she was looking at, and what she said
@@ -1128,6 +1136,7 @@ TEST_F(Hri, IntroducesTheGuestsLookingAtWhoListens)
   EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(m_introductions, expected);
   EXPECT_EQ(times("guest.describe|name=Emma;description=a red shirt"), 1);
+  EXPECT_EQ(times("guest.doorbell|"), 2);
   EXPECT_EQ(times("guest.seat|name=Emma"), 1);
   EXPECT_EQ(times("guest.seat|name=Liam"), 1);
 }
@@ -1149,6 +1158,14 @@ TEST_F(Hri, NeverSaysANameThatSheDidNotHear)
   EXPECT_EQ(
     m_introductions[0],
     "first_guest|listener=our first guest;name=our second guest;drink=a secret");
+}
+
+TEST_F(Hri, WithoutADoorbellSheGoesToTheEntranceAnyway)
+{
+  m_hasDoorbell = false;
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(times("guest.doorbell|"), 0);
+  EXPECT_EQ(m_introductions.size(), 2U);
 }
 
 TEST_F(Hri, WithoutAFreeSeatInSightAnyWillDo)

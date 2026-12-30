@@ -184,7 +184,11 @@ ask.drink:
   - "And what is your favorite drink?"
 
 guest.waiting:
-  - "I am at the entrance, ready to welcome the next guest."
+  - "I am ready for the next guest. I am waiting for the doorbell."
+
+guest.doorbell:
+  - "I heard the doorbell."
+  - "That is the doorbell."
 
 guest.welcome:
   - "Nice to meet you, {name}. Welcome to the party."
