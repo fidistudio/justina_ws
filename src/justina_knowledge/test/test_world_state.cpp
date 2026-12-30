@@ -134,7 +134,7 @@ TEST(WorldStateService, AnObjectIsWhereItsCategoryUnlessItHasItsOwnPlace)
   EXPECT_EQ(world.searchPlan("coca cola", ""), (Places{"fridge", "white_table"}));
   EXPECT_EQ(world.searchPlan("water", ""), Places{"shelf"});
   EXPECT_EQ(world.searchPlan("a drink", ""), std::nullopt);
-  EXPECT_EQ(world.searchPlan("drink", "the lab"), (Places{"fridge", "white_table"}));
+  EXPECT_EQ(world.searchPlan("drink", "the office"), (Places{"white_table", "desk"}));
   EXPECT_EQ(world.searchPlan("banana", ""), std::nullopt);
   EXPECT_EQ(world.searchPlan("coke", "bathroom"), std::nullopt);
 }
@@ -145,9 +145,14 @@ TEST(WorldStateService, ASearchPlanStaysInTheRoom)
   arena.categories.at(0).usualLocationIds = {"white_table", "fridge"};
   const jk::WorldStateService world{std::move(arena)};
   using Places = std::vector<std::string>;
-  EXPECT_EQ(world.searchPlan("coke", "kitchen"), Places{"fridge"});
-  EXPECT_EQ(world.searchPlan("coke", "bedroom"), Places{});
-  EXPECT_EQ(world.searchPlan("coke", "lab"), (Places{"white_table", "fridge"}));
+  EXPECT_EQ(
+    world.searchPlan("coke", "kitchen"), (Places{"fridge", "dining_table", "work_desk"}));
+  EXPECT_EQ(world.searchPlan("coke", "kitchen", true), (Places{"dining_table", "work_desk"}));
+  EXPECT_EQ(world.searchPlan("coke", "bedroom"), Places{"bedside_table"});
+  EXPECT_EQ(
+    world.searchPlan("coke", "lab"),
+    (Places{"white_table", "fridge", "dining_table", "coffee_table", "tv_stand", "desk",
+      "work_desk", "bedside_table"}));
 }
 
 TEST(WorldStateService, DrinksAreTheObjectsOfTheDrinksCategory)

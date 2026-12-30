@@ -72,6 +72,10 @@
   plan: [{task: BringObject, object: coke, source: desk, destination: shelf}]
 - say: place something to drink on the white table
   plan: [{task: BringObject, object: drinks, destination: white_table}]
+- say: take the chips from the living room and put them on the TV stand
+  plan: [{task: BringObject, object: chips, source: living_room, destination: tv_stand}]
+- say: navigate to the office then find a snack and fetch it and put it on the bedside table
+  plan: [{task: BringObject, object: snacks, source: office, destination: bedside_table}]
 - say: bring the chips from the kitchen counter to the dining table
   plan: [{task: BringObject, object: chips, source: work_desk, destination: dining_table}]
 

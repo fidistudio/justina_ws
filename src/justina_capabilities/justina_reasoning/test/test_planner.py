@@ -218,3 +218,11 @@ def test_only_what_the_plan_has_can_change():
             for change in changes if 'from' in change] == [
         ('destination', 'desk'), ('location', 'desk'), ('object', 'coke'), ('source', None)]
     assert {'Finish', 'Unsupported'} <= {change['change']['const'] for change in changes}
+
+
+@pytest.mark.parametrize('said', ['the person at the fridge', 'at the fridge'])
+def test_a_person_at_the_place_of_the_step_is_anybody(planner, llm, tool, tools, vocabulary, said):
+    find = tool('FindPerson', optional=['person', 'location'])
+    llm.will_plan({'task': 'FindPerson', 'person': said, 'location': 'the fridge'})
+    result = planner.plan('...', [*tools, find], vocabulary)
+    assert args_of(result.plan[0]) == {'location': 'fridge'}

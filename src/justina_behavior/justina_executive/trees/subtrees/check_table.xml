@@ -1,20 +1,31 @@
 <?xml version="1.0"?>
 <!--
-  Checks in the knowledge base that she can take or leave an object at a place, and
-  if not, says why. It does not move. place="" is wherever she would look for the object:
+  Check in the knowledge base that she can take an object from a place or leave it there,
+  and if not, say why. They do not move:
 
-    <SubTree ID="CheckTable" object="coke" place="desk"/>
+    <SubTree ID="CheckSource" object="coke" place="kitchen"/>
+    <SubTree ID="CheckTable" place="desk"/>
+
+  She takes it from a table, from any table of a room or, with place="", from wherever she
+  would look for it. She only leaves it on a table.
 -->
 <root BTCPP_format="4">
   <include path="resolve_table.xml"/>
   <include path="search_places.xml"/>
 
-  <BehaviorTree ID="CheckTable">
+  <BehaviorTree ID="CheckSource">
     <Sequence>
       <SubTree ID="SearchPlaces" object="{object}" place="{place}" needs_surface="true"
                places="{places}"/>
-      <SubTree ID="ResolveTable" _skipIf="place == ''" spoken="{place}" pose="{pose}"
-               surface="{surface}" display_name="{name}"/>
+      <Fallback _skipIf="place == ''">
+        <ResolveLocation spoken="{place}" kind="room"/>
+        <SubTree ID="CheckTable" place="{place}"/>
+      </Fallback>
     </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="CheckTable">
+    <SubTree ID="ResolveTable" spoken="{place}" pose="{pose}" surface="{surface}"
+             display_name="{name}"/>
   </BehaviorTree>
 </root>
