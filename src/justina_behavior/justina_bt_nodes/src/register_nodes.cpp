@@ -25,6 +25,7 @@
 #include "justina_bt_nodes/face_object.hpp"
 #include "justina_bt_nodes/face_point.hpp"
 #include "justina_bt_nodes/follow_behind_action.hpp"
+#include "justina_bt_nodes/forget_people.hpp"
 #include "justina_bt_nodes/gaze_action.hpp"
 #include "justina_bt_nodes/get_robot_pose.hpp"
 #include "justina_bt_nodes/get_search_plan.hpp"
@@ -129,6 +130,8 @@ void registerNodes(
     "UpdateObject", BT::RosNodeParams{node, "/knowledge/update_object"});
   factory.registerNodeType<RememberPerson>(
     "RememberPerson", BT::RosNodeParams{node, "/knowledge/remember_person"});
+  factory.registerNodeType<ForgetPeople>(
+    "ForgetPeople", BT::RosNodeParams{node, "/knowledge/forget_people"});
 }
 
 }  // namespace justina_bt_nodes

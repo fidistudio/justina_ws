@@ -1,0 +1,111 @@
+<?xml version="1.0"?>
+<!--
+  Waits at the entrance for a guest, comes up to the guest and asks for the name and the
+  favorite drink, looking at the face all the time:
+
+    <include path="../subtrees/meet_guest.xml"/>
+    ...
+    <SubTree ID="MeetGuest" guest="first_guest" guest_name="{name}" drink="{drink}"
+             clothes="{clothes}" other_name="" other_clothes=""/>
+
+  guest is the id of the guest in the knowledge base, for the face. It is not the name
+  because the name may be misheard, or not heard at all: then name and drink keep the value
+  that they had. With other_clothes she tells how the other guest looks.
+
+  It fails, and says so, if nobody comes in two minutes.
+-->
+<root BTCPP_format="4">
+  <include path="ask_person.xml"/>
+  <include path="go_to_person.xml"/>
+
+  <BehaviorTree ID="MeetGuest">
+    <Sequence>
+      <ForceSuccess>
+        <SubTree ID="GoToPlace" place="entrance" display_name="{place}"/>
+      </ForceSuccess>
+      <Fallback>
+        <SubTree ID="WaitForGuest" person="{person}" position="{position}"/>
+        <ForceFailure>
+          <Say template_key="person.not_found"/>
+        </ForceFailure>
+      </Fallback>
+      <!-- Before coming closer, while the whole body fits in the image. -->
+      <ForceSuccess>
+        <Sequence>
+          <SubTree ID="FindAgain" person_id="{person}" position="{position}"/>
+          <PerceivePeople mode="describe" track_id="{person}" description="{clothes}"/>
+        </Sequence>
+      </ForceSuccess>
+      <SubTree ID="ApproachPerson" position="{position}"/>
+      <SubTree ID="FindAgain" person_id="{person}" position="{position}"/>
+      <Parallel success_count="-1" failure_count="1">
+        <Parallel success_count="1" failure_count="1">
+          <SubTree ID="TalkToGuest" _autoremap="true"/>
+          <SubTree ID="KeepLooking" person_id="{person}"/>
+        </Parallel>
+        <ForceSuccess>
+          <MoveToNamedPose pose="greet"/>
+        </ForceSuccess>
+      </Parallel>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Only who is close to the entrance is a guest: the others are already in the party. -->
+  <BehaviorTree ID="WaitForGuest">
+    <Sequence>
+      <Say template_key="guest.waiting"/>
+      <GetRobotPose pose="{here}"/>
+      <!-- The mission may run again, and a guest may stand where another one did. -->
+      <UnsetBlackboard key="seen"/>
+      <RetryUntilSuccessful num_attempts="6">
+        <SubTree ID="LookForPerson" person="" near="{here}" seen="{seen}"
+                 person_id="{person}" position="{position}"/>
+      </RetryUntilSuccessful>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- She learns the face while they talk: the test has seven minutes for everything. -->
+  <BehaviorTree ID="TalkToGuest">
+    <Sequence>
+      <Script code="is_face_known := false"/>
+      <Parallel success_count="-1" failure_count="1">
+        <SubTree ID="AskGuest" _autoremap="true"/>
+        <ForceSuccess>
+          <PerceivePeople mode="register" track_id="{person}" timeout_s="20"
+                          face_embedding="{face}" _onSuccess="is_face_known := true"/>
+        </ForceSuccess>
+      </Parallel>
+      <!-- Without the face she looks for the guest in the seat that she offered. -->
+      <ForceSuccess>
+        <Sequence>
+          <SubTree ID="LearnFace" _skipIf="is_face_known" person="{person}" face="{face}"/>
+          <RememberPerson person_name="{guest}" face_embedding="{face}" role="GUEST"
+                          favorite_drink="{drink}" description="{clothes}"/>
+        </Sequence>
+      </ForceSuccess>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="AskGuest">
+    <Sequence>
+      <ForceSuccess>
+        <Sequence>
+          <SubTree ID="Ask" question="ask.name" slots="" vocabulary="guests" answer="{heard}"/>
+          <Script code="guest_name := heard"/>
+        </Sequence>
+      </ForceSuccess>
+      <ForceSuccess>
+        <Sequence>
+          <SubTree ID="Ask" question="ask.drink" slots="" vocabulary="drinks" answer="{heard}"/>
+          <Script code="drink := heard"/>
+        </Sequence>
+      </ForceSuccess>
+      <Script code="slots := 'name=' .. guest_name"/>
+      <Say template_key="guest.welcome" slots="{slots}"/>
+      <Sequence _skipIf="other_clothes == ''">
+        <Script code="slots := 'name=' .. other_name .. ';description=' .. other_clothes"/>
+        <Say template_key="guest.describe" slots="{slots}"/>
+      </Sequence>
+    </Sequence>
+  </BehaviorTree>
+</root>

@@ -194,6 +194,34 @@ ask.question:
   - "Hello, I am Justina. What is your question?"
   - "Hi, I am here to answer your question. What is it?"
 
+ask.drink:
+  - "What is your favorite drink?"
+  - "And what is your favorite drink?"
+
+guest.waiting:
+  - "I am at the entrance, ready to welcome the next guest."
+
+guest.welcome:
+  - "Nice to meet you, {name}. Welcome to the party."
+  - "Welcome, {name}. I am glad you came."
+
+guest.describe:
+  - "{name} is already here. You will see that they are wearing {description}."
+
+guest.seat:
+  - "{name}, please take a seat right there, where I am pointing."
+  - "This seat is free, {name}. Please sit there, where I am pointing."
+
+guest.any_seat:
+  - "{name}, please take any seat that is free."
+
+guest.introduce:
+  - "{listener}, let me introduce you to {name}. Their favorite drink is {drink}."
+  - "{listener}, this is {name}, and their favorite drink is {drink}."
+
+guest.done:
+  - "Now you know each other. Enjoy the party."
+
 ask.where:
   - "Where should I go?"
   - "Where would you like me to go?"

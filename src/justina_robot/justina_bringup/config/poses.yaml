@@ -106,6 +106,17 @@ carry:
     arm_left_5_joint: 0.0
     arm_left_6_joint: 1.14
 
+# To show a person where something is: the right arm straight ahead, a little down,
+# so the base turns to the place first.
+point:
+  arm_right_controller:
+    arm_right_1_joint: 1.3
+    arm_right_2_joint: 0.0
+    arm_right_3_joint: 0.0
+    arm_right_4_joint: 0.0
+    arm_right_5_joint: 0.0
+    arm_right_6_joint: 0.0
+
 # To talk with a person who stands: the camera at the height of the face.
 greet:
   torso_controller:

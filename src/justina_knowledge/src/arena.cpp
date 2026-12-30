@@ -184,6 +184,8 @@ void validate(const Arena & arena)
   const auto categories = uniqueIds(arena.categories, "category");
   uniqueIds(arena.objects, "object");
   uniqueIds(arena.personNames, "person name");
+  uniqueIds(arena.guestNames, "guest name");
+  uniqueIds(arena.drinkNames, "drink name");
   checkPartOf(arena.rooms);
   for (const auto & location : arena.locations) {
     if (!rooms.contains(location.roomId)) {
@@ -214,6 +216,8 @@ Arena loadArena(const std::filesystem::path & file)
     arena.categories = readList<ObjectType>(yaml["categories"], readCategory);
     arena.objects = readList<ObjectType>(yaml["objects"], readObject);
     arena.personNames = readNames(yaml["person_names"]);
+    arena.guestNames = readNames(yaml["guest_names"]);
+    arena.drinkNames = readNames(yaml["drink_names"]);
     validate(arena);
     return arena;
   } catch (const std::exception & error) {

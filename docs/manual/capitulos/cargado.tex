@@ -32,27 +32,27 @@ de cargar otra vez.
 \section{El perfil de una prueba}
 
 Cada prueba necesita cosas distintas, así que la elección se escribe por \emph{perfil}, en
-\archivo{src/justina_behavior/justina_executive/config/executive.yaml}. Hoy hay tres:
+\archivo{src/justina_behavior/justina_executive/config/executive.yaml}. Hoy hay cuatro:
 
 \begin{center}
-\begin{tabular}{@{}lccc@{}}
+\begin{tabular}{@{}lcccc@{}}
 \toprule
-\textbf{Skill} & \cod{default} & \cod{low_vram} & \cod{gpsr} \\
+\textbf{Skill} & \cod{default} & \cod{low_vram} & \cod{gpsr} & \cod{hri} \\
 \midrule
-\cod{gaze} & hot & hot & hot \\
-\cod{manipulation} & hot & hot & hot \\
-\cod{say} & hot & warm & hot \\
-\cod{listen} & warm & \textbf{cold} & warm \\
-\cod{interpret} & cold & cold & \textbf{hot} \\
-\cod{detect_objects} & cold & cold & cold \\
-\cod{perceive_people} & cold & cold & cold \\
-\cod{perceive_placement} & cold & cold & cold \\
+\cod{gaze} & hot & hot & hot & hot \\
+\cod{manipulation} & hot & hot & hot & hot \\
+\cod{say} & hot & warm & hot & hot \\
+\cod{listen} & warm & \textbf{cold} & warm & warm \\
+\cod{interpret} & cold & cold & \textbf{hot} & cold \\
+\cod{detect_objects} & cold & cold & cold & cold \\
+\cod{perceive_people} & cold & cold & cold & \textbf{warm} \\
+\cod{perceive_placement} & cold & cold & cold & \textbf{warm} \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 La diferencia que importa: en \cod{gpsr} el modelo de lenguaje se queda siempre, porque las órdenes llegan una
-tras otra. El perfil se elige al arrancar:
+tras otra, y en \cod{hri} los de personas y asientos, porque los invitados no esperan. El perfil se elige al arrancar:
 
 \begin{lstlisting}[language=consola]
 ros2 launch justina_executive demo.launch.py profile:=gpsr

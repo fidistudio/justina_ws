@@ -9,12 +9,12 @@
     <SubTree ID="LookAround" mode="find" person="{person}"/>
 
   With mode="match" it waits for somebody that the knowledge base remembers,
-  and person is the name. It fails when time is up.
+  and person is the name; who="alex" waits for that person alone. It fails when time is up.
 -->
 <root BTCPP_format="4">
   <BehaviorTree ID="LookAround">
     <Parallel success_count="1" failure_count="1">
-      <PerceivePeople mode="{mode}" timeout_s="20" person_id="{person}"/>
+      <PerceivePeople mode="{mode}" who="{who}" timeout_s="20" person_id="{person}"/>
       <SubTree ID="ScanAround"/>
     </Parallel>
   </BehaviorTree>

@@ -52,7 +52,8 @@ class VocabularyMatcher:
 
     A name may appear anywhere in the sentence ("go to the fridge please"),
     so the score is rapidfuzz's partial ratio. When two names score the same,
-    the longer one wins: "white table" beats "table".
+    the longer one wins: "white table" beats "table". But a name longer than
+    what was heard goes after the others: "water" is not "tonic water".
     """
 
     def __init__(self, threshold: float) -> None:
@@ -91,7 +92,8 @@ class VocabularyMatcher:
         for entry in self._vocabularies.get(kind, []):
             for name in map(normalize, entry.names):
                 score = fuzz.partial_ratio(name, heard) / 100.0
-                candidate = (score, len(name), entry.entity_id)
+                fit = len(name) if len(name) <= len(heard) else -len(name)
+                candidate = (score, fit, entry.entity_id)
                 if best is None or candidate[:2] > best[:2]:
                     best = candidate
         if best is None or best[0] < self._threshold:

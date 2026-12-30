@@ -46,6 +46,9 @@ The robot is Gazebo, unless hardware:=real (see the README).
     # or, to tell her an order and hear the plan she makes, without moving:
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: understand}"
+    # or, to receive two guests, with profile:=hri (see the README):
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: hri}"
 
 Say, Listen, Interpret, Gaze, Manipulation and the perception Skills start unconfigured on
 purpose: the executive brings them to what the profile keeps (Gaze and

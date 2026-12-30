@@ -425,7 +425,7 @@ ros2 launch justina_knowledge knowledge.launch.py   # venue:=biorobotics_lab
 ros2 service call /knowledge/resolve justina_interfaces/srv/Resolve \
     "{kind: location, spoken: the refrigerator}"
 ros2 service call /knowledge/get_vocabulary justina_interfaces/srv/GetVocabulary \
-    "{kind: locations}"
+    "{kind: locations}"           # guests: person_names and guest_names
 ros2 service call /knowledge/search_plan justina_interfaces/srv/SearchPlan \
     "{object_or_category: coke}"   # where to look for it, best place first
 ```
@@ -625,7 +625,7 @@ the shirt, corrected as in [DetectObjects](#detectobjects).
 | 0 `FIND` | sees somebody, or the person of `track_id` or `who` |
 | 1 `REGISTER` | takes ten images of the face of `track_id` (0: the closest person) and averages the sharp ones into `face_embedding` |
 | 2 `MATCH` | recognizes the people that the knowledge base remembers, or only `who` |
-| 3 `DESCRIBE` | answers `UNAVAILABLE`: it comes with the vision language model (AskImage) |
+| 3 `DESCRIBE` | tells what `track_id` (0: the closest person) wears in `description`, such as "a red shirt and blue trousers": the colors that most of five images agree on, or only one of the two if the other is not clear |
 | 4 `HANDS` | answers `UNAVAILABLE`: it comes with Handover |
 
 Once recognized, a person carries the `person_id` in `/perception/people` while the
@@ -814,6 +814,7 @@ starts a robot that obeys at once, and then `use_sim_time` is not needed.
 | `over_edge` | the hands level over the near edge of a table, on the way to an object and back |
 | `carry` | the hands level against the body, with an object or to arrive at a table; needs the torso at 20 cm or more |
 | `greet` | only the torso, to 30 cm: to talk with a person who stands |
+| `point` | only the right arm, stretched ahead: to point at what the base faces. It needs some 70 cm free |
 
 With `arm` 1 (left) or 2 (right) only that arm moves. The head of a pose is ignored,
 because it belongs to Gaze.
@@ -967,11 +968,12 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan` and `RunP
 | `AmendPlan plan patch` | puts the change of `Interpret` in a plan that somebody interrupted; outputs the same as `CompilePlan`, with only what is left to do in `tree`, and `leftover` and `leftover_place`, what she holds and the order does not want any more |
 | `RunPlan tree` | runs a tree of `CompilePlan` and ends like it; `checks` only asks the knowledge base if the plan can be done. The plan sees the global entries of the mission, such as `{@operator}` |
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `object`, for `Pick`, `position` and `object_id` |
-| `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register` or `match`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, and `face_embedding` |
+| `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register`, `match` or `describe`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, `face_embedding` and `description` |
 | `AddObjects detections` | adds to `seen` the objects of a view that are not there yet, and outputs `count`: to count the objects of several views |
 | `NextPerson people wanted near seen` | takes the closest of `people`, from `PerceivePeople`, that fits a description or a name and is not in `seen` yet; outputs `person_id`, `position`, `count`, and `needs_asking` if only the person can tell the name |
 | `PerceivePlacement mode category size location arm_used` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category` or `free_seat`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
 | `RememberPerson person_name face_embedding role favorite_drink description` | tells the knowledge base whose face it is |
+| `ForgetPeople` | makes the knowledge base forget everybody: a new test has other people |
 | `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` and, for furniture, `surface` |
 | `GetSearchPlan object room needs_surface` | asks the knowledge base where to look for an object; outputs `locations`, best place first, for `LoopString` |
 | `UpdateObject object state owner` | tells the knowledge base where an object is now: `at_location`, `held_by_robot`, `held_by_person` or `missing`; never fails |
@@ -1082,7 +1084,8 @@ head to it, `pick_object` takes it, `carry_object` also leaves it on the compute
 `find_space` looks on the white table for room for a can next to the drinks; the five need
 `detector.onnx` (see DetectObjects). The `understand` mission asks for an order and says the
 plan it would follow, asks if it is right, and does not move (see Interpret). The `gpsr` mission also does it:
-say "take the coke to the desk". With `profile:=gpsr` the language model is always loaded:
+say "take the coke to the desk". With `profile:=gpsr` the language model is always loaded.
+The `hri` mission receives two guests (see [HRI](#hri)):
 
 ```bash
 ros2 launch justina_executive demo.launch.py   # Gazebo, Nav2, knowledge, hri, executive
@@ -1107,6 +1110,8 @@ ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: gpsr}"
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: gpsr_from_door}"
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: hri}"
 ros2 topic echo /executive/status
 ```
 
@@ -1117,6 +1122,32 @@ the mission's `PrepareSkill` loads it (a few seconds). Each mission's tree is bu
 reused, so restart the executive after editing a mission's XML. To watch the tree live, connect Groot2 to port 1667
 (`groot_port`, 0 turns it off); of a plan it only shows `RunPlan`. To read the trees without the robot, open
 `trees/justina.btproj` in Groot2: it has the ports of every node.
+
+### HRI
+
+The `hri` mission is the Human Robot Interaction Challenge: Justina waits at the
+entrance, asks each guest for the name and the favorite drink, takes the guest to the
+living room and points at a free seat. She tells the second guest what the first one
+wears, and then introduces them to each other, looking at who listens.
+
+```bash
+ros2 launch justina_executive demo.launch.py profile:=hri
+```
+
+It needs in the arena file:
+
+- the place `entrance`, facing who arrives: a guest is whoever stands within 2.5 m of it.
+- the room `living_room`, with a search pose that sees the seats from 1 to 3 m. She turns
+  the head up to 45 degrees to each side, and leaves out the seats that are taken.
+- `guest_names` and `drink_names`: write here the ones that the referees announce. The
+  fewer there are, the better she tells them apart.
+
+A name or a drink that she does not understand in three attempts does not stop the test:
+she says "our first guest". She looks for each guest by the face, and if she does not find
+it, for whoever is in the seat that she offered.
+
+Still missing: the doorbell, the door, the bag of the second guest and following the host.
+Until then somebody has to open the door.
 
 ## Build and test with Docker
 
