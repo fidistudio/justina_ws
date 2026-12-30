@@ -21,6 +21,7 @@
 #include "justina_bt_nodes/face_object.hpp"
 #include "justina_bt_nodes/face_point.hpp"
 #include "justina_bt_nodes/gaze_action.hpp"
+#include "justina_bt_nodes/has_word.hpp"
 #include "justina_bt_nodes/interpret_action.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/move_to_named_pose_action.hpp"
@@ -201,6 +202,15 @@ TEST(ConvertPoint, ReadsXYZInTheMapFrame)
   EXPECT_DOUBLE_EQ(point.point.z, 0.8);
   EXPECT_THROW(
     BT::convertFromString<geometry_msgs::msg::PointStamped>("1.0;2.0"), BT::RuntimeError);
+}
+
+TEST(HasWord, OnlyCountsWholeWords)
+{
+  using justina_bt_nodes::hasAnyWord;
+  EXPECT_TRUE(hasAnyWord("Please, stop!", "stop;here"));
+  EXPECT_TRUE(hasAnyWord("We are HERE.", "stop;here"));
+  EXPECT_FALSE(hasAnyWord("nonstop, there", "stop;here"));
+  EXPECT_FALSE(hasAnyWord("", "stop;here"));
 }
 
 TEST(GazeMode, ReadsTheNames)

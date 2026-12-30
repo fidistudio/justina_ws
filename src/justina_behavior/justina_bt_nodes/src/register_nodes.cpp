@@ -25,12 +25,15 @@
 #include "justina_bt_nodes/detect_sound_action.hpp"
 #include "justina_bt_nodes/face_object.hpp"
 #include "justina_bt_nodes/face_point.hpp"
+#include "justina_bt_nodes/follow_behind_action.hpp"
 #include "justina_bt_nodes/forget_people.hpp"
 #include "justina_bt_nodes/gaze_action.hpp"
 #include "justina_bt_nodes/get_robot_pose.hpp"
 #include "justina_bt_nodes/get_search_plan.hpp"
+#include "justina_bt_nodes/has_word.hpp"
 #include "justina_bt_nodes/interpret_action.hpp"
 #include "justina_bt_nodes/is_holding.hpp"
+#include "justina_bt_nodes/is_near.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
 #include "justina_bt_nodes/move_to_named_pose_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
@@ -81,6 +84,8 @@ void registerNodes(
   factory.registerNodeType<AddObjects>("AddObjects");
   factory.registerNodeType<FaceObject>("FaceObject");
   factory.registerNodeType<FacePoint>("FacePoint");
+  factory.registerNodeType<HasWord>("HasWord");
+  factory.registerNodeType<IsNear>("IsNear");
   factory.registerNodeType<NextPerson>("NextPerson");
   const auto tf = std::make_shared<Tf>(*node);
   factory.registerNodeType<GetRobotPose>(
@@ -117,6 +122,8 @@ void registerNodes(
     "Place", BT::RosNodeParams{node, "/manipulation/place"}, std::ref(registry));
   factory.registerNodeType<NavigateToAction>(
     "NavigateTo", BT::RosNodeParams{node, "/navigate_to_pose"});
+  factory.registerNodeType<FollowBehindAction>(
+    "FollowBehind", BT::RosNodeParams{node, "/navigation/follow_person"});
   factory.registerNodeType<BackUpAction>("BackUp", BT::RosNodeParams{node, "/backup"});
   factory.registerNodeType<ResolveLocation>(
     "ResolveLocation", BT::RosNodeParams{node, "/knowledge/resolve"});

@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!--
+  Looks for a person at source and follows that person until they say stop or, if the order
+  says where, until they arrive at destination. person="" is anybody, and source="" where
+  she already is.
+
+  If she loses the person, FollowPerson goes to where the person was and she looks around
+  from there. Only then she asks the person to come back, because the rulebook takes points
+  off for it; she does it twice at most.
+-->
+<root BTCPP_format="4">
+  <include path="../subtrees/follow.xml"/>
+  <include path="../subtrees/go_to_person.xml"/>
+
+  <BehaviorTree ID="FollowPerson">
+    <Sequence>
+      <SubTree ID="GoToPerson" person="{person}" location="{source}"
+               person_id="{person_id}" position="{position}"/>
+      <SubTree ID="ResolvePlace" _skipIf="destination == ''" place="{destination}"
+               pose="{goal}" display_name="{name}"/>
+      <SubTree ID="Follow" person_id="{person_id}" destination="{destination}" goal="{goal}"/>
+      <ReleaseSkill skill="perceive_people"/>
+    </Sequence>
+  </BehaviorTree>
+</root>
