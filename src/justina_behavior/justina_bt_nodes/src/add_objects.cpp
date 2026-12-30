@@ -20,6 +20,7 @@
 #include <iterator>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "justina_bt_nodes/detect_objects_action.hpp"
 #include "rclcpp/logging.hpp"
@@ -86,6 +87,7 @@ BT::PortsList AddObjects::providedPorts()
     BT::InputPort<Detections>("detections", "From DetectObjects"),
     BT::BidirectionalPort<Points>("seen", "Where the objects so far are"),
     BT::OutputPort<int>("count", "How many there are so far"),
+    BT::BidirectionalPort<std::vector<std::string>>("object_ids", "The types so far"),
   };
 }
 
@@ -104,6 +106,15 @@ BT::NodeStatus AddObjects::tick()
   RCLCPP_INFO(
     rclcpp::get_logger("executive"), "%s: %zu in this view, %zu so far", name().c_str(),
     view.size(), seen.size());
+  auto types = getInput<std::vector<std::string>>("object_ids").value_or(
+    std::vector<std::string>{});
+  for (const auto & detection : *detections) {
+    const auto & type = detection.detection.results.front().hypothesis.class_id;
+    if (std::ranges::find(types, type) == types.end()) {
+      types.push_back(type);
+    }
+  }
+  setOutput("object_ids", std::move(types));
   setOutput("count", static_cast<int>(seen.size()));
   setOutput("seen", std::move(seen));
   return BT::NodeStatus::SUCCESS;

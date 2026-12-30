@@ -70,6 +70,32 @@ bool isInside(const std::vector<Room> & rooms, const std::string & roomId, const
   return room->id == whole.id || room->partOfId == whole.id;
 }
 
+// What a comparison looks at, the greater the more so; std::nullopt if it is not known.
+std::optional<double> measure(const ObjectType & object, std::string_view comparison)
+{
+  if (object.sizeCm) {
+    const auto & [width, depth, height] = *object.sizeCm;
+    if (comparison == "biggest") {
+      return width * depth * height;
+    }
+    if (comparison == "smallest") {
+      return -width * depth * height;
+    }
+    if (comparison == "thinnest") {
+      return -std::min({width, depth, height});
+    }
+  }
+  if (object.weightG) {
+    if (comparison == "heaviest") {
+      return *object.weightG;
+    }
+    if (comparison == "lightest") {
+      return -*object.weightG;
+    }
+  }
+  return std::nullopt;
+}
+
 Resolution resolution(
   const Entity & entity, std::vector<Pose2D> navPoses = {},
   std::optional<Point3D> surface = std::nullopt)
@@ -282,6 +308,23 @@ std::vector<ObjectSighting> WorldStateService::sightings(
              (location.empty() || isThere);
     });
   return found;
+}
+
+std::optional<Resolution> WorldStateService::compareObjects(
+  const std::vector<std::string> & typeIds, std::string_view comparison) const
+{
+  const ObjectType * best = nullptr;
+  std::optional<double> most;
+  for (const auto & object : m_arena.objects) {
+    if (contains(typeIds, object.id)) {
+      const auto value = measure(object, comparison);
+      if (value > most) {  // std::nullopt is less than any number
+        best = &object;
+        most = value;
+      }
+    }
+  }
+  return best == nullptr ? std::nullopt : std::optional{resolution(*best)};
 }
 
 void WorldStateService::forgetObjects() noexcept

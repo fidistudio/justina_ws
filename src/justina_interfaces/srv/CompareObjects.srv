@@ -1,0 +1,10 @@
+# knowledge/compare_objects: which of some objects is the biggest, the heaviest...
+string[] type_ids
+string comparison                    # biggest, smallest, thinnest, heaviest or lightest
+---
+uint8 OK=0
+uint8 UNKNOWN=1                      # no such comparison, or no data of any of them
+
+uint8 code
+string type_id
+string display_name

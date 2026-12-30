@@ -44,6 +44,7 @@ enum class Fit
 ///
 /// seen has where those people were, and tells them apart: a person that goes out of the
 /// image and comes back has another track_id. To count people, repeat it until it fails.
+/// posture and gesture say what that person does, with the words of the descriptions.
 /// needs_asking is true if only the person can tell whether the name is right.
 /// FAILURE if there is nobody new.
 class NextPerson : public BT::SyncActionNode

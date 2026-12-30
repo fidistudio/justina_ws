@@ -22,6 +22,7 @@ add_library(${PROJECT_NAME} SHARED
   src/add_objects.cpp
   src/ask_image_action.cpp
   src/back_up_action.cpp
+  src/choose_object.cpp
   src/detect_objects_action.cpp
   src/detect_sound_action.cpp
   src/face_object.cpp

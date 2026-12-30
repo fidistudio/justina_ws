@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!--
+  Goes to a place, looks at the objects on it and comes back to say which one is the
+  biggest, the heaviest... object="" is any object. She recognizes them, and the arena file has
+  their size and weight. If she sees none, or none has them, she says that she does not know.
+-->
+<root BTCPP_format="4">
+  <include path="../subtrees/look_over_table.xml"/>
+  <include path="../subtrees/report.xml"/>
+
+  <BehaviorTree ID="CompareObjects">
+    <Sequence>
+      <SubTree ID="LookOverTable" object="{object}" location="{location}"
+               display_name="{name}" count="{count}" object_ids="{object_ids}"/>
+      <Script code="slots := 'comparison=' .. comparison .. ';location=' .. name"/>
+      <Fallback>
+        <ChooseObject object_ids="{object_ids}" comparison="{comparison}"
+                      display_name="{best}"/>
+        <ForceFailure>
+          <SubTree ID="Report" template_key="compare.unknown" slots="{slots}"/>
+        </ForceFailure>
+      </Fallback>
+      <Script code="slots := slots .. ';object=' .. best"/>
+      <SubTree ID="Report" template_key="compare.result" slots="{slots}"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

@@ -5,6 +5,7 @@
         <Action ID="AddObjects">
             <input_port name="detections" type="std::vector&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">From DetectObjects</input_port>
             <output_port name="count" type="int">How many there are so far</output_port>
+            <inout_port name="object_ids" type="std::vector&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, std::allocator&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt; &gt; &gt;">The types so far</inout_port>
             <inout_port name="seen" type="std::vector&lt;geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">Where the objects so far are</inout_port>
         </Action>
         <Action ID="AmendPlan">
@@ -30,6 +31,12 @@
         <Action ID="BackUp">
             <input_port name="action_name" type="std::string" default="">Action server name</input_port>
             <input_port name="distance" type="double">Metres to go back</input_port>
+        </Action>
+        <Action ID="ChooseObject">
+            <input_port name="comparison" type="std::string">biggest, smallest, thinnest, heaviest or lightest</input_port>
+            <input_port name="object_ids" type="std::vector&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, std::allocator&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt; &gt; &gt;">From AddObjects</input_port>
+            <input_port name="service_name" type="std::string" default="">Service name</input_port>
+            <output_port name="display_name" type="std::string">Name the robot says, e.g. chips</output_port>
         </Action>
         <Action ID="CompilePlan">
             <output_port name="checks" type="std::string">For RunPlan, before asking if the plan is right</output_port>
@@ -162,9 +169,11 @@
             <input_port name="people" type="std::vector&lt;justina_interfaces::msg::Person_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::Person_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">From PerceivePeople, the closest first</input_port>
             <input_port name="wanted" type="std::string" default="">A description or a name; empty = anybody</input_port>
             <output_port name="count" type="int">How many were taken so far</output_port>
+            <output_port name="gesture" type="std::string">waving, pointing_to_the_left... or empty</output_port>
             <output_port name="needs_asking" type="bool">Only the person can tell the name</output_port>
             <output_port name="person_id" type="std::string">For Gaze</output_port>
             <output_port name="position" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">Where that person is</output_port>
+            <output_port name="posture" type="std::string">standing, sitting, lying_down or empty</output_port>
             <inout_port name="seen" type="std::vector&lt;geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">Where the people taken so far were</inout_port>
         </Action>
         <Action ID="PerceivePeople">

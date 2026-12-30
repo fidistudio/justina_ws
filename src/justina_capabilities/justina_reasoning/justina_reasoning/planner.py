@@ -25,9 +25,10 @@ from justina_reasoning.llm_backend import Generation, LlmBackend
 from justina_reasoning.prompt_builder import (
     amend_schema, FINISH, plan_schema, PromptBuilder, Step, Tool, UNSUPPORTED)
 from justina_reasoning.vocabulary import (
-    describe_person, DESCRIPTIONS, find_description, find_entity, normalize, plain_words,
-    Vocabulary)
+    describe_person, DESCRIPTIONS, find_description, find_entity, FIXED_WORDS, normalize,
+    plain_words, Vocabulary)
 
+_ANY_OBJECT = ('object', 'objects', 'thing', 'things', 'item', 'items')
 _MAX_TOKENS = 500  # a Task takes 15 to 30
 
 
@@ -100,6 +101,8 @@ class Planner:
             args = []
             for arg, spec in tools[step['task']]['parameters']['properties'].items():
                 said = step[arg]
+                if arg == 'object' and normalize(said or '') in _ANY_OBJECT:
+                    said = None
                 if not _tells_something(said, spec['kind']):
                     if arg in tools[step['task']]['parameters']['required']:
                         return Interpret.Result(code=Interpret.Result.PARSE_ERROR)
@@ -120,7 +123,8 @@ class Planner:
         if kind == 'person':
             return find_description(said) or find_entity(
                 describe_person(said), vocabulary['person'], self._min_similarity)
-        return find_entity(said, vocabulary[kind], self._min_similarity)
+        names = FIXED_WORDS.get(kind) or vocabulary[kind]
+        return find_entity(said, names, self._min_similarity)
 
 
 def _to_step(task: PlannedTask, tool: Tool, vocabulary: Vocabulary) -> Step:
@@ -133,7 +137,7 @@ def _to_step(task: PlannedTask, tool: Tool, vocabulary: Vocabulary) -> Step:
 
 def _name_of(value: str, kind: str, vocabulary: Vocabulary) -> str:
     """Return how a person says a value of the plan: 'white_table' -> 'white table'."""
-    entities = (*DESCRIPTIONS, *vocabulary.get(kind, ()))
+    entities = (*DESCRIPTIONS, *FIXED_WORDS.get(kind, ()), *vocabulary.get(kind, ()))
     return next((entity.names[0] for entity in entities if entity.entity_id == value), value)
 
 

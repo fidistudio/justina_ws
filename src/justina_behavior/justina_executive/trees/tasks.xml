@@ -9,8 +9,10 @@
   <include path="subtrees/check_table.xml"/>
   <include path="tasks/answer_question.xml"/>
   <include path="tasks/bring_object.xml"/>
+  <include path="tasks/compare_objects.xml"/>
   <include path="tasks/count_objects.xml"/>
   <include path="tasks/count_people.xml"/>
+  <include path="tasks/describe_person.xml"/>
   <include path="tasks/find_object.xml"/>
   <include path="tasks/find_person.xml"/>
   <include path="tasks/follow_person.xml"/>

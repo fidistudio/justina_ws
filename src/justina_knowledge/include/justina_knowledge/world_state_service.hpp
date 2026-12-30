@@ -96,6 +96,12 @@ public:
   [[nodiscard]] std::vector<ObjectSighting> sightings(
     std::string_view objectOrCategory, std::string_view location) const;
 
+  /// Which of those objects is the "biggest", "smallest", "thinnest", "heaviest" or
+  /// "lightest" by the sizes and weights of the arena. The objects without them do not
+  /// count; std::nullopt if none has them or the comparison is another one.
+  [[nodiscard]] std::optional<Resolution> compareObjects(
+    const std::vector<std::string> & typeIds, std::string_view comparison) const;
+
   /// Forgets where every object was seen.
   void forgetObjects() noexcept;
 
