@@ -392,7 +392,7 @@ classes of YAMNet that count as each sound are in `hri.yaml`, with `min_score`. 
 
 | Recordings | `doorbell` | `knock` |
 | --- | --- | --- |
-| 144 doorbells | 83 % | 3 % |
+| 144 doorbells | 83 % (78 % if they are quieter) | 3 % |
 | 70 knocks | 4 % | 70 % |
 | 289 others, with music, dishes and bells | 9 % | 9 % |
 | of them, the ones with voices | 3 % | 3 % |

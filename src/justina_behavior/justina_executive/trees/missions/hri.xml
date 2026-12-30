@@ -29,7 +29,12 @@
       <Script code="name_1 := 'our first guest'; drink_1 := 'a secret'; clothes_1 := '';
                     name_2 := 'our second guest'; drink_2 := 'a secret'; clothes_2 := '';
                     is_here_1 := false; is_here_2 := false"/>
-      <GetRobotPose pose="{start}"/>
+      <!-- Her pose may take a moment to arrive when the mission starts. -->
+      <ForceSuccess>
+        <RetryUntilSuccessful num_attempts="5">
+          <GetRobotPose pose="{start}"/>
+        </RetryUntilSuccessful>
+      </ForceSuccess>
       <UnsetBlackboard key="seat_1"/>
       <UnsetBlackboard key="seat_2"/>
       <ForceSuccess>

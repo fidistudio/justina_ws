@@ -53,12 +53,14 @@
   <!-- Only who is close to the entrance is a guest: the others are already in the party. -->
   <BehaviorTree ID="WaitForGuest">
     <Sequence>
-      <GetRobotPose pose="{here}"/>
       <!-- The mission may run again, and a guest may stand where another one did. -->
       <UnsetBlackboard key="seen"/>
       <RetryUntilSuccessful num_attempts="6">
-        <SubTree ID="LookForPerson" person="" near="{here}" seen="{seen}"
-                 person_id="{person}" position="{position}"/>
+        <Sequence>
+          <GetRobotPose pose="{here}"/>
+          <SubTree ID="LookForPerson" person="" near="{here}" seen="{seen}"
+                   person_id="{person}" position="{position}"/>
+        </Sequence>
       </RetryUntilSuccessful>
     </Sequence>
   </BehaviorTree>
