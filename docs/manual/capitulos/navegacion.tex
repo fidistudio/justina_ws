@@ -124,9 +124,48 @@ Si la nube deja de llegar un segundo, \cod{collision_monitor} detiene al robot. 
 cámara, limita la velocidad a 35~\% y Justina avisa que no ve bien. Cuando la nube regresa, todo vuelve a lo normal. El láser no
 tiene plan B: sin láser no se mueve.
 
+\section{Seguir a una persona}
+
+FollowPerson es la Skill que maneja detrás de alguien. No ve ni maneja por su cuenta: junta lo que ya existe.
+
+\begin{enumerate}
+  \item PerceivePeople publica dónde está cada persona (capítulo~\ref{cap:personas}).
+  \item La Skill recuerda por dónde caminó la que sigue, y pone la meta en ese camino, 1~m atrás de ella. Así da la vuelta en las
+    esquinas y pasa por las puertas igual que la persona, en vez de cortar en línea recta.
+  \item Nav2 maneja a la meta. Cada 20~cm que camina la persona recibe otra, y sigue sin detenerse.
+\end{enumerate}
+
+La cámara marca a la persona en el costmap, y la marca se queda donde ya no hay nadie. Por eso la Skill borra el costmap por donde la
+persona ya pasó. Sin eso, en un pasillo Justina ve una pared justo donde tiene que ir.
+
+\subsection{Si la pierde de vista}
+
+Va al último lugar donde la vio, porque desde ahí se ve la siguiente esquina, y espera 8~s. Si aparece alguien a donde ella pudo
+llegar caminando, a menos de 3~m, es ella, salvo que antes las haya visto juntas. Si no, termina con \cod{LOST}. Todavía no reconoce a la gente por la ropa.
+
+La cabeza la mueve el subárbol \cod{Follow}, no la Skill: mira a la persona, o de lado a lado si no la ve. También escucha hasta que
+alguien diga «stop», y si la perdió le pide que regrese, dos veces a lo más. La Task \cod{FollowPerson} le agrega a quién, dónde
+encontrarla y hasta dónde.
+
+\subsection{Pruébala en Gazebo}
+
+\begin{lstlisting}[language=consola]
+ros2 launch justina_gazebo person.launch.py speed:=0.4      # another terminal
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: follow_person}"
+ros2 service call /person/walk std_srvs/srv/Trigger         # when she says she is ready
+\end{lstlisting}
+
+La persona da una vuelta al laboratorio; la ruta está en \cod{person_routes.yaml}, de \cod{justina_gazebo}.
+
+\begin{cuidado}[Una persona camina más rápido que Justina]
+  Alguien camina a 1~m/s y Justina llega a 0.4~m/s. Si no la esperan se queda atrás, y la alcanza cuando se detienen. Para subir la
+  velocidad, primero las pruebas de volcadura (sección \emph{Cómo le muevo}).
+\end{cuidado}
+
 \section{Dónde vive y su ciclo de vida}
 
-Diez nodos y su administrador corren en un solo proceso, el contenedor \cod{navigation}, como componentes de C++
+Once nodos y su administrador corren en un solo proceso, el contenedor \cod{navigation}, como componentes de C++
 (sección~\ref{sec:procesos}). Un \cod{lifecycle_manager} los sube en orden y los vigila: si uno se cae, baja a todos. Cuando
 termina dice \cod{Managed nodes are active}, y hasta entonces no hay navegación.
 

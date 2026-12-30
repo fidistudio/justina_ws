@@ -1,0 +1,104 @@
+<?xml version="1.0"?>
+<!--
+  Follows a person that she already sees, until the person says stop:
+
+    <include path="../subtrees/follow.xml"/>
+    ...
+    <SubTree ID="Follow" person_id="{person_id}" destination="" goal=""/>
+
+  With destination, it also ends when she is less than 1.5 m from goal, its pose.
+  perceive_people has to be active. FollowPerson drives and this tree moves the head: on the
+  person, who walks ahead of her, or from side to side while the person is out of sight. The arms and the torso go to the pose
+  navigate on the way, as in navigate.xml.
+
+  If the person is lost she says so and waits for somebody to come, twice at most; then she
+  follows whoever is there.
+-->
+<root BTCPP_format="4">
+  <include path="go_to_person.xml"/>
+
+  <BehaviorTree ID="Follow">
+    <Sequence>
+      <!-- Without ears she still follows. -->
+      <ForceSuccess>
+        <PrepareSkill skill="listen" state="active"/>
+      </ForceSuccess>
+      <Parallel success_count="1" failure_count="1">
+        <Say template_key="follow.start"/>
+        <SubTree ID="KeepLooking" person_id="{person_id}"/>
+      </Parallel>
+      <Fallback>
+        <SubTree ID="FollowToTheEnd" _autoremap="true"/>
+        <!-- Not a Retry: LookForPerson would skip who comes back to the same place. -->
+        <SubTree ID="WaitAndFollow" _autoremap="true"/>
+        <SubTree ID="WaitAndFollow" _autoremap="true"/>
+        <ForceFailure>
+          <Say template_key="follow.lost"/>
+        </ForceFailure>
+      </Fallback>
+      <ReleaseSkill skill="listen"/>
+      <Say template_key="follow.arrived"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="WaitAndFollow">
+    <Sequence>
+      <Say template_key="follow.wait"/>
+      <SubTree ID="LookForPerson" person="" person_id="{person_id}"/>
+      <SubTree ID="FollowToTheEnd" _autoremap="true"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="FollowToTheEnd">
+    <Sequence>
+      <Script code="following := person_id; is_in_sight := true"/>
+      <Parallel success_count="1" failure_count="1">
+        <Parallel success_count="-1" failure_count="1">
+          <FollowBehind person_id="{person_id}" following="{following}"
+                        is_in_sight="{is_in_sight}"/>
+          <ForceSuccess>
+            <MoveToNamedPose pose="navigate"/>
+          </ForceSuccess>
+        </Parallel>
+        <SubTree ID="WatchFollowed" person_id="{following}" is_in_sight="{is_in_sight}"/>
+        <SubTree ID="HearStop"/>
+        <SubTree ID="WaitToBeThere" _skipIf="destination == ''" goal="{goal}"/>
+      </Parallel>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Until it is halted. -->
+  <BehaviorTree ID="WatchFollowed">
+    <KeepRunningUntilFailure>
+      <Sequence>
+        <ForceSuccess>
+          <Gaze mode="track_person" person_id="{person_id}" priority="2" _while="is_in_sight"/>
+        </ForceSuccess>
+        <ForceSuccess>
+          <Gaze mode="scan" tilt="0.0" priority="2" _while="!is_in_sight"/>
+        </ForceSuccess>
+        <Sleep msec="100"/>
+      </Sequence>
+    </KeepRunningUntilFailure>
+  </BehaviorTree>
+
+  <BehaviorTree ID="HearStop">
+    <RetryUntilSuccessful num_attempts="-1">
+      <Sequence>
+        <Sleep msec="200"/>
+        <Listen mode="free_text" timeout_s="60" text="{said}"/>
+        <HasWord text="{said}" words="stop;here;arrived"/>
+      </Sequence>
+    </RetryUntilSuccessful>
+  </BehaviorTree>
+
+  <BehaviorTree ID="WaitToBeThere">
+    <RetryUntilSuccessful num_attempts="-1">
+      <Sequence>
+        <Sleep msec="200"/>
+        <GetRobotPose pose="{here}"/>
+        <IsNear pose="{here}" place="{goal}" distance="1.5"/>
+      </Sequence>
+    </RetryUntilSuccessful>
+  </BehaviorTree>
+</root>

@@ -13,6 +13,7 @@
   <include path="tasks/count_people.xml"/>
   <include path="tasks/find_object.xml"/>
   <include path="tasks/find_person.xml"/>
+  <include path="tasks/follow_person.xml"/>
   <include path="tasks/give_information.xml"/>
   <include path="tasks/go_to.xml"/>
   <include path="tasks/guide_person.xml"/>
