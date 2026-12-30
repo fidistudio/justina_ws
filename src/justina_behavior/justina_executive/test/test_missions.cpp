@@ -1150,6 +1150,7 @@ protected:
         BT::OutputPort<std::string>("entity_id")},
       [this](BT::TreeNode & self) {
         const bool isName = self.getInput<std::string>("vocabulary").value() == "guests";
+        m_guests += isName && m_canHear ? 1 : 0;
         const bool isFirst = m_guests == 1;
         const std::string name{isFirst ? "Emma" : "Liam"};
         const std::string drink{isFirst ? "milk" : "tea"};
@@ -1204,7 +1205,7 @@ protected:
     return std::ranges::count(m_said, phrase);
   }
 
-  int m_guests{0};  // who have come to the entrance so far
+  int m_guests{0};  // who have told her their name so far
   bool m_canHear{true};
   bool m_hasDoorbell{true};
   bool m_hasSeats{true};
@@ -1225,7 +1226,6 @@ private:
     if (mode == "register") {
       self.setOutput("face_embedding", std::vector<float>{1.0F});
     } else if (mode == "photo") {
-      ++m_guests;
       self.setOutput("photo", sensor_msgs::msg::Image{});
     } else {
       const auto people = m_see(0);

@@ -43,7 +43,10 @@
       <Parallel success_count="-1" failure_count="1">
         <PrepareSkill skill="say" state="active"/>
         <PrepareSkill skill="listen" state="active"/>
-        <PrepareSkill skill="interpret" state="active"/>
+        <!-- Without the language model she only leaves out how the first guest looks. -->
+        <ForceSuccess>
+          <PrepareSkill skill="interpret" state="active"/>
+        </ForceSuccess>
         <PrepareSkill skill="perceive_people" state="active"/>
         <PrepareSkill skill="perceive_placement" state="active"/>
       </Parallel>

@@ -186,8 +186,8 @@ class LlmServer(LifecycleNode):
 
     def _ask_image(self, goal: AskImage.Goal) -> AskImage.Result:
         answer = self._answerer.answer_about(_to_jpeg(goal.image), goal.question)
-        self._log(f'{goal.question!r} -> image of {goal.image.width}x{goal.image.height}',
-                  self._answerer.last_generation)
+        self._log(f'image of {goal.image.width}x{goal.image.height}, '
+                  f'{" ".join(goal.question.split())!r} ->', self._answerer.last_generation)
         return AskImage.Result(code=AskImage.Result.OK, answer=answer)
 
     def _log(self, what: str, generation: Generation) -> None:
