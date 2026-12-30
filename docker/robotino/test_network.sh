@@ -55,9 +55,11 @@ active_controllers() {
 }
 
 expected=7  # default_controllers.launch.py
-for _ in $(seq 5); do
+# The joints arrive before the last controllers are up.
+for _ in $(seq 30); do
   active=$(active_controllers || true)
   [[ $active -eq $expected ]] && break
+  sleep 1
 done
 [[ $active -eq $expected ]] || fail "$active of $expected controllers are active"
 echo "ok: the $expected controllers are active"
