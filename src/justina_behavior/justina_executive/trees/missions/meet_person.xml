@@ -15,6 +15,7 @@
   Navigate subtree takes it down when the robot leaves.
 -->
 <root BTCPP_format="4" main_tree_to_execute="MeetPerson">
+  <include path="../subtrees/ask_person.xml"/>
   <include path="../subtrees/look_around.xml"/>
 
   <BehaviorTree ID="MeetPerson">
@@ -53,7 +54,7 @@
 
   <BehaviorTree ID="Introduce">
     <Sequence>
-      <SubTree ID="AskName" question="ask.name" slots="" person_name="{name}"/>
+      <SubTree ID="Ask" question="ask.name" slots="" vocabulary="persons" answer="{name}"/>
       <SubTree ID="LearnFace" person="{person}" face="{face}"/>
       <Fallback>
         <RememberPerson person_name="{name}" face_embedding="{face}"/>
@@ -71,34 +72,9 @@
   <BehaviorTree ID="AskOtherName">
     <Sequence>
       <Script code="slots := 'name=' .. person_name"/>
-      <SubTree ID="AskName" question="ask.other_name" slots="{slots}" person_name="{person_name}"/>
+      <SubTree ID="Ask" question="ask.other_name" slots="{slots}" vocabulary="persons"
+               answer="{person_name}"/>
       <RememberPerson person_name="{person_name}" face_embedding="{face}"/>
     </Sequence>
-  </BehaviorTree>
-
-  <BehaviorTree ID="AskName">
-    <RetryUntilSuccessful num_attempts="3">
-      <Fallback>
-        <Sequence>
-          <Say template_key="{question}" slots="{slots}"/>
-          <Listen mode="closed_set" vocabulary="persons" entity_id="{person_name}"/>
-        </Sequence>
-        <ForceFailure>
-          <Say template_key="ask.repeat"/>
-        </ForceFailure>
-      </Fallback>
-    </RetryUntilSuccessful>
-  </BehaviorTree>
-
-  <!-- Asks the person to look at the camera when the face is not visible. -->
-  <BehaviorTree ID="LearnFace">
-    <RetryUntilSuccessful num_attempts="3">
-      <Fallback>
-        <PerceivePeople mode="register" track_id="{person}" face_embedding="{face}"/>
-        <ForceFailure>
-          <Say template_key="ask.look_at_me"/>
-        </ForceFailure>
-      </Fallback>
-    </RetryUntilSuccessful>
   </BehaviorTree>
 </root>

@@ -113,10 +113,14 @@ objects:
     detector_phrase: red soda can    # how it looks, for the detector
 
 person_names: [Adam, Alex, Angel, ...]
+guest_names: [Emma, Liam, ...]      # only for HRI
+drink_names: [milk, green tea, ...] # drinks that are not objects
 \end{lstlisting}
 
 Un objeto usa los \cod{usual_locations} de su categoría, salvo que tenga los suyos. \cod{person_names} son los nombres
-que Listen espera oír, no personas que ya conozca.
+que Listen espera oír, no personas que ya conozca. \cod{guest_names} y \cod{drink_names} son los nombres y las bebidas
+que además puede decir un invitado en HRI. Van aparte porque Justina no puede tomar esas bebidas, y porque entre más
+nombres haya en \cod{person_names}, peor entiende las órdenes de GPSR.
 
 \section{Las preguntas que contesta}
 

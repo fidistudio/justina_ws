@@ -83,6 +83,8 @@ struct Arena
   std::vector<ObjectType> categories;
   std::vector<ObjectType> objects;
   std::vector<Entity> personNames;
+  std::vector<Entity> guestNames;  // more names, only for the guests of HRI
+  std::vector<Entity> drinkNames;  // what a guest may like, also if it is not an object
 };
 
 /// Reads an arena YAML file (see config/arenas). Throws std::runtime_error

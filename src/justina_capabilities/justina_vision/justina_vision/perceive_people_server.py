@@ -14,7 +14,8 @@
 
 """PerceivePeople Skill: who is in front of the robot, where and what they are doing."""
 
-from collections.abc import Callable, Sequence
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 import threading
@@ -47,6 +48,8 @@ RECOGNIZER_GROUP = 'justina_vision.face_recognizers'
 MATCH_SERVICE = '/knowledge/match_person'
 _SERVICE_TIMEOUT_S = 1.0
 _MIN_NOSE_CONFIDENCE = 0.5
+_EDGE = 0.06  # of the height of the image: a point this close to the edge may be outside
+_HIPS = [Keypoint.LEFT_HIP, Keypoint.RIGHT_HIP]
 _MIN_SHARPNESS = 0.7  # of a photo to register, compared to the sharpest one
 _POLL_S = 0.1  # how often the threads check whether to stop
 
@@ -115,6 +118,7 @@ class PerceivePeopleServer(LifecycleNode):
         self.declare_parameter('min_face_score', 0.6)
         self.declare_parameter('min_face_px', 28)
         self.declare_parameter('register_samples', 10)
+        self.declare_parameter('describe_samples', 5)
         self._source = source
         self._view = view
         self._estimator: PoseEstimator | None = None
@@ -268,6 +272,7 @@ class PerceivePeopleServer(LifecycleNode):
             PerceivePeople.Goal.FIND: partial(self._find, goal, result),
             PerceivePeople.Goal.REGISTER: partial(self._register, goal, result, []),
             PerceivePeople.Goal.MATCH: partial(self._match, goal, result),
+            PerceivePeople.Goal.DESCRIBE: partial(self._describe, goal, result, []),
         }
         if goal.mode not in modes:
             self.get_logger().error(f'mode {goal.mode} is not supported yet')
@@ -374,6 +379,26 @@ class PerceivePeopleServer(LifecycleNode):
             self._answer(result, sighting, found, goal.want_attributes)
         return bool(found)
 
+    def _describe(self, goal: PerceivePeople.Goal, result: PerceivePeople.Result,
+                  looks: list[dict[str, str]], sighting: Sighting) -> bool:
+        """
+        Say what one person wears, with the colors that most of a few images agree on.
+
+        ``looks`` has the clothes of each image so far. A wrong color is worse
+        than none, so what is not clear is left out.
+        """
+        person = _target(sighting, goal)
+        if person is None:
+            return False
+        goal.track_id = person.track.track_id  # the same person in the next images
+        looks.append(_clothes(sighting.frame.color, person.pose))
+        if len(looks) < self._param('describe_samples'):
+            return False
+        result.description = _in_words(looks)
+        if result.description:
+            self._answer(result, sighting, [person], goal.want_attributes)
+        return True
+
     def _photograph(self, sighting: Sighting, people: Sequence[SeenPerson],
                     ) -> dict[SeenPerson, tuple[float, np.ndarray]]:
         """Return the sharpness and the embedding of each visible face."""
@@ -468,14 +493,68 @@ def _label(person: Person) -> str:
     return person.person_id or f'person {person.track_id}'
 
 
+def _in_words(looks: Sequence[Mapping[str, str]]) -> str:
+    """Return the clothes that most looks agree on: 'a red shirt and blue trousers'."""
+    votes = Counter(garment for look in looks for garment in look.items())
+    phrases = {'shirt': 'a {} shirt', 'trousers': '{} trousers'}
+    return ' and '.join(
+        phrase.format(color) for name, phrase in phrases.items()
+        for (garment, color), count in votes.items()
+        if garment == name and count > len(looks) / 2)
+
+
+def _clothes(image: np.ndarray, pose: BodyPose) -> dict[str, str]:
+    """Return the color of each garment that is visible."""
+    colors = {'shirt': _shirt_color(image, pose), 'trousers': _trousers_color(image, pose)}
+    return {garment: color for garment, color in colors.items() if color is not None}
+
+
+def _trousers_color(image: np.ndarray, pose: BodyPose) -> str | None:
+    """Return the color along the thighs, if they are in sight."""
+    hips, knees = _HIPS, [Keypoint.LEFT_KNEE, Keypoint.RIGHT_KNEE]
+    if not _is_in_sight(image, pose, hips, knees):
+        return None
+    pixels = pose.pixels.round().astype(int)
+    width = max(int(np.linalg.norm(np.subtract(*pose.pixels[hips])) / 2), 1)
+    mask = np.zeros(image.shape[:2], np.uint8)
+    for hip, knee in zip(hips, knees):
+        cv2.line(mask, pixels[hip].tolist(), pixels[knee].tolist(), 1, width)
+    return _color_in(image, mask)
+
+
 def _shirt_color(image: np.ndarray, pose: BodyPose) -> str | None:
-    """Return the color between the shoulders and the hips, if they are visible."""
-    corners = [Keypoint.LEFT_SHOULDER, Keypoint.RIGHT_SHOULDER,
-               Keypoint.RIGHT_HIP, Keypoint.LEFT_HIP]
-    if pose.confidence[corners].min() < 0.5:
+    """Return the color between the shoulders and the hips, if they are in sight."""
+    shoulders = [Keypoint.LEFT_SHOULDER, Keypoint.RIGHT_SHOULDER]
+    if not _is_in_sight(image, pose, shoulders, _HIPS):
         return None
     mask = np.zeros(image.shape[:2], np.uint8)
-    cv2.fillConvexPoly(mask, pose.pixels[corners].round().astype(np.int32), 1)
+    corners = pose.pixels[[*shoulders, *reversed(_HIPS)]]
+    cv2.fillConvexPoly(mask, corners.round().astype(np.int32), 1)
+    return _color_in(image, mask)
+
+
+def _is_in_sight(image: np.ndarray, pose: BodyPose, top: list[Keypoint],
+                 bottom: list[Keypoint]) -> bool:
+    """
+    Tell whether enough of the garment between two pairs of points is visible.
+
+    Somebody close does not fit in the image: the model puts what is outside on
+    the edge, or beyond, with a low confidence. One of the pairs is enough then.
+    """
+    height, width = image.shape[:2]
+    margin = height * _EDGE
+    x, y = pose.pixels.T
+    is_clear = pose.confidence >= 0.5
+    is_cut = (x < margin) | (x > width - margin) | (y < margin) | (y > height - margin)
+    if not ((is_clear | is_cut)[top + bottom].all()
+            and (is_clear[top].all() or is_clear[bottom].all())):
+        return False
+    inside = pose.pixels.clip(0, [width, height])
+    length = np.linalg.norm(inside[top].mean(axis=0) - inside[bottom].mean(axis=0))
+    return length > np.linalg.norm(np.subtract(*pose.pixels[top])) / 3
+
+
+def _color_in(image: np.ndarray, mask: np.ndarray) -> str | None:
     pixels = image[mask.astype(bool)]
     return dominant_color(pixels, light_gains(image)) if len(pixels) else None
 

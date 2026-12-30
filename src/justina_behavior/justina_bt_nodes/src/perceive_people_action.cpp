@@ -30,10 +30,11 @@ namespace
 using PerceivePeople = justina_interfaces::action::PerceivePeople;
 using People = std::vector<justina_interfaces::msg::Person>;
 
-constexpr std::array<std::pair<std::string_view, std::uint8_t>, 3> kModes{{
+constexpr std::array<std::pair<std::string_view, std::uint8_t>, 4> kModes{{
   {"find", PerceivePeople::Goal::FIND},
   {"register", PerceivePeople::Goal::REGISTER},
   {"match", PerceivePeople::Goal::MATCH},
+  {"describe", PerceivePeople::Goal::DESCRIBE},
 }};
 
 }  // namespace
@@ -62,7 +63,7 @@ PerceivePeopleAction::PerceivePeopleAction(
 BT::PortsList PerceivePeopleAction::providedPorts()
 {
   return providedBasicPorts({
-      BT::InputPort<std::string>("mode", "find", "find, register or match"),
+      BT::InputPort<std::string>("mode", "find", "find, register, match or describe"),
       BT::InputPort<std::string>("who", "", "Name to look for; empty = anybody"),
       BT::InputPort<std::uint32_t>("track_id", 0U, "Track to look for; 0 = anybody"),
       BT::InputPort<float>("timeout_s", 0.0F, "How long to wait for somebody; 0 = its default"),
@@ -71,6 +72,7 @@ BT::PortsList PerceivePeopleAction::providedPorts()
       BT::OutputPort<std::string>("person_id", "The closest one, for Gaze"),
       BT::OutputPort<int>("count", "How many there are"),
       BT::OutputPort<std::vector<float>>("face_embedding", "register: for RememberPerson"),
+      BT::OutputPort<std::string>("description", "describe: such as a red shirt, for Say"),
       BT::OutputPort<std::uint8_t>(
         "code", "PerceivePeople result code: 0 OK, 1 NOT_FOUND, 2 NO_FACE, 3 UNAVAILABLE"),
   });
@@ -99,6 +101,7 @@ BT::NodeStatus PerceivePeopleAction::onResultReceived(const WrappedResult & resu
   setOutput("count", static_cast<int>(people.size()));
   setOutput("people", people);
   setOutput("face_embedding", result.result->face_embedding);
+  setOutput("description", result.result->description);
   if (result.result->code != PerceivePeople::Result::OK || people.empty()) {
     RCLCPP_INFO(logger(), "%s: nobody, code %u", name().c_str(), result.result->code);
     return BT::NodeStatus::FAILURE;

@@ -25,8 +25,8 @@ from justina_interfaces.srv import MatchPerson
 from justina_vision import perceive_people_server
 from justina_vision.face_recognizer import Face
 from justina_vision.perceive_people_server import (
-    _give_names, ESTIMATOR_GROUP, MATCH_SERVICE, PerceivePeopleServer, RECOGNIZER_GROUP,
-    SeenPerson, Sighting)
+    _give_names, _in_words, _trousers_color, ESTIMATOR_GROUP, MATCH_SERVICE, PerceivePeopleServer,
+    RECOGNIZER_GROUP, SeenPerson, Sighting)
 from justina_vision.person_tracker import Track
 from justina_vision.pose_estimator import BodyPose, Keypoint
 from justina_vision.result_view import RESULT_TOPIC, ResultView
@@ -281,9 +281,48 @@ def test_two_people_are_not_the_same_one():
     assert [person.message.person_id for person in sighting.people] == ['', 'alex', '']
 
 
-@pytest.mark.parametrize('mode', [Goal.DESCRIBE, Goal.HANDS])
-def test_a_mode_that_is_not_ready(harness, mode):
-    response = harness.run(mode=mode)
+def test_describes_the_clothes_of_a_person(harness):
+    result = harness.run(mode=Goal.DESCRIBE).result
+    assert result.code == Result.OK
+    assert result.description == 'a red shirt and red trousers'
+    person, = result.people
+    assert person.pose.pose.position.x == pytest.approx(0.0, abs=0.01)
+
+
+def test_hidden_clothes_are_not_described(harness, monkeypatch):
+    monkeypatch.setattr(perceive_people_server, '_clothes', lambda image, pose: {})
+    result = harness.run(mode=Goal.DESCRIBE).result
+    assert (result.code, result.description) == (Result.NOT_FOUND, '')
+
+
+@pytest.mark.parametrize('knees_y, knees_confidence, expected', [
+    (400, 0.9, 'red'),    # in the image
+    (479, 0.1, 'red'),    # somebody close: they are below the image
+    (400, 0.1, None),     # behind a table
+    (250, 0.9, None),     # nearly as high as the hips: there is nothing between them
+])
+def test_the_clothes_of_somebody_who_does_not_fit_are_seen(
+        knees_y, knees_confidence, expected):
+    pixels, confidence = np.zeros((len(Keypoint), 2)), np.ones(len(Keypoint))
+    knees = [Keypoint.LEFT_KNEE, Keypoint.RIGHT_KNEE]
+    pixels[[Keypoint.LEFT_HIP, Keypoint.RIGHT_HIP]] = [[360, 240], [240, 240]]
+    pixels[knees] = [[360, knees_y], [240, knees_y]]
+    confidence[knees] = knees_confidence
+    image = np.full((480, 640, 3), (200, 200, 200), np.uint8)
+    image[240:, 200:400] = (200, 20, 20)
+    pose = BodyPose(score=0.9, box=(200, 0, 400, 480), pixels=pixels, confidence=confidence)
+    assert _trousers_color(image, pose) == expected
+
+
+def test_only_the_colors_of_most_images_are_said():
+    looks = [{'shirt': 'red', 'trousers': 'blue'}, {'shirt': 'red', 'trousers': 'black'},
+             {'shirt': 'pink'}]
+    assert _in_words(looks) == 'a red shirt'
+    assert _in_words([{'trousers': 'blue'}]) == 'blue trousers'
+
+
+def test_a_mode_that_is_not_ready(harness):
+    response = harness.run(mode=Goal.HANDS)
     assert response.status == GoalStatus.STATUS_ABORTED
     assert response.result.code == Result.UNAVAILABLE
 

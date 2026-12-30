@@ -11,6 +11,7 @@ find_package(lifecycle_msgs REQUIRED)
 find_package(nav2_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
 find_package(tf2_ros REQUIRED)
 
 set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
@@ -23,6 +24,7 @@ add_library(${PROJECT_NAME} SHARED
   src/detect_objects_action.cpp
   src/face_object.cpp
   src/face_point.cpp
+  src/forget_people.cpp
   src/gaze_action.cpp
   src/get_robot_pose.cpp
   src/get_search_plan.cpp
@@ -65,6 +67,7 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
   ${lifecycle_msgs_TARGETS}
   ${nav2_msgs_TARGETS}
   ${sensor_msgs_TARGETS}
+  ${std_srvs_TARGETS}
 )
 
 install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
@@ -85,6 +88,7 @@ ament_export_dependencies(
   nav2_msgs
   rclcpp
   sensor_msgs
+  std_srvs
   tf2_ros
 )
 

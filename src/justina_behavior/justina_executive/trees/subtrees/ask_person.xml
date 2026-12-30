@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<!--
+  To meet somebody who is in front of her:
+
+    <include path="../subtrees/ask_person.xml"/>
+    ...
+    <SubTree ID="Ask" question="ask.name" slots="" vocabulary="persons" answer="{name}"/>
+    <SubTree ID="LearnFace" person="{person}" face="{face}"/>
+
+  question is a phrase, and answer the id of the vocabulary that she heard. It asks three
+  times, and never "did you say Alex?": in HRI those questions cost points.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="Ask">
+    <RetryUntilSuccessful num_attempts="3">
+      <Fallback>
+        <Sequence>
+          <Say template_key="{question}" slots="{slots}"/>
+          <Listen mode="closed_set" vocabulary="{vocabulary}" entity_id="{answer}"/>
+        </Sequence>
+        <ForceFailure>
+          <Say template_key="ask.repeat"/>
+        </ForceFailure>
+      </Fallback>
+    </RetryUntilSuccessful>
+  </BehaviorTree>
+
+  <!-- Asks the person to look at the camera when the face is not visible. -->
+  <BehaviorTree ID="LearnFace">
+    <RetryUntilSuccessful num_attempts="3">
+      <Fallback>
+        <PerceivePeople mode="register" track_id="{person}" face_embedding="{face}"/>
+        <ForceFailure>
+          <Say template_key="ask.look_at_me"/>
+        </ForceFailure>
+      </Fallback>
+    </RetryUntilSuccessful>
+  </BehaviorTree>
+</root>

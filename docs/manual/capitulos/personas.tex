@@ -53,6 +53,7 @@ Adentro un solo hilo mira la cámara y publica, hasta 15 veces por segundo. El g
 \cod{FIND} (0) & Ve a alguien, o a quien digan \cod{track_id} o \cod{who} \\
 \cod{REGISTER} (1) & Toma diez fotos de una cara y regresa el promedio de las nítidas \\
 \cod{MATCH} (2) & Dice quiénes son, entre las personas que ya conoce \\
+\cod{DESCRIBE} (3) & Dice qué trae puesto, en \cod{description}: «a red shirt and blue trousers» \\
 \bottomrule
 \end{tabularx}
 
@@ -144,10 +145,11 @@ En \cod{vision.yaml}, en \cod{/perception/perceive_people}:
 \cod{standing_head_m} & 1.45 & Con la cabeza más alta que esto, en metros, está de pie. Más baja decide por los muslos \\
 \cod{low_head_m} & 0.9 & Con la cabeza más baja que esto, sólo puede estar acostada \\
 \cod{register_samples} & 10 & Cuántas fotos toma al conocer a alguien \\
+\cod{describe_samples} & 5 & Cuántas imágenes mira para describir la ropa. Dice el color en el que coincide la mayoría \\
 \bottomrule
 \end{tabularx}
 
-\cod{register_samples} y las dos alturas se aplican al momento, \cod{forget_s} y \cod{max_rate_hz} al activar, y los demás al configurar.
+\cod{register_samples}, \cod{describe_samples} y las dos alturas se aplican al momento, \cod{forget_s} y \cod{max_rate_hz} al activar, y los demás al configurar.
 
 \subsection{Confunde a la gente, o no la reconoce}
 

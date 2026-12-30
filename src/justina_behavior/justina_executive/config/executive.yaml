@@ -87,3 +87,12 @@
         detect_objects: cold
         perceive_people: cold
         perceive_placement: cold
+      hri:                      # she meets and seats the guests; nobody gives orders
+        gaze: hot
+        manipulation: hot
+        say: hot
+        listen: warm
+        interpret: cold
+        detect_objects: cold
+        perceive_people: warm
+        perceive_placement: warm

@@ -53,6 +53,16 @@ bool contains(const std::vector<std::string> & ids, const std::string & id)
   return std::ranges::find(ids, id) != ids.end();
 }
 
+// Adds the names that no entity of the list has yet.
+void addMissing(const std::vector<Entity> & names, std::vector<Entity> & entities)
+{
+  for (const auto & name : names) {
+    if (findByName(entities, normalizeName(name.displayName)) == nullptr) {
+      entities.push_back(name);
+    }
+  }
+}
+
 // Whether a room is the other one or a part of it.
 bool isInside(const std::vector<Room> & rooms, const std::string & roomId, const Room & whole)
 {
@@ -83,6 +93,9 @@ std::optional<Kind> kindFromString(std::string_view text)
   }
   if (kind == "person") {
     return Kind::Persons;
+  }
+  if (kind == "guest") {
+    return Kind::Guests;
   }
   if (kind == "object") {
     return Kind::Objects;
@@ -146,6 +159,7 @@ std::optional<Resolution> WorldStateService::resolve(Kind kind, std::string_view
         return resolution(*person);
       }
       break;
+    case Kind::Guests:
     case Kind::Objects:
     case Kind::Drinks:
       for (const auto & entity : vocabulary(kind)) {
@@ -167,6 +181,11 @@ std::vector<Entity> WorldStateService::vocabulary(Kind kind) const
       return {m_arena.locations.begin(), m_arena.locations.end()};
     case Kind::Persons:
       return m_arena.personNames;
+    case Kind::Guests: {
+        auto guests = m_arena.personNames;
+        addMissing(m_arena.guestNames, guests);
+        return guests;
+      }
     case Kind::Objects:
       return {m_arena.objects.begin(), m_arena.objects.end()};
     case Kind::Drinks: {
@@ -176,6 +195,7 @@ std::vector<Entity> WorldStateService::vocabulary(Kind kind) const
             drinks.push_back(object);
           }
         }
+        addMissing(m_arena.drinkNames, drinks);
         return drinks;
       }
   }

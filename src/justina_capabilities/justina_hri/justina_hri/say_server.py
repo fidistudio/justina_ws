@@ -180,7 +180,8 @@ class SayServer(LifecycleNode):
     def _compose(self, goal: Say.Goal) -> tuple[str, int]:
         """Return the text to say and the result code, falling back on errors."""
         if goal.template_key in self._bank:
-            slots = {pair.key: pair.value for pair in goal.slots}
+            # An id of the knowledge base is said as words: orange_juice.
+            slots = {pair.key: pair.value.replace('_', ' ') for pair in goal.slots}
             try:
                 return self._bank.render(goal.template_key, slots), Say.Result.OK
             except KeyError as error:

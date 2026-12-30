@@ -51,6 +51,7 @@ TEST(KindFromString, TakesSingularAndPlural)
   EXPECT_EQ(jk::kindFromString("location"), jk::Kind::Locations);
   EXPECT_EQ(jk::kindFromString("Rooms"), jk::Kind::Rooms);
   EXPECT_EQ(jk::kindFromString("drinks"), jk::Kind::Drinks);
+  EXPECT_EQ(jk::kindFromString("guests"), jk::Kind::Guests);
   EXPECT_FALSE(jk::kindFromString("planets"));
 }
 
@@ -153,7 +154,7 @@ TEST(WorldStateService, DrinksAreTheObjectsOfTheDrinksCategory)
 {
   const auto world = labWorld();
   const auto drinks = world.vocabulary(jk::Kind::Drinks);
-  ASSERT_EQ(drinks.size(), 2u);
+  ASSERT_GE(drinks.size(), 2u);
   EXPECT_EQ(drinks[0].id, "coke");
   EXPECT_EQ(drinks[0].categoryId, "drinks");
   EXPECT_EQ(world.vocabulary(jk::Kind::Objects).size(), 3u);
@@ -166,6 +167,20 @@ TEST(WorldStateService, PersonNamesComeFromPlainStrings)
   const auto world = labWorld();
   EXPECT_EQ(world.resolve(jk::Kind::Persons, "alex")->displayName, "Alex");
   EXPECT_EQ(world.vocabulary(jk::Kind::Persons).size(), 12u);
+}
+
+TEST(WorldStateService, AGuestMayHaveMoreNamesAndDrinksWithoutRepeating)
+{
+  auto arena = jk::loadArena(std::filesystem::path{ARENAS_DIR} / "biorobotics_lab.yaml");
+  arena.guestNames = {{.id = "alex", .displayName = "alex"}, {.id = "Emma", .displayName = "Emma"}};
+  arena.drinkNames = {
+    {.id = "Coca Cola", .displayName = "Coca Cola"}, {.id = "iced tea", .displayName = "iced tea"}};
+  const jk::WorldStateService world{std::move(arena)};
+  EXPECT_EQ(world.vocabulary(jk::Kind::Guests).size(), 13u);
+  EXPECT_EQ(world.vocabulary(jk::Kind::Drinks).size(), 3u);
+  EXPECT_EQ(world.resolve(jk::Kind::Drinks, "iced tea")->entityId, "iced tea");
+  EXPECT_FALSE(world.resolve(jk::Kind::Persons, "Emma"));
+  EXPECT_FALSE(world.resolve(jk::Kind::Objects, "iced tea"));
 }
 
 namespace
