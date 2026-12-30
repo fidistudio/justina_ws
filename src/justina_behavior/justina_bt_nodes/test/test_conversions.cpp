@@ -254,7 +254,7 @@ TEST(PeopleMode, ReadsTheNames)
   EXPECT_EQ(justina_bt_nodes::peopleModeFromString("find"), Goal::FIND);
   EXPECT_EQ(justina_bt_nodes::peopleModeFromString("register"), Goal::REGISTER);
   EXPECT_EQ(justina_bt_nodes::peopleModeFromString("match"), Goal::MATCH);
-  EXPECT_EQ(justina_bt_nodes::peopleModeFromString("describe"), Goal::DESCRIBE);
+  EXPECT_EQ(justina_bt_nodes::peopleModeFromString("photo"), Goal::PHOTO);
   EXPECT_FALSE(justina_bt_nodes::peopleModeFromString("hands"));
 }
 

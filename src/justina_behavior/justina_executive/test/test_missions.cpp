@@ -44,6 +44,7 @@
 #include "justina_interfaces/msg/person.hpp"
 #include "nlohmann/json.hpp"
 #include "rclcpp/rclcpp.hpp"
+#include "sensor_msgs/msg/image.hpp"
 
 class Missions : public testing::Test
 {
@@ -1057,9 +1058,20 @@ protected:
         BT::InputPort<std::string>("track_id"), BT::InputPort<float>("timeout_s"),
         BT::InputPort<bool>("want_attributes"), BT::OutputPort<std::string>("person_id"),
         BT::OutputPort<std::vector<Person>>("people"),
-        BT::OutputPort<std::string>("description"),
+        BT::OutputPort<sensor_msgs::msg::Image>("photo"),
         BT::OutputPort<std::vector<float>>("face_embedding")},
       [this](BT::TreeNode & self) {return perceive(self);});
+    replace(
+      "AskImage",
+      {BT::InputPort<sensor_msgs::msg::Image>("image"), BT::InputPort<std::string>("question"),
+        BT::OutputPort<std::string>("answer")},
+      [this](BT::TreeNode & self) {
+        if (!m_canDescribe || !self.getInput<sensor_msgs::msg::Image>("image")) {
+          return BT::NodeStatus::FAILURE;
+        }
+        self.setOutput("answer", std::string{"a red shirt"});
+        return BT::NodeStatus::SUCCESS;
+      });
     replace(
       "Say",
       {BT::InputPort<std::string>("template_key"), BT::InputPort<std::string>("slots")},
@@ -1091,6 +1103,7 @@ protected:
   int m_guests{0};  // who have come to the entrance so far
   bool m_canHear{true};
   bool m_hasSeats{true};
+  bool m_canDescribe{true};
   std::vector<std::string> m_known;
   std::vector<std::string> m_introductions;  // who she was looking at, and what she said
 
@@ -1106,9 +1119,9 @@ private:
     }
     if (mode == "register") {
       self.setOutput("face_embedding", std::vector<float>{1.0F});
-    } else if (mode == "describe") {
+    } else if (mode == "photo") {
       ++m_guests;
-      self.setOutput("description", std::string{"a red shirt"});
+      self.setOutput("photo", sensor_msgs::msg::Image{});
     } else {
       const auto people = m_see(0);
       self.setOutput("people", people);
@@ -1149,6 +1162,16 @@ TEST_F(Hri, NeverSaysANameThatSheDidNotHear)
   EXPECT_EQ(
     m_introductions[0],
     "first_guest|listener=our first guest;name=our second guest;drink=a secret");
+}
+
+TEST_F(Hri, SaysNothingOfTheClothesThatSheCouldNotDescribe)
+{
+  m_canDescribe = false;
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_TRUE(
+    std::ranges::none_of(
+      m_said, [](const auto & phrase) {return phrase.starts_with("guest.describe");}));
+  EXPECT_EQ(m_introductions.size(), 2U);
 }
 
 TEST_F(Hri, WithoutAFreeSeatInSightAnyWillDo)

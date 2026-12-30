@@ -35,7 +35,7 @@ Some packages under `justina_capabilities` are still empty: so far there are
 `justina_navigation`, `justina_skill_utils`, `justina_gaze`, MoveToNamedPose in
 `justina_manipulation`, the point cloud
 filter of `justina_perception`, DetectObjects and PerceivePeople in
-`justina_vision`, Say and Listen in `justina_hri`, Interpret in
+`justina_vision`, Say and Listen in `justina_hri`, Interpret and AskImage in
 `justina_reasoning`, the arena layer of
 `justina_knowledge` and a minimal executive (`justina_executive` and
 `justina_bt_nodes`); each one gets its code in its own step.
@@ -369,7 +369,7 @@ Interpret turns what a person said into a plan: a list of Tasks with the ids
 of the knowledge base. It is a lifecycle node, `/reasoning/llm_server`, that
 runs Qwen3.5-4B in `llama-server` (llama.cpp), a child process: cleanup ends it
 and gives back all its VRAM. The Docker image already has the program and the
-model.
+model. [AskImage](#askimage) uses the same node and the same model.
 
 What Justina can be asked to do is in the TaskCatalog,
 `justina_executive/config/tasks.yaml`: each Task has a description, its
@@ -410,9 +410,37 @@ again. Before the lab had rooms, the model of 4B got 62 of 69 right. With 50 ord
 at most) and the model 3100 MiB of VRAM. On a CPU an order takes many seconds.
 
 On a host without Docker, build [llama.cpp](https://github.com/ggml-org/llama.cpp) v1.2.0
-with `-DGGML_CUDA=ON`, download `Qwen3.5-4B-Q4_K_M.gguf` from
+with `-DGGML_CUDA=ON`, download `Qwen3.5-4B-Q4_K_M.gguf` and `mmproj-F16.gguf` from
 [unsloth/Qwen3.5-4B-GGUF](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF), and set
-`server_path` and `model_path` in `justina_reasoning/config/reasoning.yaml`.
+`server_path`, `model_path` and `vision_model_path` in `justina_reasoning/config/reasoning.yaml`.
+
+## AskImage
+
+AskImage answers a question about an image in one phrase, ready for Say. The model of
+Interpret can see too, with a second file (`vision_model_path`, 0.7 GB), so `/reasoning/llm_server`
+serves both: one answer at a time, and an order may wait for an image.
+
+In a tree, `PerceivePeople` in mode `photo` cuts a person out of the image and `AskImage` answers
+about the photo. The `hri` mission asks how the first guest looks. What is the same for every
+question is in `prompts/image_system.md`.
+
+To try a question on some photos, with no node running, and to see the time and the VRAM:
+
+```bash
+python3 src/justina_capabilities/justina_reasoning/tools/ask_image.py photo.jpg --question "..."
+```
+
+Against the rules of color that the `hri` mission used before, in the same photos of 51 people of
+COCO, with the answers checked by eye:
+
+| | Shirt color right | Trousers color right |
+| --- | --- | --- |
+| Rules over the pixels | 32 of 48 | 39 of 49 |
+| AskImage | 48 of 48 | 47 of 49 |
+
+It also tells the hair, the hat and the glasses; once it put on somebody the glasses of the person
+behind. An answer takes some 5 s on a CPU of 4 cores. The time and the VRAM on a GPU are not
+measured yet: `vram_mb` adds the 700 MB that `llama-server` estimates for the images.
 
 ## Knowledge base
 
@@ -625,7 +653,7 @@ the shirt, corrected as in [DetectObjects](#detectobjects).
 | 0 `FIND` | sees somebody, or the person of `track_id` or `who` |
 | 1 `REGISTER` | takes ten images of the face of `track_id` (0: the closest person) and averages the sharp ones into `face_embedding` |
 | 2 `MATCH` | recognizes the people that the knowledge base remembers, or only `who` |
-| 3 `DESCRIBE` | tells what `track_id` (0: the closest person) wears in `description`, such as "a red shirt and blue trousers": the colors that most of five images agree on, or only one of the two if the other is not clear |
+| 3 `PHOTO` | cuts `track_id` (0: the closest person) out of the image, in `photo`, to ask [AskImage](#askimage) about it |
 | 4 `HANDS` | answers `UNAVAILABLE`: it comes with Handover |
 
 Once recognized, a person carries the `person_id` in `/perception/people` while the
@@ -936,7 +964,8 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan` and `RunP
 | `AmendPlan plan patch` | puts the change of `Interpret` in a plan that somebody interrupted; outputs the same as `CompilePlan`, with only what is left to do in `tree`, and `leftover` and `leftover_place`, what she holds and the order does not want any more |
 | `RunPlan tree` | runs a tree of `CompilePlan` and ends like it; `checks` only asks the knowledge base if the plan can be done. The plan sees the global entries of the mission, such as `{@operator}` |
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `object`, for `Pick`, `position` and `object_id` |
-| `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register`, `match` or `describe`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, `face_embedding` and `description` |
+| `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register`, `match` or `photo`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, `face_embedding` and `photo` |
+| `AskImage image question` | calls the AskImage Skill about an image, such as the `photo` of `PerceivePeople`; outputs `answer`, for `Say` |
 | `AddObjects detections` | adds to `seen` the objects of a view that are not there yet, and outputs `count`: to count the objects of several views |
 | `NextPerson people wanted near seen` | takes the closest of `people`, from `PerceivePeople`, that fits a description or a name and is not in `seen` yet; outputs `person_id`, `position`, `count`, and `needs_asking` if only the person can tell the name |
 | `PerceivePlacement mode category size location arm_used` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category` or `free_seat`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
@@ -1092,8 +1121,8 @@ reused, so restart the executive after editing a mission's XML. To watch the tre
 
 The `hri` mission is the Human Robot Interaction Challenge: Justina waits at the
 entrance, asks each guest for the name and the favorite drink, takes the guest to the
-living room and points at a free seat. She tells the second guest what the first one
-wears, and then introduces them to each other, looking at who listens.
+living room and points at a free seat. She tells the second guest how the first one
+looks, with [AskImage](#askimage), and then introduces them to each other, looking at who listens.
 
 ```bash
 ros2 launch justina_executive demo.launch.py profile:=hri

@@ -120,7 +120,7 @@ hijo}, \cod{llama-server}, al que le habla por HTTP dentro de la misma computado
 
 \begin{idea}[Por qué un hijo]
   Una biblioteca que usa CUDA se queda con memoria mientras viva su programa, aunque sueltes el modelo. Si el modelo vive en
-  un hijo, matar al hijo regresa los 3.3~GB completos. Por eso esta Skill puede ser \emph{cold} de verdad.
+  un hijo, matar al hijo regresa los 4~GB completos. Por eso esta Skill puede ser \emph{cold} de verdad.
 \end{idea}
 
 \begin{tabularx}{\linewidth}{@{}P{3cm}L@{}}
@@ -219,6 +219,7 @@ revísalo al llegar a otra sede.
   \item Mídelo sin tocar nada más: \cod{measure_interpret.py --model <archivo.gguf>}. Compara aciertos, tiempo y VRAM con el actual.
   \item Si gana, pon su ruta en \cod{model_path}, en
     \archivo{src/justina_capabilities/justina_reasoning/config/reasoning.yaml}.
+  \item Baja también su archivo \cod{mmproj}, los ojos del modelo, y ponlo en \cod{vision_model_path}. Cada modelo tiene el suyo.
   \item Corrige \cod{interpret.vram_mb} en \cod{executive.yaml} (capítulo~\ref{cap:cargado}).
   \item Para que venga en la imagen, cambia la descarga en \archivo{docker/Dockerfile}.
 \end{enumerate}
@@ -239,6 +240,36 @@ revísalo al llegar a otra sede.
 
 Todos se aplican al configurar.
 
+\section{AskImage: preguntarle por una imagen}
+\label{sec:askimage}
+
+El mismo modelo también ve. AskImage recibe una imagen y una pregunta en inglés, y contesta con una frase lista para Say. Vive en
+el mismo nodo y usa el mismo modelo, así que Interpret y AskImage se turnan. Hoy la usa HRI, para decirle al segundo invitado cómo es el
+primero:
+
+\begin{lstlisting}[language=XML]
+<PerceivePeople mode="photo" track_id="{person}" photo="{photo}"/>
+<AskImage image="{photo}" question="..." answer="{clothes}"/>
+\end{lstlisting}
+
+PerceivePeople recorta a la persona y AskImage la mira. Ninguna sabe de la otra: las une el árbol. Para que conteste algo distinto,
+cambia la pregunta en el árbol. Lo que vale para todas las preguntas está en \cod{prompts/image_system.md}.
+
+Para probar una pregunta con tus propias fotos, sin Gazebo ni otros nodos, y ver cuánto tarda y cuánta memoria usa:
+
+\begin{lstlisting}[language=consola]
+python3 src/justina_capabilities/justina_reasoning/tools/ask_image.py foto.jpg \
+    --question "What is this person holding?"
+\end{lstlisting}
+
+En fotos de 51 personas acertó el color de la camisa en 48 de 48, y el del pantalón en 47 de 49. Las reglas de color que usábamos antes acertaron
+32 y 39.
+
+\begin{cuidado}
+  Mientras contesta, el modelo no puede entender una orden. Una foto de una persona tarda más que una frase, así que
+  pregunta cuando Justina esté haciendo otra cosa, como platicar o manejar.
+\end{cuidado}
+
 \section{Cuando falla}
 
 Cada orden deja un renglón en el log de \cod{reasoning}: lo que recibió, el código, lo que escribió el modelo y cuánto tardó. Empieza ahí.
@@ -254,7 +285,7 @@ El texto recibido ya está mal & Es Listen, no Interpret (capítulo~\ref{cap:lis
 Contesta que no conoce un nombre & Agrega un alias en la arena (capítulo~\ref{cap:conocimiento}) \\
 Contesta que no puede, y sí puede & Descripción o ejemplo de la Task \\
 \cod{UNAVAILABLE} y \cod{/knowledge/get_vocabulary is not there} & Falta la base de conocimientos \\
-\cod{configure failed: no model at...} & La ruta de \cod{model_path} no existe \\
+\cod{configure failed: no model at...} & La ruta de \cod{model_path} o de \cod{vision_model_path} no existe \\
 \cod{llama-server ended with code} & Casi siempre falta VRAM. El mensaje trae el final de \cod{llama_server.log} \\
 Tarda muchos segundos & Está usando el procesador. ¿Entraste con el archivo de NVIDIA? \\
 \cod{PARSE_ERROR} & Se le olvidó un argumento obligatorio, o el plan salió demasiado largo \\
@@ -286,7 +317,7 @@ Todos en \archivo{src/justina_capabilities/justina_reasoning/}, salvo el catálo
 \cod{justina_reasoning/prompt_builder.py} & Arma el prompt y la gramática \\
 \cod{justina_reasoning/planner.py} & Revisa lo que escribió el modelo \\
 \cod{justina_reasoning/vocabulary.py} & Compara nombres; las descripciones de personas \\
-\cod{justina_reasoning/answerer.py} & Las preguntas \\
+\cod{justina_reasoning/answerer.py} & Las preguntas, también las de AskImage \\
 \cod{justina_reasoning/llm_backend.py} & Maneja \cod{llama-server} \\
 \cod{tools/} & La medición y sus órdenes \\
 \end{longtable}

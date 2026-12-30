@@ -14,6 +14,7 @@
 
 """Language model backends: the Strategy that llm_server picks by parameter."""
 
+import base64
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 import json
@@ -25,12 +26,14 @@ from typing import Any, Protocol
 import urllib.error
 import urllib.request
 
-Message = Mapping[str, str]  # {'role': 'system', 'user' or 'assistant', 'content': ...}
+# {'role': 'system', 'user' or 'assistant', 'content': a text, or a list with image_part}
+Message = Mapping[str, Any]
 
 _HOST = '127.0.0.1'
 _POLL_S = 0.1
 _STOP_TIMEOUT_S = 5.0
 _LOG_TAIL_CHARS = 600
+_IMAGE_TOKENS = 512  # a larger image than about 720x720 is shrunk; more tokens take more VRAM
 
 
 class LlmError(RuntimeError):
@@ -45,6 +48,12 @@ class Generation:
     prompt_tokens: int  # read now; the ones cached from the last prompt are not here
     tokens: int
     seconds: float
+
+
+def image_part(jpeg: bytes) -> dict[str, Any]:
+    """Return an image as a part of the content of a message."""
+    url = f'data:image/jpeg;base64,{base64.b64encode(jpeg).decode()}'
+    return {'type': 'image_url', 'image_url': {'url': url}}
 
 
 class LlmBackend(Protocol):
@@ -85,8 +94,9 @@ class LlamaCppBackend:
 
     def load(self, params: Mapping[str, Any]) -> None:
         model = Path(params['model_path'])
-        if not model.is_file():
-            raise FileNotFoundError(f'no model at {model}')
+        for path in (model, Path(params['vision_model_path'])):
+            if not path.is_file():
+                raise FileNotFoundError(f'no model at {path}')
         self._params = params
         self._start()
         self.description = f'{model.stem} with llama.cpp'
@@ -133,6 +143,8 @@ class LlamaCppBackend:
                     'setpriv', '--pdeathsig', 'TERM', '--',
                     self._params['server_path'],
                     '--model', self._params['model_path'],
+                    '--mmproj', self._params['vision_model_path'],
+                    '--image-max-tokens', str(_IMAGE_TOKENS),
                     '--host', _HOST, '--port', str(port),
                     '--ctx-size', str(self._params['context_tokens']),
                     '--gpu-layers', self._params['gpu_layers'],

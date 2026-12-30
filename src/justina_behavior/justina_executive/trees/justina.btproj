@@ -20,6 +20,13 @@
             <output_port name="summary" type="std::string">The plan in words, for Say</output_port>
             <output_port name="tree" type="std::string">For RunPlan</output_port>
         </Action>
+        <Action ID="AskImage">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="image" type="sensor_msgs::msg::Image_&lt;std::allocator&lt;void&gt; &gt;">Such as the photo of PerceivePeople</input_port>
+            <input_port name="question" type="std::string">What to ask about it, in English</input_port>
+            <output_port name="answer" type="std::string">One phrase, for Say</output_port>
+            <output_port name="code" type="unsigned char">AskImage result code: 0 OK, 1 UNAVAILABLE</output_port>
+        </Action>
         <Action ID="BackUp">
             <input_port name="action_name" type="std::string" default="">Action server name</input_port>
             <input_port name="distance" type="double">Metres to go back</input_port>
@@ -134,17 +141,17 @@
         </Action>
         <Action ID="PerceivePeople">
             <input_port name="action_name" type="std::string" default="">Action server name</input_port>
-            <input_port name="mode" type="std::string" default="find">find, register, match or describe</input_port>
+            <input_port name="mode" type="std::string" default="find">find, register, match or photo</input_port>
             <input_port name="timeout_s" type="float" default="0.000000">How long to wait for somebody; 0 = its default</input_port>
             <input_port name="track_id" type="unsigned int" default="0">Track to look for; 0 = anybody</input_port>
             <input_port name="want_attributes" type="bool" default="false">Also tell the color of the shirt</input_port>
             <input_port name="who" type="std::string" default="">Name to look for; empty = anybody</input_port>
             <output_port name="code" type="unsigned char">PerceivePeople result code: 0 OK, 1 NOT_FOUND, 2 NO_FACE, 3 UNAVAILABLE</output_port>
             <output_port name="count" type="int">How many there are</output_port>
-            <output_port name="description" type="std::string">describe: such as a red shirt, for Say</output_port>
             <output_port name="face_embedding" type="std::vector&lt;float, std::allocator&lt;float&gt; &gt;">register: for RememberPerson</output_port>
             <output_port name="people" type="std::vector&lt;justina_interfaces::msg::Person_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::Person_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">Everybody it sees, the closest first</output_port>
             <output_port name="person_id" type="std::string">The closest one, for Gaze</output_port>
+            <output_port name="photo" type="sensor_msgs::msg::Image_&lt;std::allocator&lt;void&gt; &gt;">photo: the person, for AskImage</output_port>
         </Action>
         <Action ID="PerceivePlacement">
             <input_port name="action_name" type="std::string" default="">Action server name</input_port>

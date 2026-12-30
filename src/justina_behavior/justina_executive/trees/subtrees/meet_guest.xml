@@ -20,6 +20,7 @@
 
   <BehaviorTree ID="MeetGuest">
     <Sequence>
+      <UnsetBlackboard key="photo"/>
       <ForceSuccess>
         <SubTree ID="GoToPlace" place="entrance" display_name="{place}"/>
       </ForceSuccess>
@@ -33,7 +34,7 @@
       <ForceSuccess>
         <Sequence>
           <SubTree ID="FindAgain" person_id="{person}" position="{position}"/>
-          <PerceivePeople mode="describe" track_id="{person}" description="{clothes}"/>
+          <PerceivePeople mode="photo" track_id="{person}" photo="{photo}"/>
         </Sequence>
       </ForceSuccess>
       <SubTree ID="ApproachPerson" position="{position}"/>
@@ -64,7 +65,8 @@
     </Sequence>
   </BehaviorTree>
 
-  <!-- She learns the face while they talk: the test has seven minutes for everything. -->
+  <!-- She learns the face and thinks how the guest looks while they talk: the test has seven
+       minutes for everything. -->
   <BehaviorTree ID="TalkToGuest">
     <Sequence>
       <Script code="is_face_known := false"/>
@@ -73,6 +75,15 @@
         <ForceSuccess>
           <PerceivePeople mode="register" track_id="{person}" timeout_s="20"
                           face_embedding="{face}" _onSuccess="is_face_known := true"/>
+        </ForceSuccess>
+        <ForceSuccess>
+          <AskImage image="{photo}"
+                    question="Tell how to recognize the person in the center of the image. Name the
+                              garment on the upper body and the one on the legs, each with its
+                              color, and glasses if there are any. Then, if the head is covered,
+                              name the hat or helmet; if it is not, name the color of the hair.
+                              Answer like this: a green shirt, gray trousers and blonde hair"
+                    answer="{clothes}"/>
         </ForceSuccess>
       </Parallel>
       <!-- Without the face she looks for the guest in the seat that she offered. -->

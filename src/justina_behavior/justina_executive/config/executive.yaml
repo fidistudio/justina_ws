@@ -23,9 +23,10 @@
                                 # measured with its CUDA context, RTX 5080), plus margin
       interpret:
         node: /reasoning/llm_server
-        vram_mb: 3300           # Qwen3.5-4B Q4_K_M: 3100 MiB measured in use (RTX 5080), plus
+        vram_mb: 4000           # Qwen3.5-4B Q4_K_M: 3100 MiB measured in use (RTX 5080), plus
+                                # the 700 MiB that llama-server estimates for its eyes, plus
                                 # margin; its CUDA context is included, since cleanup ends
-                                # llama-server
+                                # llama-server. AskImage uses this same node
       gaze:
         node: /gaze
         vram_mb: 0              # no model, only the CPU
@@ -92,7 +93,7 @@
         manipulation: hot
         say: hot
         listen: warm
-        interpret: cold
+        interpret: warm         # only to describe the first guest
         detect_objects: cold
         perceive_people: warm
         perceive_placement: warm

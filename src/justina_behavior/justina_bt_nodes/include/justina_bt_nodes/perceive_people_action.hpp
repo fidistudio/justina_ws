@@ -40,9 +40,11 @@ namespace justina_bt_nodes
 ///   <Gaze mode="track_person" person_id="{person}"/>
 ///   <PerceivePeople mode="register" track_id="{person}" face_embedding="{face}"/>
 ///   <PerceivePeople mode="match" who="Alex"/>
+///   <PerceivePeople mode="photo" track_id="{person}" photo="{photo}"/>
 ///
-/// find waits for anybody, register learns a face for RememberPerson and match
-/// recognizes the people that the knowledge base remembers. SUCCESS when it saw
+/// find waits for anybody, register learns a face for RememberPerson, match
+/// recognizes the people that the knowledge base remembers and photo cuts one
+/// person out of the image, for AskImage. SUCCESS when it saw
 /// who it was asked for, the closest one first; otherwise FAILURE, with the
 /// reason on the code port.
 class PerceivePeopleAction : public SkillActionNode<justina_interfaces::action::PerceivePeople>

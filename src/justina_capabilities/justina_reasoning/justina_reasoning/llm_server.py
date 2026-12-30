@@ -12,35 +12,39 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""The llm_server node: Interpret, answered by the local language model."""
+"""The llm_server node: Interpret and AskImage, answered by the local language model."""
 
 from datetime import datetime
 import json
 from pathlib import Path
+import threading
 import time
 
 from ament_index_python.packages import get_package_share_directory
-from justina_interfaces.action import Interpret
+import cv2
+from justina_interfaces.action import AskImage, Interpret
 from justina_interfaces.msg import KnowledgeChanged
 from justina_interfaces.srv import GetVocabulary
 from justina_reasoning.answerer import Answerer
-from justina_reasoning.llm_backend import LlmBackend, LlmError
+from justina_reasoning.llm_backend import Generation, LlmBackend, LlmError
 from justina_reasoning.planner import Planner
 from justina_reasoning.vocabulary import Entity, Vocabulary
 from justina_skill_utils import GoalPolicy, LifecycleGatedActionServer, load_plugin
+import numpy as np
 from rclpy.action.server import ServerGoalHandle
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.lifecycle import LifecycleNode, LifecycleState, TransitionCallbackReturn
 from rclpy.logging import get_logging_directory
 from rclpy.qos import DurabilityPolicy, QoSProfile
+from sensor_msgs.msg import Image
 
 BACKEND_GROUP = 'justina_reasoning.llm_backends'
 VOCABULARY_SERVICE = '/knowledge/get_vocabulary'
 _LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 _SERVICE_TIMEOUT_S = 2.0
 
-_BACKEND_PARAMETERS = ('server_path', 'model_path', 'context_tokens', 'gpu_layers',
-                       'load_timeout_s', 'request_timeout_s')
+_BACKEND_PARAMETERS = ('server_path', 'model_path', 'vision_model_path', 'context_tokens',
+                       'gpu_layers', 'load_timeout_s', 'request_timeout_s')
 
 
 class LlmServer(LifecycleNode):
@@ -51,6 +55,8 @@ class LlmServer(LifecycleNode):
         self.declare_parameter('backend', 'llama_cpp')
         self.declare_parameter('server_path', '/opt/justina/llama.cpp/llama-server')
         self.declare_parameter('model_path', '/opt/justina/models/llm/Qwen3.5-4B-Q4_K_M.gguf')
+        self.declare_parameter(
+            'vision_model_path', '/opt/justina/models/llm/Qwen3.5-4B-mmproj-F16.gguf')
         self.declare_parameter('context_tokens', 4096)
         self.declare_parameter('gpu_layers', 'all')
         self.declare_parameter('load_timeout_s', 50.0)
@@ -60,7 +66,9 @@ class LlmServer(LifecycleNode):
         self._planner: Planner | None = None
         self._answerer: Answerer | None = None
         self._vocabulary: Vocabulary | None = None
-        self._server: LifecycleGatedActionServer | None = None
+        self._interpret_server: LifecycleGatedActionServer | None = None
+        self._ask_image_server: LifecycleGatedActionServer | None = None
+        self._answering = threading.Lock()  # both Actions use the same model
         self._vocabulary_client = None
         self._changed_sub = None
 
@@ -85,17 +93,21 @@ class LlmServer(LifecycleNode):
         self._changed_sub = self.create_subscription(
             KnowledgeChanged, '/knowledge/changed', self._forget_vocabulary, _LATCHED,
             callback_group=group)
-        self._server = LifecycleGatedActionServer(
-            self, Interpret, 'interpret', self._execute, GoalPolicy.QUEUE)
+        self._interpret_server = LifecycleGatedActionServer(
+            self, Interpret, 'interpret', self._execute_interpret, GoalPolicy.QUEUE)
+        self._ask_image_server = LifecycleGatedActionServer(
+            self, AskImage, 'ask_image', self._execute_ask_image, GoalPolicy.QUEUE)
         self.get_logger().info(f'ready: {self._backend.description}')
         return super().on_configure(state)
 
     def on_activate(self, state: LifecycleState) -> TransitionCallbackReturn:
-        self._server.set_active(True)
+        self._interpret_server.set_active(True)
+        self._ask_image_server.set_active(True)
         return super().on_activate(state)
 
     def on_deactivate(self, state: LifecycleState) -> TransitionCallbackReturn:
-        self._server.set_active(False)
+        self._interpret_server.set_active(False)
+        self._ask_image_server.set_active(False)
         return super().on_deactivate(state)
 
     def on_cleanup(self, state: LifecycleState) -> TransitionCallbackReturn:
@@ -111,8 +123,9 @@ class LlmServer(LifecycleNode):
         super().destroy_node()
 
     def _release(self) -> None:
-        if self._server is not None:
-            self._server.destroy()
+        for server in (self._interpret_server, self._ask_image_server):
+            if server is not None:
+                server.destroy()
         if self._changed_sub is not None:
             self.destroy_subscription(self._changed_sub)
         if self._vocabulary_client is not None:
@@ -120,25 +133,34 @@ class LlmServer(LifecycleNode):
         if self._backend is not None:
             self._backend.unload()
         self._backend = self._planner = self._answerer = self._vocabulary = None
-        self._server = self._vocabulary_client = self._changed_sub = None
+        self._interpret_server = self._ask_image_server = None
+        self._vocabulary_client = self._changed_sub = None
 
-    # Action ------------------------------------------------------------------
+    # Actions -----------------------------------------------------------------
 
-    def _execute(self, goal_handle: ServerGoalHandle) -> Interpret.Result:
+    def _execute_interpret(self, goal_handle: ServerGoalHandle) -> Interpret.Result:
         result = Interpret.Result(code=Interpret.Result.UNAVAILABLE)
-        if not self._server.should_stop(goal_handle):
-            try:
-                result = self._interpret(goal_handle.request)
-            except (LlmError, LookupError, ValueError) as error:
-                self.get_logger().error(f'cannot interpret: {error}')
-        # An answer in progress is not interrupted: it takes less than a second.
-        if goal_handle.is_cancel_requested:
-            goal_handle.canceled()
-        elif (self._server.should_stop(goal_handle)
-              or result.code == Interpret.Result.UNAVAILABLE):
-            goal_handle.abort()
-        else:
-            goal_handle.succeed()  # UNSUPPORTED and UNKNOWN_ENTITY are answers, not failures
+        with self._answering:
+            if not self._interpret_server.should_stop(goal_handle):
+                try:
+                    result = self._interpret(goal_handle.request)
+                except (LlmError, LookupError, ValueError) as error:
+                    self.get_logger().error(f'cannot interpret: {error}')
+        # UNSUPPORTED and UNKNOWN_ENTITY are answers, not failures.
+        _finish(goal_handle, self._interpret_server,
+                has_answer=result.code != Interpret.Result.UNAVAILABLE)
+        return result
+
+    def _execute_ask_image(self, goal_handle: ServerGoalHandle) -> AskImage.Result:
+        result = AskImage.Result(code=AskImage.Result.UNAVAILABLE)
+        with self._answering:
+            if not self._ask_image_server.should_stop(goal_handle):
+                try:
+                    result = self._ask_image(goal_handle.request)
+                except (LlmError, ValueError) as error:
+                    self.get_logger().error(f'cannot answer about the image: {error}')
+        _finish(goal_handle, self._ask_image_server,
+                has_answer=result.code != AskImage.Result.UNAVAILABLE)
         return result
 
     def _interpret(self, goal: Interpret.Goal) -> Interpret.Result:
@@ -159,11 +181,19 @@ class LlmServer(LifecycleNode):
                 generation = self._answerer.last_generation
             case _:
                 raise ValueError(f'mode {goal.mode} is not implemented yet')
-        self.get_logger().info(
-            f'{goal.text!r} -> code {result.code} {result.explanation!r} {generation.text} '
-            f'({generation.seconds:.2f} s, {generation.prompt_tokens} + {generation.tokens} '
-            'tokens)')
+        self._log(f'{goal.text!r} -> code {result.code} {result.explanation!r}', generation)
         return result
+
+    def _ask_image(self, goal: AskImage.Goal) -> AskImage.Result:
+        answer = self._answerer.answer_about(_to_jpeg(goal.image), goal.question)
+        self._log(f'{goal.question!r} -> image of {goal.image.width}x{goal.image.height}',
+                  self._answerer.last_generation)
+        return AskImage.Result(code=AskImage.Result.OK, answer=answer)
+
+    def _log(self, what: str, generation: Generation) -> None:
+        self.get_logger().info(
+            f'{what} {generation.text} ({generation.seconds:.2f} s, '
+            f'{generation.prompt_tokens} + {generation.tokens} tokens)')
 
     # Knowledge ---------------------------------------------------------------
 
@@ -200,6 +230,29 @@ class LlmServer(LifecycleNode):
 
     def _param(self, name: str):
         return self.get_parameter(name).value
+
+
+def _finish(goal_handle: ServerGoalHandle, server: LifecycleGatedActionServer,
+            has_answer: bool) -> None:
+    """End a goal; an answer in progress is not interrupted, as it takes about a second."""
+    if goal_handle.is_cancel_requested:
+        goal_handle.canceled()
+    elif has_answer and not server.should_stop(goal_handle):
+        goal_handle.succeed()
+    else:
+        goal_handle.abort()
+
+
+def _to_jpeg(image: Image) -> bytes:
+    """Encode a color image; ValueError if there is none."""
+    if image.encoding not in ('rgb8', 'bgr8') or not image.data:
+        raise ValueError(f'no color image: {image.width}x{image.height} {image.encoding!r}')
+    rows = np.frombuffer(image.data, np.uint8).reshape(image.height, image.step)
+    pixels = rows[:, :image.width * 3].reshape(image.height, image.width, 3)
+    if image.encoding == 'rgb8':
+        pixels = cv2.cvtColor(pixels, cv2.COLOR_RGB2BGR)
+    _, jpeg = cv2.imencode('.jpg', pixels)
+    return jpeg.tobytes()
 
 
 def _entities(entries: list) -> tuple[Entity, ...]:

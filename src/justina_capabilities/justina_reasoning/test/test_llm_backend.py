@@ -65,7 +65,10 @@ def params(tmp_path):
     server.chmod(server.stat().st_mode | stat.S_IXUSR)
     model = tmp_path / 'model.gguf'
     model.touch()
-    return {'server_path': str(server), 'model_path': str(model), 'context_tokens': 4096,
+    vision_model = tmp_path / 'vision.gguf'
+    vision_model.touch()
+    return {'server_path': str(server), 'model_path': str(model),
+            'vision_model_path': str(vision_model), 'context_tokens': 4096,
             'gpu_layers': 'all', 'load_timeout_s': 20.0, 'request_timeout_s': 5.0,
             'log_file': tmp_path / 'server.log'}
 
@@ -123,3 +126,5 @@ def test_load_says_why_it_failed(params, tmp_path):
         LlamaCppBackend().load({**params, 'model_path': str(broken)})
     with pytest.raises(FileNotFoundError):
         LlamaCppBackend().load({**params, 'model_path': str(tmp_path / 'missing.gguf')})
+    with pytest.raises(FileNotFoundError):
+        LlamaCppBackend().load({**params, 'vision_model_path': str(tmp_path / 'missing.gguf')})

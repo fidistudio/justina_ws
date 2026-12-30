@@ -191,7 +191,7 @@ guest.welcome:
   - "Welcome, {name}. I am glad you came."
 
 guest.describe:
-  - "{name} is already here. You will see that they are wearing {description}."
+  - "{name} is already here. To recognize them, look for {description}."
 
 guest.seat:
   - "{name}, please take a seat right there, where I am pointing."
