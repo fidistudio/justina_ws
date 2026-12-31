@@ -1086,7 +1086,7 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan` and `RunP
 | `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register`, `match` or `photo`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, `face_embedding` and `photo` |
 | `AskImage image question` | calls the AskImage Skill about an image, such as the `photo` of `PerceivePeople`; outputs `answer`, for `Say` |
 | `AddObjects detections` | adds to `seen` the objects of a view that are not there yet, and outputs `count`: to count the objects of several views. An object seen twice is what the view with the best score says |
-| `KeepObjectsOn objects surface radius height` | leaves in `objects` only the ones on that table or shelf |
+| `KeepObjectsOn objects surface radius height` | the objects that are on that table or shelf, in `kept` |
 | `LoopObjects queue` | runs its child with each object of `seen` in `value` |
 | `ReadObject object` | outputs `object_id` and `position` of an object of `LoopObjects` |
 | `NextPerson people wanted near seen` | takes the closest of `people`, from `PerceivePeople`, that fits a description or a name and is not in `seen` yet; outputs `person_id`, `position`, `count`, and `needs_asking` if only the person can tell the name |

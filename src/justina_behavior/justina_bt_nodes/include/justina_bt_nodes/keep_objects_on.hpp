@@ -34,9 +34,9 @@ namespace justina_bt_nodes
 /// Leaves out the objects that are on other furniture, or on another shelf.
 ///
 ///   <ResolveLocation spoken="{shelf}" surface="{surface}"/>
-///   <KeepObjectsOn objects="{objects}" surface="{surface}" radius="0.5"/>
+///   <KeepObjectsOn objects="{objects}" surface="{surface}" radius="0.5" kept="{on_shelf}"/>
 ///
-/// It changes the list, and never fails: maybe none is left.
+/// It never fails: maybe none is left.
 class KeepObjectsOn : public BT::SyncActionNode
 {
 public:

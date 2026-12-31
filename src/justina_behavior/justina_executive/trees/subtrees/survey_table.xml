@@ -17,7 +17,7 @@
       <ResolveLocation spoken="{location}" surface="{surface}"/>
       <SubTree ID="LookOverTable" object="" location="{location}" display_name="{name}"
                seen="{objects}"/>
-      <KeepObjectsOn objects="{objects}" surface="{surface}"/>
+      <KeepObjectsOn objects="{objects}" surface="{surface}" kept="{objects}"/>
       <LoopObjects queue="{objects}" value="{object}">
         <SubTree ID="ShowObject" object="{object}" location="{location}"/>
       </LoopObjects>

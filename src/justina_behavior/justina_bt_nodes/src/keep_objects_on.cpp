@@ -61,10 +61,11 @@ KeepObjectsOn::KeepObjectsOn(const std::string & name, const BT::NodeConfig & co
 BT::PortsList KeepObjectsOn::providedPorts()
 {
   return {
-    BT::BidirectionalPort<Detections>("objects", "From AddObjects; empty = none"),
+    BT::InputPort<Detections>("objects", "From AddObjects; empty = none"),
     BT::InputPort<geometry_msgs::msg::PointStamped>("surface", "From ResolveLocation"),
     BT::InputPort<double>("radius", 1.0, "m from the surface point, on the floor"),
     BT::InputPort<double>("height", 0.3, "m above it"),
+    BT::OutputPort<Detections>("kept", "The ones that are there; it may be the same entry"),
   };
 }
 
@@ -81,7 +82,7 @@ BT::NodeStatus KeepObjectsOn::tick()
   RCLCPP_INFO(
     rclcpp::get_logger("executive"), "%s: %zu of %zu are here", name().c_str(), kept.size(),
     objects.size());
-  setOutput("objects", std::move(kept));
+  setOutput("kept", std::move(kept));
   return BT::NodeStatus::SUCCESS;
 }
 

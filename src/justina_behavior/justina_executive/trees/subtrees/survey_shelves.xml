@@ -7,6 +7,10 @@
     ...
     <SubTree ID="SurveyShelves" location="pantry"/>
 
+  Several shelves are in each image, and an object cut at the edge or in the shade may look
+  like another one. So first she looks at all of them, and AddObjects keeps the best view of
+  each object; only then they are shared out among the shelves.
+
   An empty shelf is also an answer. It fails, and says so, if she cannot get there or the
   camera gives no image of some shelf: she would take it for an empty one.
 -->
@@ -20,32 +24,40 @@
         <PrepareSkill skill="detect_objects" state="active"/>
         <SubTree ID="GoToPlace" place="{location}" display_name="{name}"/>
       </Parallel>
+      <UnsetBlackboard key="seen"/>
       <Fallback>
         <LoopString queue="{shelves}" value="{shelf}">
-          <SubTree ID="SurveyShelf" shelf="{shelf}"/>
+          <SubTree ID="LookAtShelf" shelf="{shelf}" seen="{seen}"/>
         </LoopString>
         <ForceFailure>
           <Say template_key="look.failed"/>
         </ForceFailure>
       </Fallback>
       <ReleaseSkill skill="detect_objects"/>
+      <LoopString queue="{shelves}" value="{shelf}">
+        <SubTree ID="RememberShelf" shelf="{shelf}" seen="{seen}"/>
+      </LoopString>
     </Sequence>
   </BehaviorTree>
 
-  <BehaviorTree ID="SurveyShelf">
+  <BehaviorTree ID="LookAtShelf">
     <Sequence>
       <ResolveLocation spoken="{shelf}" surface="{surface}"/>
       <Gaze mode="look_at_point" point="{surface}"/>
-      <UnsetBlackboard key="seen"/>
       <Script code="has_looked := false"/>
       <Repeat num_cycles="2">
         <SubTree ID="AddObjectsInView" object="" seen="{seen}" count="{count}"
                  object_ids="{object_ids}" has_looked="{has_looked}"/>
       </Repeat>
       <ScriptCondition code="has_looked"/>
-      <!-- The other shelves are also in the image. -->
-      <KeepObjectsOn objects="{seen}" surface="{surface}" radius="0.5"/>
-      <LoopObjects queue="{seen}" value="{object}">
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="RememberShelf">
+    <Sequence>
+      <ResolveLocation spoken="{shelf}" surface="{surface}"/>
+      <KeepObjectsOn objects="{seen}" surface="{surface}" radius="0.5" kept="{on_shelf}"/>
+      <LoopObjects queue="{on_shelf}" value="{object}">
         <Sequence>
           <ReadObject object="{object}" object_id="{id}"/>
           <UpdateObject object="{id}" state="at_location" owner="{shelf}"/>

@@ -153,9 +153,10 @@
         </Condition>
         <Action ID="KeepObjectsOn">
             <input_port name="height" type="double" default="0.300000">m above it</input_port>
+            <input_port name="objects" type="std::vector&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">From AddObjects; empty = none</input_port>
             <input_port name="radius" type="double" default="1.000000">m from the surface point, on the floor</input_port>
             <input_port name="surface" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">From ResolveLocation</input_port>
-            <inout_port name="objects" type="std::vector&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">From AddObjects; empty = none</inout_port>
+            <output_port name="kept" type="std::vector&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">The ones that are there; it may be the same entry</output_port>
         </Action>
         <Action ID="Listen">
             <input_port name="action_name" type="std::string" default="">Action server name</input_port>

@@ -681,7 +681,10 @@ protected:
         }
         std::vector<Detection> detections(1);  // both shelves are in the image
         detections.front().detection.bbox.center.position.z = 1.06;
-        detections.front().detection.results.emplace_back().hypothesis.class_id = "coke";
+        auto & type = detections.front().detection.results.emplace_back().hypothesis;
+        // In the shade of the high shelf it looks like something else.
+        type.class_id = m_place == "high" ? "crackers" : "coke";
+        type.score = m_place == "high" ? 0.4 : 0.8;
         self.setOutput("detections", detections);
         return BT::NodeStatus::SUCCESS;
       });
@@ -690,7 +693,9 @@ protected:
       {BT::InputPort<std::string>("object"), BT::InputPort<std::string>("state"),
         BT::InputPort<std::string>("owner")},
       [this](BT::TreeNode & self) {
-        m_seenAt.push_back(self.getInput<std::string>("owner").value());
+        m_seen.push_back(
+          self.getInput<std::string>("object").value() + " at " +
+          self.getInput<std::string>("owner").value());
         return BT::NodeStatus::SUCCESS;
       });
     replace(
@@ -715,7 +720,7 @@ protected:
   }
 
   bool m_seesShelves{true};
-  std::vector<std::string> m_seenAt;
+  std::vector<std::string> m_seen;
 
 private:
   std::string m_place;  // the last one she asked for
@@ -724,7 +729,7 @@ private:
 TEST_F(PickAndPlace, TellsWhatEachObjectIsAndWhereItGoes)
 {
   EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
-  EXPECT_EQ(m_seenAt, (std::vector<std::string>{"dining_table", "high"}));
+  EXPECT_EQ(m_seen, (std::vector<std::string>{"coke at dining_table", "coke at high"}));
   EXPECT_EQ(std::ranges::count(m_said, "object.found|object=coke"), 1);
   EXPECT_EQ(
     std::ranges::count(m_said, "tidy.similar|object=coke;location=high shelf;similar=drinks"), 1);
