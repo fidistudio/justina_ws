@@ -1299,13 +1299,17 @@ Still missing: the door. Until then somebody has to open it.
 `pick_and_place` is the test 5.2 of the rulebook. For now she only looks and tells, without taking anything: she
 waits for the door, says what each object on the dining table and on the work desk (the extra surface) is while she
 looks at it, looks at the shelves of the pantry (the cabinet) and says where each object goes, "next to the drinks"
-if there are drinks on that shelf. Export the detector first: it needs the objects of the test.
+if there are drinks on that shelf. [Export the detector](#detectobjects) first, or she takes one object for another:
+the log says "the detector does not know" if one is missing.
 
 ```bash
 ros2 launch justina_executive demo.launch.py scene:=pick_and_place profile:=pick_and_place
 ros2 action send_goal /executive/run_mission \
     justina_interfaces/action/RunMission "{mission: pick_and_place}"
 ```
+
+In Gazebo a table 60 cm in front of her plays the door. When she says that she is ready, right-click it, Remove, and
+she starts.
 
 The seven minutes start when the door opens: she does not start a step that does not fit in what is left, and a
 step that fails does not stop the others. In the Setup Days, change the three places in
