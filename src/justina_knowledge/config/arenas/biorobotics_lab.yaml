@@ -99,7 +99,7 @@ locations:
       - id: pantry_middle
         display_name: middle shelf of the pantry
         nav_poses:
-          - [2.95, -1.12, -1.5708] # 41 cm to the edge
+          - [2.95, -1.06, -1.5708] # 47 cm to the edge: room for the hands in front of it
         surface: [2.95, -1.66, 0.76]
       - id: pantry_low
         display_name: low shelf of the pantry

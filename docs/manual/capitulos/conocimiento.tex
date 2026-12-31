@@ -95,7 +95,8 @@ Hay tres preguntas distintas sobre un lugar, y cada una tiene su campo:
 
 Un mueble con repisas lleva además \cod{shelves}, de la que se llena primero a la última. Cada repisa tiene su propia
 \cod{surface}, y hereda lo demás del mueble. Las \cod{nav_poses} del mueble son para verlo completo, a un metro; una repisa
-puede tener las suyas, más cerca, para que el brazo alcance:
+puede tener las suyas, más cerca, para que el brazo alcance, a unos 47~cm entre el centro de la base y la orilla, para que
+las manos quepan enfrente:
 
 \begin{lstlisting}[language=yaml]
   - id: pantry
@@ -108,7 +109,7 @@ puede tener las suyas, más cerca, para que el brazo alcance:
       - id: pantry_middle
         display_name: middle shelf of the pantry
         nav_poses:
-          - [2.95, -1.12, -1.5708]
+          - [2.95, -1.06, -1.5708]
         surface: [2.95, -1.66, 0.76]
       - id: pantry_top
         display_name: top shelf of the pantry
