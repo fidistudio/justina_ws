@@ -6,7 +6,7 @@
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: carry_object}"
 
-  The desk is less than 2 m away, so the torso stays up. carry_object_far goes
+  The desk is less than 3 m away, so the torso stays up. carry_object_far goes
   farther.
 -->
 <root BTCPP_format="4" main_tree_to_execute="CarryObject">

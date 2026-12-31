@@ -104,19 +104,18 @@ Con el torso arriba el robot se ladea más fácil. Este nodo lee la altura \emph
 \begin{tikzpicture}[xscale=20, yscale=0.03]
   \draw[flecha] (0,0) -- (0.36,0) node[right] {torso [m]};
   \draw[flecha] (0,0) -- (0,118) node[above] {\% de la velocidad};
-  \draw[very thick, jazul] (0,100) -- (0.15,60) -- (0.30,35) -- (0.34,35);
-  \foreach \x/\y in {0/100,0.15/60,0.30/35} {\fill[jnaranja] (\x,\y) ellipse (0.004 and 2.7); }
+  \draw[very thick, jazul] (0,100) -- (0.05,100) -- (0.30,75) -- (0.34,75);
+  \foreach \x/\y in {0.05/100,0.30/75} {\fill[jnaranja] (\x,\y) ellipse (0.004 and 2.7); }
   \node[right] at (0.005,106) {100};
-  \node[right] at (0.155,66) {60};
-  \node[above] at (0.30,38) {35};
-  \foreach \x in {0.15,0.30} \draw (\x,2) -- (\x,-2) node[below] {\x};
-  \draw[very thick, jgris, dashed] (0,70) -- (0.15,42) -- (0.30,24.5) -- (0.34,24.5);
-  \node[jgris, right] at (0.345,20) {\small con un objeto};
+    \node[above] at (0.30,78) {75};
+  \foreach \x in {0.05,0.30} \draw (\x,2) -- (\x,-2) node[below] {\x};
+  \draw[very thick, jgris, dashed] (0,90) -- (0.05,90) -- (0.30,67.5) -- (0.34,67.5);
+  \node[jgris, right] at (0.345,60) {\small con un objeto};
 \end{tikzpicture}
 \end{center}
 
-Con un objeto en la mano multiplica por 0.7. Por ejemplo, con el torso a 15~cm y la coca en la mano queda en 42~\%: de los
-0.4~m/s máximos, 0.17. No depende de que el árbol se acuerde de nada, y mientras no sabe la altura usa el tope más lento.
+Con un objeto en la mano multiplica por 0.9. Por ejemplo, con el torso a 25~cm y la coca en la mano queda en 72~\%: de los
+0.5~m/s máximos, 0.36. En el robot real (\cod{real_robot.yaml}) la curva es más lenta, hasta hacer las pruebas de volcadura. No depende de que el árbol se acuerde de nada, y mientras no sabe la altura usa el tope más lento.
 
 \subsection{\texttt{camera\_guard}: si se cae la cámara}
 
@@ -159,7 +158,7 @@ ros2 service call /person/walk std_srvs/srv/Trigger         # when she says she 
 La persona da una vuelta al laboratorio; la ruta está en \cod{person_routes.yaml}, de \cod{justina_gazebo}.
 
 \begin{cuidado}[Una persona camina más rápido que Justina]
-  Alguien camina a 1~m/s y Justina llega a 0.4~m/s. Si no la esperan se queda atrás, y la alcanza cuando se detienen. Para subir la
+  Alguien camina a 1~m/s y Justina llega a 0.5~m/s. Si no la esperan se queda atrás, y la alcanza cuando se detienen. Para subir la
   velocidad, primero las pruebas de volcadura (sección \emph{Cómo le muevo}).
 \end{cuidado}
 
@@ -216,15 +215,15 @@ La velocidad está en \textbf{dos lugares que tienen que coincidir}, y uno más 
 \toprule
 \textbf{Parámetro} & \textbf{Hoy} & \textbf{Qué es} \\
 \midrule
-\cod{vx_max}, en \cod{FollowPath} & 0.4 m/s & Lo más rápido que planea \\
-\cod{max_velocity}, en \cod{velocity_smoother} & [0.4, 0.4, 1.0] & Lo más rápido que deja pasar: x, y, giro \\
-\cod{rotate_to_heading_angular_vel} & 0.6 rad/s & Giros en su lugar \\
+\cod{vx_max}, en \cod{FollowPath} & 0.5 m/s & Lo más rápido que planea \\
+\cod{max_velocity}, en \cod{velocity_smoother} & [0.5, 0.4, 1.0] & Lo más rápido que deja pasar: x, y, giro \\
+\cod{rotate_to_heading_angular_vel} & 0.9 rad/s & Giros en su lugar \\
 \cod{max_accel}, \cod{max_decel} & 0.5, $-0.8$ & Qué tan brusco acelera y frena \\
 \bottomrule
 \end{tabularx}
 
 \begin{cuidado}[En el robot real, poco a poco]
-  Estos números, y la curva de \cod{stability_guard}, son conservadores y todavía no se miden en el robot. Súbelos en pasos chicos, con el torso
+  Estos números, y la curva de \cod{stability_guard}, todavía no se miden en el robot. Súbelos en pasos chicos, con el torso
   abajo, y con alguien en el paro de emergencia.
 \end{cuidado}
 
@@ -252,10 +251,12 @@ alcanzan una mesa: no la subas sin probar \cod{pick_object}.
 \begin{lstlisting}[language=yaml]
 stability_guard:
   ros__parameters:
-    torso_height_points: [0.00, 0.15, 0.30]    # m, growing
-    speed_percent_points: [100.0, 60.0, 35.0]  # one for each height
-    carrying_object_percent: 70.0
+    torso_height_points: [0.05, 0.30]     # m, growing
+    speed_percent_points: [100.0, 75.0]  # one for each height
+    carrying_object_percent: 90.0
 \end{lstlisting}
+
+La del robot real está en \cod{real_robot.yaml}, en la misma carpeta.
 
 Entre dos puntos va en línea recta. Puedes poner más puntos, siempre la misma cantidad en las dos listas.
 

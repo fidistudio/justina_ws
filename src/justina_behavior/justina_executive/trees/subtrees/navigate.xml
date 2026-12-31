@@ -8,7 +8,7 @@
     ...
     <SubTree ID="Navigate" goal="{goal}"/>
 
-  Only NavigateTo decides how it ends. The torso takes 12 s to go all the way
+  Only NavigateTo decides how it ends. The torso takes 9 s to go all the way
   down, so the robot does not wait for it to start: stability_guard limits the
   speed by the height of the torso. On arrival it does wait for the pose.
   If Manipulation cannot reach it, the robot drives as it is.
@@ -18,7 +18,7 @@
   every second. Halting Gaze at the end takes the head back to idle.
 
   To do something before the robot arrives, WaitToArrive waits, in parallel,
-  until there are less than 2 m left. `distance` needs a value before:
+  until there are less than 3 m left. `distance` needs a value before:
 
     <Script code="distance := 1000.0"/>
     <Parallel success_count="-1" failure_count="1">
@@ -60,13 +60,13 @@
     <RetryUntilSuccessful num_attempts="-1">
       <Sequence>
         <Sleep msec="200"/>
-        <ScriptCondition code="distance &lt; 2.0"/>
+        <ScriptCondition code="distance &lt; 3.0"/>
       </Sequence>
     </RetryUntilSuccessful>
   </BehaviorTree>
 
   <!-- WaitToArrive with the arms folded and the torso down, in parallel with
-       NavigateTo. On a way of less than 2 m nothing moves: the torso is slow. -->
+       NavigateTo. On a way of less than 3 m nothing moves: the torso is slow. -->
   <BehaviorTree ID="FoldUntilNear">
     <Sequence>
       <!-- The route tells how far it is. -->
@@ -77,7 +77,7 @@
         </Sequence>
       </RetryUntilSuccessful>
       <Fallback>
-        <ScriptCondition code="distance &lt; 2.0"/>
+        <ScriptCondition code="distance &lt; 3.0"/>
         <Parallel success_count="1" failure_count="2">
           <SubTree ID="WaitToArrive" distance="{distance}"/>
           <ForceFailure>

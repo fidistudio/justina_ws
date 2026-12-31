@@ -9,7 +9,7 @@
     <SubTree ID="ApproachObject" location="white_table" place="{place}"
              surface="-0.6;-2.05;0.8" query="coke" position="{position}"/>
 
-  With less than 2 m left the head stops watching the path and looks at surface,
+  With less than 3 m left the head stops watching the path and looks at surface,
   a point x;y;z of the map, while the torso goes up, because it is slow. As soon
   as it sees the object it drives to the pose in front of it. If it arrives
   without having seen it, it looks for it there. It fails if it does not see it.

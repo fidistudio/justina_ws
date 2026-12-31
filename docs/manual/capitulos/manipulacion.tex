@@ -83,8 +83,8 @@ Son posturas fijas, en \archivo{src/justina_robot/justina_bringup/config/poses.y
 \toprule
 \textbf{Pose} & \textbf{Torso} & \textbf{Para qué} \\
 \midrule
-\cod{navigate} & abajo & Manejar: brazos doblados enfrente \\
-\cod{carry} & 30 cm & La mano nivelada contra el cuerpo, con o sin objeto \\
+\cod{navigate} & 5 cm & Manejar: brazos doblados enfrente \\
+\cod{carry} & 25 cm & La mano nivelada contra el cuerpo, con o sin objeto \\
 \cod{over_edge} & 30 cm & La mano nivelada sobre la orilla de la mesa \\
 \cod{raised} & abajo & Las manos en alto, con los brazos abiertos a los lados \\
 \cod{greet} & 30 cm & Sólo torso: hablar con alguien de pie \\
@@ -93,7 +93,8 @@ Son posturas fijas, en \archivo{src/justina_robot/justina_bringup/config/poses.y
 \bottomrule
 \end{tabularx}
 
-El torso tarda 12~s de un extremo a otro. Por eso los árboles lo mueven mientras el robot maneja.
+El torso tarda 9~s de \cod{navigate} a \cod{carry}, y 12~s de un extremo a otro. Frente a la mesa, \cod{Pick} y \cod{Place} lo suben hasta 30~cm si
+hace falta para que el objeto libre la orilla. Por eso los árboles lo mueven mientras el robot maneja.
 
 \subsection{Llegar a la mesa con algo en la mano}
 \label{sec:llegar}
@@ -102,7 +103,7 @@ En \cod{navigate} la mano queda enfrente. Si el torso subiera con el robot ya ju
 subárbol \cod{CarryTo}, en \cod{put_down.xml}, acomoda el brazo antes de llegar:
 
 \begin{enumerate}
-  \item Cuando faltan 2~m pide la pose \cod{carry}, y el robot sigue manejando.
+  \item Cuando faltan 3~m pide la pose \cod{carry}, y el robot sigue manejando.
   \item El torso sube. Cuando pasa de 10~cm, los dos brazos se recogen contra el cuerpo, y los tres terminan a la vez.
   \item Si a medio metro de la mesa los brazos todavía no están, la base se detiene y los espera. Si no logran llegar a la pose, Justina no se acerca y dice que no pudo.
 \end{enumerate}
@@ -111,9 +112,9 @@ Los brazos esperan esos 10~cm porque más abajo tocan el cuerpo del robot. Si al
 
 Todo junto sólo pasa \emph{al subir}, y si al torso le faltan más de 10~cm. Al irse de una mesa es al revés: primero se doblan los brazos y luego baja el torso.
 
-\begin{idea}[¿Y si empieza antes de los 2 m?]
-  No llega antes. Con el torso arriba, \cod{stability_guard} no deja pasar de unos 0.1~m/s con un objeto en la mano (capítulo~\ref{cap:navegacion}): se ahorra la espera,
-  pero recorre más camino despacio.
+\begin{idea}[¿Por qué desde los 3 m?]
+  Porque el torso tarda más en subir que la base en recorrer lo que falta. Conviene mientras \cod{stability_guard} no castigue mucho el torso arriba
+  (capítulo~\ref{cap:navegacion}): con un tope de 0.1~m/s se ahorra la espera, pero recorre más camino despacio.
 \end{idea}
 
 \section{Las dos rutas para llegar a un objeto}
@@ -375,7 +376,7 @@ Todo lo que sigue está en \cod{manipulation.yaml}, y se aplica al configurar:
 \textbf{Parámetro} & \textbf{Hoy} & \textbf{Para qué} \\
 \midrule
 \cod{velocity_scaling} & 1.0 & Baja la velocidad de todo. 0.3 para probar algo nuevo \\
-\cod{carry_speed} & 0.4 & Con un objeto en la mano, qué parte de esa velocidad. Bájala si se resbala o se tira \\
+\cod{carry_speed} & 1.0 & Con un objeto en la mano, qué parte de esa velocidad. Bájala si se resbala o se tira \\
 \cod{planning_time_s} & 2.0 & Cuánto piensa MoveIt, a lo más, en cada plan \\
 \cod{motion_timeout_s} & 40 & Cuánto espera a que termine un movimiento \\
 \bottomrule

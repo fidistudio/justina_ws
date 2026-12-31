@@ -846,9 +846,10 @@ ros2 action send_goal /executive/run_mission \
 ros2 service call /person/walk std_srvs/srv/Trigger      # when she says that she is ready
 ```
 
-The robot drives at 0.4 m/s at most and people walk at about 1 m/s: she falls behind
+The robot drives at 0.5 m/s at most and people walk at about 1 m/s: she falls behind
 somebody who does not wait for her, and catches up when they stop. That limit is for the
-tip-over tests to raise (see the speeds in `nav2.yaml`).
+tip-over tests to raise (see the speeds in `nav2.yaml`, and in `real_robot.yaml` those
+of the robot with the torso up).
 
 ## Manipulation
 
@@ -880,10 +881,10 @@ starts a robot that obeys at once, and then `use_sim_time` is not needed.
 | Pose | Moves |
 | --- | --- |
 | `ready` | arms folded in front, torso at 25 cm: the pose at start-up |
-| `navigate` | the same arms with the torso down, to drive |
+| `navigate` | the same arms with the torso at 5 cm, to drive |
 | `raised` | the hands above a table, with the arms open to the sides: for `pick` when there is no way close to the body |
 | `over_edge` | the hands level over the near edge of a table, on the way to an object and back |
-| `carry` | the hands level against the body, with an object or to arrive at a table; needs the torso at 20 cm or more |
+| `carry` | the hands level against the body, with an object or to arrive at a table, with the torso at 25 cm; it needs 20 cm or more. Pick and Place go up to 30 cm if the table asks for it |
 | `greet` | only the torso, to 30 cm: to talk with a person who stands |
 | `point` | only the right arm, stretched ahead: to point at what the base faces. It needs some 70 cm free |
 
@@ -895,7 +896,7 @@ ros2 action send_goal /manipulation/move_to_named_pose \
     justina_interfaces/action/MoveToNamedPose "{name: greet}"
 ```
 
-The torso takes 12 s from one end to the other, so the missions do not wait for it:
+The torso takes 9 s from `navigate` to `carry` (12 s from one end to the other), so the missions do not wait for it:
 `meet_person` raises it while Justina looks for the person, and the `Navigate` subtree
 lowers it while the robot is already leaving, slower as long as the torso is up
 (`stability_guard`).
@@ -990,7 +991,7 @@ gets in the way of folding after leaving the object, the arm stops there and Pla
 folds it by any free way.
 
 In front of a table there is no room to bring the object against the body, so do it before
-arriving. The `CarryTo` subtree does: it is `Navigate`, but with less than 2 m left it goes
+arriving. The `CarryTo` subtree does: it is `Navigate`, but with less than 3 m left it goes
 to the pose `carry`, and if the whole way is shorter the torso does not go down. With half
 a metre left the base waits until the arm is there: the torso is slow, and beside the table
 the object would come up under its edge. Both arms come in while the torso goes up, from
@@ -1099,7 +1100,7 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan` and `RunP
 A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`
 (`trees/subtrees/navigate.xml`), which runs `NavigateTo` with the head looking
 along the path, the arms folded and the torso down. To take an object it uses
-`ApproachObject` (`trees/subtrees/approach_object.xml`): with less than 2 m left it
+`ApproachObject` (`trees/subtrees/approach_object.xml`): with less than 3 m left it
 raises the torso and looks for the object, and when it sees it, it drives to the pose
 `FaceObject` gives. Then `PickLooking` (`trees/subtrees/pick_looking.xml`) takes it. The
 pose of a place only takes the robot there; it keeps its distance to the table, so save it

@@ -40,6 +40,7 @@ from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDesc
 from launch.conditions import IfCondition
 from launch.substitutions import (
     EqualsSubstitution,
+    IfElseSubstitution,
     LaunchConfiguration,
     NotEqualsSubstitution,
     PathJoinSubstitution,
@@ -85,12 +86,19 @@ MANAGED_NODES = (
 
 
 def generate_launch_description():
-    params = ParameterFile(
-        PathJoinSubstitution([FindPackageShare('justina_navigation'), 'config', 'nav2.yaml']),
-        allow_substs=True,
-    )
     venue = LaunchConfiguration('venue')
     hardware = LaunchConfiguration('hardware')
+    config = PathJoinSubstitution([FindPackageShare('justina_navigation'), 'config'])
+    default_params = PathJoinSubstitution([config, 'nav2.yaml'])
+    params = ParameterFile(default_params, allow_substs=True)
+    # What the real robot does differently; the rest is in the default file.
+    robot_params = ParameterFile(
+        IfElseSubstitution(
+            EqualsSubstitution(hardware, 'real'),
+            PathJoinSubstitution([config, 'real_robot.yaml']),
+            default_params),
+        allow_substs=True,
+    )
     use_sim_time = NotEqualsSubstitution(hardware, 'real')
     x, y, yaw = (LaunchConfiguration(name) for name in ('x', 'y', 'yaw'))
 
@@ -106,7 +114,7 @@ def generate_launch_description():
             package=node.package,
             plugin=node.plugin,
             name=node.name,
-            parameters=[params, overrides.get(node.name, {})],
+            parameters=[params, robot_params, overrides.get(node.name, {})],
             remappings=node.remappings,
             extra_arguments=[{'use_intra_process_comms': True}],
         )

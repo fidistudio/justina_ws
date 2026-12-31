@@ -8,8 +8,8 @@
     motion_timeout_s: 40.0      # planning and moving; the torso alone takes 12 s
     move_group_timeout_s: 30.0  # for move_group to start, when the Skill activates
 
-    # With an object in the hand, so it does not slip: from 0 to 1, of the speed above.
-    carry_speed: 0.4
+    # With an object in the hand: from 0 to 1, of the speed above. Lower it if it slips.
+    carry_speed: 1.0
 
     # Poses of poses.yaml from the folded arm (navigate) to the front of the object; the
     # way back is the same in reverse. Pick tries one or the other as the tree says
