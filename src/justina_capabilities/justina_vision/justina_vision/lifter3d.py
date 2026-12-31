@@ -26,6 +26,8 @@ _EDGE = np.ones((3, 3), np.uint8)
 _MAX_JUMP = 0.02  # m between neighbor pixels of one surface, up to 1 m away
 _SUPPORT_ROWS = 6  # pixels under an object that show what it stands on
 _MAX_HIDDEN = 0.05  # m of the lower part of an object that its upper part can hide
+_SHADOW = 0.01  # m over the support; lower is the shadow of an object, if it is tall
+_TALL = 0.03  # m; lower objects, such as cutlery, may be as flat as a shadow
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +57,9 @@ def lift(mask: np.ndarray, depth: np.ndarray, intrinsics: Intrinsics,
     support = _support_height(mask, depth, intrinsics, map_from_camera)
     if 0.0 < bottom - support < _MAX_HIDDEN:
         bottom = support
+    if top - bottom > _TALL:
+        # The mask often takes the shadow too, which would move the object.
+        points = points[points[:, 2] > bottom + _SHADOW]
     middle = points[:, :2].mean(axis=0)  # float32 is exact enough only near zero
     (x, y), (length, width), degrees = cv2.minAreaRect((points[:, :2] - middle).astype(np.float32))
     return Box3D(

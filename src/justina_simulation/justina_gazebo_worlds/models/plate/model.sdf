@@ -12,8 +12,11 @@
       <visual name="visual">
         <geometry><mesh><uri>model://plate/meshes/plate.obj</uri></mesh></geometry>
       </visual>
-      <collision name="collision">
-        <geometry><cylinder><radius>0.1303</radius><length>0.0267</length></cylinder></geometry>
+      <collision name="collision_0">
+        <pose>0.0000 0.0000 0 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.1303</radius><length>0.0267</length></cylinder>
+        </geometry>
       </collision>
     </link>
   </model>

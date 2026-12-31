@@ -21,17 +21,27 @@ Turn an object of the YCB dataset into a Gazebo model.
     python3 tools/import_ycb.py 025_mug/google_16k mug --mass 0.118
 
 The origin of the model is the center of the object, as config/objects.yaml of
-justina_gazebo expects. Its collision is the box around it, or a cylinder with
---round. It needs Pillow. The dataset is CC BY 4.0: https://www.ycbbenchmarks.com
+justina_gazebo expects. Its collision is a row of upright cylinders as long as the
+object, because in Gazebo a box trembles between the fingers until it slips off, or one
+cylinder with --round. It needs Pillow. The dataset is CC BY 4.0: https://www.ycbbenchmarks.com
 """
 
 import argparse
+from math import ceil
 from pathlib import Path
 
 from PIL import Image
 
 _MODELS = Path(__file__).resolve().parents[1] / 'models'
 _TEXTURE_SIDE = 1024  # px; the original is 4096 and weighs 9 MB
+
+_COLLISION = """      <collision name="collision_{index}">
+        <pose>{x:.4f} {y:.4f} 0 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>{radius:.4f}</radius><length>{length:.4f}</length></cylinder>
+        </geometry>
+      </collision>
+"""
 
 _CONFIG = """<?xml version="1.0"?>
 <model>
@@ -57,10 +67,7 @@ _SDF = """<?xml version="1.0"?>
       <visual name="visual">
         <geometry><mesh><uri>model://{name}/meshes/{name}.obj</uri></mesh></geometry>
       </visual>
-      <collision name="collision">
-        <geometry>{shape}</geometry>
-      </collision>
-    </link>
+{collisions}    </link>
   </model>
 </sdf>
 """
@@ -82,6 +89,18 @@ def center_mesh(source: Path, target: Path) -> tuple[float, float, float]:
     return tuple(high - low for low, high in zip(lows, highs))
 
 
+def cylinders(x: float, y: float, z: float, is_round: bool) -> str:
+    """Return the collisions of an object of that size, side by side along its longest side."""
+    radius = (x + y) / 4 if is_round else min(x, y) / 2
+    rest = 0.0 if is_round else max(x, y) - 2 * radius
+    count = ceil(rest / (2 * radius)) + 1
+    offsets = [rest * (i / (count - 1) - 0.5) if count > 1 else 0.0 for i in range(count)]
+    return ''.join(
+        _COLLISION.format(index=i, radius=radius, length=z,
+                          x=offset if x > y else 0.0, y=0.0 if x > y else offset)
+        for i, offset in enumerate(offsets))
+
+
 def write_model(source: Path, name: str, mass: float, is_round: bool) -> None:
     meshes = _MODELS / name / 'meshes'
     meshes.mkdir(parents=True, exist_ok=True)
@@ -91,12 +110,9 @@ def write_model(source: Path, name: str, mass: float, is_round: bool) -> None:
         texture.convert('RGB').resize((_TEXTURE_SIDE, _TEXTURE_SIDE)).save(
             meshes / f'{name}.png', optimize=True)
 
-    shape = (
-        f'<cylinder><radius>{(x + y) / 4:.4f}</radius><length>{z:.4f}</length></cylinder>'
-        if is_round else f'<box><size>{x:.4f} {y:.4f} {z:.4f}</size></box>')
     (meshes.parent / 'model.config').write_text(_CONFIG.format(name=name))
     (meshes.parent / 'model.sdf').write_text(_SDF.format(
-        name=name, mass=mass, shape=shape,
+        name=name, mass=mass, collisions=cylinders(x, y, z, is_round),
         # A solid box is close enough for objects this small.
         ixx=mass * (y * y + z * z) / 12, iyy=mass * (x * x + z * z) / 12,
         izz=mass * (x * x + y * y) / 12))
@@ -109,7 +125,7 @@ def main() -> None:
     parser.add_argument('source', type=Path, help='folder google_16k of the object')
     parser.add_argument('name', help='name of the model')
     parser.add_argument('--mass', type=float, required=True, help='kg')
-    parser.add_argument('--round', action='store_true', help='cylinder instead of a box')
+    parser.add_argument('--round', action='store_true', help='a single cylinder')
     options = parser.parse_args()
     write_model(options.source, options.name, options.mass, options.round)
 
