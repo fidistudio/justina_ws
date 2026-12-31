@@ -32,7 +32,8 @@ biorobotics_lab:
     # The extra surface: the work desk.
     - {name: chips, model: hsr_pringles, x: 4.45, y: 0.12, z: 0.865}
     - {name: sugar_box, model: sugar_box, x: 4.45, y: 0.42, z: 0.840, yaw: 1.5708}
-    # The pantry, by category. The shelf at 0.44 is empty.
+    # The pantry, by category. The shelf at 0.44 is empty, and in the middle of the one at 0.76,
+    # the one that the arm reaches, there is room for the objects of the tables.
     - {name: pantry_coke, model: hsr_coke, x: 2.80, y: -1.66, z: 1.143}
-    - {name: cracker_box, model: cracker_box, x: 2.75, y: -1.68, z: 0.868, yaw: 1.5708}
-    - {name: mustard, model: mustard, x: 3.15, y: -1.66, z: 0.857}
+    - {name: cracker_box, model: cracker_box, x: 2.67, y: -1.68, z: 0.868, yaw: 1.5708}
+    - {name: mustard, model: mustard, x: 3.26, y: -1.66, z: 0.857}
