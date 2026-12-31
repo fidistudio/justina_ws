@@ -326,6 +326,16 @@ TEST_F(TidyUp, WhatDoesNotGoInACabinetHasOnePlace)
   EXPECT_EQ(destinationOf("banana"), Destination());
 }
 
+TEST_F(TidyUp, WhatIsInTheTrashStaysThere)
+{
+  const auto bin = m_world.resolve(jk::Kind::Locations, "trash bin");
+  EXPECT_EQ(bin->locationClass, "container");
+  EXPECT_TRUE(bin->surface);
+  see("bleach", "trash_bin");
+  EXPECT_EQ(std::ranges::count(*m_world.searchPlan("bleach", "", true), "trash_bin"), 0);
+  EXPECT_EQ(std::ranges::count(*m_world.searchPlan("bleach", "kitchen", true), "trash_bin"), 0);
+}
+
 TEST_F(TidyUp, SimilarObjectsGoTogether)
 {
   see("coke", "pantry_top");

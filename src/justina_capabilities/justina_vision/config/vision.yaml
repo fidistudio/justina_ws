@@ -46,6 +46,8 @@
     default_footprint_m: [0.08, 0.08, 0.20]  # a can or a bottle, if the goal has no footprint
     hand_room_m: 0.10         # better a place with this much room around, for the hand; not a must
     surface_heights_m: [0.15, 1.8]  # over the floor, the lowest and the highest surface
+    rim_heights_m: [0.2, 0.9]       # the mouth of a bin or a basket
+    over_rim_m: 0.20          # how far over the mouth she lets the object go
     seat_heights_m: [0.25, 0.6]     # from a low sofa to a stool
     seat_spacing_m: 0.5       # between two places of the same sofa
     max_range_m: 4.0          # farther, the depth is too noisy

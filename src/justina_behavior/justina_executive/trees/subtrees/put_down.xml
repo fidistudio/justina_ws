@@ -7,7 +7,7 @@
     ...
     <SubTree ID="CarryTo" goal="{place}"/>
     <SubTree ID="PutDown" place="{place}" surface="-1.77;-2.15;0.75"
-             arm_used="{arm_used}"/>
+             mode="free_space" reach="0.59" arm_used="{arm_used}"/>
 
   CarryTo is Navigate, with its same pose, but with less than 3 m left the torso
   goes up, even if it was still going down, and the arm holds the object against
@@ -19,14 +19,16 @@
   PutDown looks for room in front of that arm once it has stopped, because from
   afar other furniture may look free. surface is where to look, a point x;y;z of the
   map, place is the pose of the furniture and arm_used the arm that holds the object,
-  from Pick. perceive_placement has to be active.
+  from Pick. mode is the one of PerceivePlacement: free_space or into_container.
+  perceive_placement has to be active.
 
   If the arm does not reach any free place from there, or something is in its way,
   nothing moves: then the robot goes in front of the best one, as to pick an
   object (FaceObject), looks again and tries up to twice more. A tall object needs
   some 42 cm up to the edge to pass over it, and the pose of the furniture may leave
-  less, because the robot never knows exactly where it is. So it stands 59 cm from
-  the place, which is some 12 cm inside the edge. If the robot touches something no
+  less, because the robot never knows exactly where it is. So it stands at
+  reach metres from the place: 59 cm on a table, which is some 12 cm inside the edge, and
+  less for a bin, because the lower the hand the less it reaches. If the robot touches something no
   arm can move, so first the base goes back.
 
   The arm goes and comes back close to the body. If it left the object and
@@ -111,11 +113,11 @@
           <ForceSuccess>
             <Gaze mode="look_at_point" point="{surface}"/>
           </ForceSuccess>
-          <PerceivePlacement mode="free_space" arm_used="{arm_used}" candidates="{places}"
+          <PerceivePlacement mode="{mode}" arm_used="{arm_used}" candidates="{places}"
                              position="{position}"/>
         </Sequence>
       </RetryUntilSuccessful>
-      <FaceObject place="{place}" position="{position}" arm_used="{arm_used}" distance="0.59"
+      <FaceObject place="{place}" position="{position}" arm_used="{arm_used}" distance="{reach}"
                   pose="{goal}" beside="{beside}" _onSuccess="is_seen := true"/>
       <Fallback>
         <!-- MoveIt only avoids what the camera sees: the place and the side of the arm. -->

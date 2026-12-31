@@ -1,18 +1,19 @@
 <?xml version="1.0"?>
 <!--
-  ResolveLocation for furniture where she takes or leaves objects. If it has no
+  ResolveLocation for furniture where she takes or leaves objects; class is the one of the
+  arena, such as container. If it has no
   surface in the knowledge base, it fails and she says so:
 
     <include path="../subtrees/resolve_table.xml"/>
     ...
     <SubTree ID="ResolveTable" spoken="desk" pose="{place}" surface="{surface}"
-             display_name="{name}"/>
+             display_name="{name}" class="{class}"/>
 -->
 <root BTCPP_format="4">
   <BehaviorTree ID="ResolveTable">
     <Fallback>
       <ResolveLocation spoken="{spoken}" pose="{pose}" surface="{surface}"
-                       display_name="{display_name}"/>
+                       display_name="{display_name}" location_class="{class}"/>
       <ForceFailure>
         <Sequence>
           <Fallback>

@@ -143,6 +143,17 @@ def test_without_a_surface_there_is_no_place(harness):
     assert on_floor.surface_height == pytest.approx(0.0, abs=0.01)
 
 
+def test_lets_go_over_the_middle_of_a_container(harness):
+    assert harness.run(mode=Goal.INTO_CONTAINER).result.code != Result.OK  # only a table
+    harness.camera.depth[:] = 1.95  # the floor, or the bottom
+    harness.camera.depth[30:90, 50:110] = 1.5  # the rim, 50 cm high
+    harness.camera.depth[36:84, 56:104] = 1.95
+    result = harness.run(mode=Goal.INTO_CONTAINER).result
+    assert result.code == Result.OK
+    assert positions(result)[0] == pytest.approx((0.0, 0.0), abs=0.05)
+    assert result.candidates[0].pose.position.z == pytest.approx(0.70, abs=0.01)
+
+
 def test_a_free_seat_needs_a_back(harness):
     harness.camera.depth[:] = 1.55  # as high as a seat
     assert harness.run(mode=Goal.FREE_SEAT).result.code == Result.NO_SPACE

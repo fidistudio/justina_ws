@@ -275,6 +275,8 @@ TEST(PlacementModeFromString, ReadsTheModesOfTheSkill)
   EXPECT_EQ(
     justina_bt_nodes::placementModeFromString("next_to_category"), Goal::NEXT_TO_CATEGORY);
   EXPECT_EQ(justina_bt_nodes::placementModeFromString("free_seat"), Goal::FREE_SEAT);
+  EXPECT_EQ(
+    justina_bt_nodes::placementModeFromString("into_container"), Goal::INTO_CONTAINER);
   EXPECT_FALSE(justina_bt_nodes::placementModeFromString("stack"));
 }
 

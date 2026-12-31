@@ -12,7 +12,7 @@
   With less than 3 m left the head stops watching the path and looks at surface,
   a point x;y;z of the map, while the torso goes up, because it is slow. As soon
   as it sees the object it drives to the pose in front of it. If it arrives
-  without having seen it, it looks for it there. It fails if it does not see it.
+  without having seen it, it looks for it there, from side to side. It fails if it does not see it.
 
   She arrives in the pose carry, with the hands against the body: in front of it
   they would be at the height of the table and close to its edge.
@@ -48,9 +48,20 @@
       </Parallel>
       <Fallback>
         <ScriptCondition code="is_seen"/>
-        <RetryUntilSuccessful num_attempts="2">
-          <SubTree ID="LookFor" _autoremap="true"/>
-        </RetryUntilSuccessful>
+        <SubTree ID="LookFor" _autoremap="true"/>
+        <!-- One view does not cover a table: these are the ones of LookOverTable. -->
+        <Inverter>
+          <LoopString queue="0.6;0.0;-0.6" value="{pan}">
+            <Inverter>
+              <Sequence>
+                <ForceSuccess>
+                  <Gaze mode="fixed" pan="{pan}" tilt="-0.5"/>
+                </ForceSuccess>
+                <SubTree ID="Detect" _autoremap="true"/>
+              </Sequence>
+            </Inverter>
+          </LoopString>
+        </Inverter>
         <ForceFailure>
           <!-- NOT_FOUND: she did look. -->
           <UpdateObject _skipIf="code != 1" object="{query}" state="missing" owner="{location}"/>
@@ -63,7 +74,9 @@
 
   <BehaviorTree ID="StandInFront">
     <Sequence>
-      <FaceObject place="{place}" position="{position}" pose="{goal}"/>
+      <!-- At a distance from the object and not from the furniture: her place on the map may be
+           10 cm off, and then the arm does not reach. -->
+      <FaceObject place="{place}" position="{position}" distance="0.60" pose="{goal}"/>
       <Parallel success_count="1" failure_count="1">
         <Parallel success_count="-1" failure_count="1">
           <NavigateTo goal="{goal}"/>
@@ -81,9 +94,13 @@
       <ForceSuccess>
         <Gaze mode="look_at_point" point="{surface}"/>
       </ForceSuccess>
-      <DetectObjects queries="{query}" position="{position}" object_id="{object_id}"
-                     code="{code}" _onSuccess="is_seen := true"/>
+      <SubTree ID="Detect" _autoremap="true"/>
     </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="Detect">
+    <DetectObjects queries="{query}" position="{position}" object_id="{object_id}"
+                   code="{code}" _onSuccess="is_seen := true"/>
   </BehaviorTree>
 
   <!-- Until it is halted; the head never makes it fail. -->

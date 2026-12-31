@@ -8,7 +8,8 @@
 #
 # surface is a point [x, y, z] on top of the furniture, where the robot takes and
 # leaves objects: less than 35 cm from the edge, in front of the nav_pose. A
-# place without it is only a place to go.
+# place without it is only a place to go. With class container it is the middle of the
+# mouth: she drops objects there, and never looks for one in it.
 #
 # shelves are the ones of a cabinet, each with its own surface. She looks at them to know
 # where to put an object away; among empty ones, the first of the list. Leave out those that
@@ -108,7 +109,8 @@ locations:
     room: kitchen
     class: container
     nav_poses:
-      - [0.9, 1.5, -1.5708]
+      - [0.9, 1.44, -1.5708]
+    surface: [0.9, 0.92, 0.40]
   - id: dishwasher # there is none: the plastic drawers next to the fridge stand for it
     display_name: dishwasher
     room: kitchen
@@ -306,7 +308,7 @@ objects:
     category: cleaning_supplies
     detector_phrase: white bleach bottle
     size_cm: [10.2, 6.8, 25.1]
-    weight_g: 1131
+    weight_g: 250  # empty, as in Gazebo
 
 # Popular English names that Listen expects in an order. The real list comes with
 # the rulebook of the year.

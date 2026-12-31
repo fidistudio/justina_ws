@@ -22,7 +22,7 @@ biorobotics_lab:
 
   # The Pick and Place test (rulebook 5.2), without the breakfast and the dishwasher tab.
   pick_and_place:
-    # The dining table after a meal: tableware, cutlery, trash and two more.
+    # The dining table after a meal: tableware, cutlery, trash (an empty bottle) and two more.
     - {name: apple, model: apple, x: 1.45, y: 0.48, z: 0.797}
     - {name: bleach, model: bleach, x: 1.62, y: 0.46, z: 0.877}
     - {name: mug, model: mug, x: 1.80, y: 0.50, z: 0.792}
@@ -36,5 +36,3 @@ biorobotics_lab:
     - {name: pantry_coke, model: hsr_coke, x: 2.80, y: -1.66, z: 1.143}
     - {name: cracker_box, model: cracker_box, x: 2.75, y: -1.68, z: 0.868, yaw: 1.5708}
     - {name: mustard, model: mustard, x: 3.15, y: -1.66, z: 0.857}
-    # Trash next to the bin.
-    - {name: floor_bleach, model: bleach, x: 0.60, y: 1.00, z: 0.127}

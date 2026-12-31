@@ -31,6 +31,7 @@ _MAX_SURFACES = 8
 _MAX_SLOPE = 0.09  # about 5 degrees: what the pose of the camera may be off
 _COMFORT = 0.05  # metres of extra room worth looking for
 _CROWDED_COST = 4.0  # metres of travel that a metre without that room costs
+_MIN_DEPTH = 0.10  # metres from the rim to the bottom of a container
 _BACK_STEP = 0.05  # metres of height; each step of a back needs some points
 _MIN_BACK_POINTS = 20
 _TILE = np.ones((3, 3), np.uint8)
@@ -132,11 +133,27 @@ def _distance(cells: np.ndarray) -> np.ndarray:
     return _CELL * cv2.distanceTransform(cells, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
 
 
-class FreeArea:
-    """The free part of one surface, as a grid seen from above."""
+def _mouths(rim: np.ndarray, deep: np.ndarray) -> np.ndarray:
+    """
+    Return the cells inside a closed rim through which something deep was seen.
 
-    def __init__(self, cloud: Cloud, plane: Plane, clear_height: float) -> None:
-        """Take as free only what the camera saw empty up to ``clear_height`` metres."""
+    What an object hides on a table is also a hole in it, but nothing is seen there.
+    """
+    _, labels = cv2.connectedComponents(1 - rim, connectivity=4)
+    inside = np.setdiff1d(labels[(deep > 0) & (rim == 0)], labels[0, 0])  # the corner is outside
+    return np.isin(labels, inside).astype(np.uint8)
+
+
+class FreeArea:
+    """The free part of one surface, or of the mouth of a container, seen from above."""
+
+    def __init__(self, cloud: Cloud, plane: Plane, clear_height: float,
+                 is_container: bool = False) -> None:
+        """
+        Take as free only what the camera saw empty up to ``clear_height`` metres.
+
+        With ``is_container`` the plane is the rim, and what is free is inside it.
+        """
         x, y, z = cloud.points.T
         above = z - plane.height(x, y)
         is_surface = np.abs(above) < _FLAT
@@ -154,6 +171,8 @@ class FreeArea:
         seen = self._mark(shape, is_surface)
         # Far away, the rows of the image are farther apart than the cells.
         seen = cv2.morphologyEx(seen, cv2.MORPH_CLOSE, _TILE)
+        if is_container:
+            seen = _mouths(seen, self._mark(shape, above < -_MIN_DEPTH))
         is_taken = (above >= _FLAT) | (cloud.is_object & is_surface)
         taken = self._mark(shape, is_taken & (above < clear_height))
         free = seen & ~taken & 1

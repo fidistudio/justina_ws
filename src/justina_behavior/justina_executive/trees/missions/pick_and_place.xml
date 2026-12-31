@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <!--
-  Pick and Place (rulebook 5.2), without the picking for now: she looks at the dining table
-  and at the extra surface, says what each object is, looks at the cabinet and tells where
-  each object goes.
+  Pick and Place (rulebook 5.2), so far: she looks at the dining table and at the extra
+  surface, says what each object is, looks at the cabinet, tells where each object goes and
+  throws away the trash, which is what tidy_to sends to a container.
 
     ros2 launch justina_executive demo.launch.py scene:=pick_and_place \
         profile:=pick_and_place
@@ -14,8 +14,10 @@
   that fails does not stop the others.
 -->
 <root BTCPP_format="4" main_tree_to_execute="PickAndPlace">
+  <include path="../subtrees/leave_object.xml"/>
   <include path="../subtrees/survey_shelves.xml"/>
   <include path="../subtrees/survey_table.xml"/>
+  <include path="../subtrees/take_object.xml"/>
   <include path="../subtrees/wait_at_door.xml"/>
 
   <BehaviorTree ID="PickAndPlace">
@@ -42,6 +44,8 @@
           <SubTree ID="TellDestinations" objects="{on_counter}"/>
         </Sequence>
       </ForceSuccess>
+      <SubTree ID="ThrowTrash" objects="{on_table}"/>
+      <SubTree ID="ThrowTrash" objects="{on_counter}"/>
       <Say template_key="plan.done"/>
       <ReleaseSkill skill="detect_objects"/>
       <ReleaseSkill skill="say"/>
@@ -55,6 +59,24 @@
     </LoopObjects>
   </BehaviorTree>
 
+  <!-- Only the objects that go in a container. -->
+  <BehaviorTree ID="ThrowTrash">
+    <LoopObjects queue="{objects}" value="{object}">
+      <ForceSuccess>
+        <Sequence>
+          <ReadObject object="{object}" object_id="{id}"/>
+          <GetDestination object="{id}" location="{to}"/>
+          <ResolveLocation spoken="{to}" location_class="{class}"/>
+          <ScriptCondition code="class == 'container'"/>
+          <HasTime deadline="{@deadline}" seconds="120"/>
+          <SubTree ID="TakeObject" object="{id}" from="" arm_used="{arm_used}"
+                   object_id="{taken}"/>
+          <SubTree ID="LeaveObject" object="{taken}" to="{to}" arm_used="{arm_used}"/>
+        </Sequence>
+      </ForceSuccess>
+    </LoopObjects>
+  </BehaviorTree>
+
   <BehaviorTree ID="TellDestination">
     <Sequence>
       <ReadObject object="{object}" object_id="{id}"/>
@@ -63,7 +85,7 @@
         <Sequence>
           <GetDestination object="{id}" object_name="{name}" location="{to}"
                           location_name="{to_name}" similar="{similar}"/>
-          <!-- A shelf has a surface to look at; the trash bin does not. -->
+          <!-- Not every place has a surface to look at. -->
           <ResolveLocation spoken="{to}" surface="{shelf}"/>
           <Gaze mode="look_at_point" point="{shelf}"/>
         </Sequence>

@@ -35,10 +35,11 @@ using PerceivePlacement = justina_interfaces::action::PerceivePlacement;
 using Arm = justina_interfaces::msg::Arm;
 using Pose = geometry_msgs::msg::PoseStamped;
 
-constexpr std::array<std::pair<std::string_view, std::uint8_t>, 3> kModes{{
+constexpr std::array<std::pair<std::string_view, std::uint8_t>, 4> kModes{{
   {"free_space", PerceivePlacement::Goal::FREE_SPACE},
   {"next_to_category", PerceivePlacement::Goal::NEXT_TO_CATEGORY},
   {"free_seat", PerceivePlacement::Goal::FREE_SEAT},
+  {"into_container", PerceivePlacement::Goal::INTO_CONTAINER},
 }};
 
 }  // namespace
@@ -62,7 +63,8 @@ PerceivePlacementAction::PerceivePlacementAction(
 BT::PortsList PerceivePlacementAction::providedPorts()
 {
   return providedBasicPorts({
-      BT::InputPort<std::string>("mode", "free_space", "free_space, next_to_category or free_seat"),
+      BT::InputPort<std::string>(
+        "mode", "free_space", "free_space, next_to_category, free_seat or into_container"),
       BT::InputPort<std::string>("category", "", "next_to_category: such as drinks"),
       BT::InputPort<std::string>("location", "", "floor_here = the floor; empty = any surface"),
       BT::InputPort<std::vector<double>>(

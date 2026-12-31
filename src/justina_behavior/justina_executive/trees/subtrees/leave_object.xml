@@ -1,6 +1,7 @@
 <?xml version="1.0"?>
 <!--
-  Takes what a gripper holds to a table, leaves it there and says so:
+  Takes what a gripper holds to a table, leaves it there and says so. If the place is a
+  container, such as the trash bin, she drops it inside:
 
     <include path="../subtrees/leave_object.xml"/>
     ...
@@ -18,8 +19,12 @@
   <BehaviorTree ID="LeaveObject">
     <Sequence _post="@is_handling := false">
       <SubTree ID="ResolveTable" spoken="{to}" pose="{place}" surface="{surface}"
-               display_name="{to_name}"/>
-      <Script code="goto_slots := 'location=' .. to_name;
+               display_name="{to_name}" class="{class}"/>
+      <Script code="is_container := class == 'container';
+                    mode := is_container ? 'into_container' : 'free_space';
+                    reach := is_container ? 0.52 : 0.59;
+                    placed_key := is_container ? 'object.put_in' : 'object.placed';
+                    goto_slots := 'location=' .. to_name;
                     placed_slots := 'object=' .. object .. ';location=' .. to_name"/>
       <PrepareSkill skill="say" state="active"/>
       <Fallback>
@@ -30,14 +35,15 @@
             <SubTree ID="CarryTo" goal="{place}"/>
           </Parallel>
           <Script code="@is_handling := true"/>
-          <SubTree ID="PutDown" place="{place}" surface="{surface}" arm_used="{arm_used}"/>
+          <SubTree ID="PutDown" place="{place}" surface="{surface}" mode="{mode}" reach="{reach}"
+                   arm_used="{arm_used}"/>
         </Sequence>
         <ForceFailure>
           <Say template_key="object.not_placed" slots="{placed_slots}"/>
         </ForceFailure>
       </Fallback>
       <UpdateObject object="{object}" state="at_location" owner="{to}"/>
-      <Say template_key="object.placed" slots="{placed_slots}"/>
+      <Say template_key="{placed_key}" slots="{placed_slots}"/>
       <ReleaseSkill skill="perceive_placement"/>
       <ReleaseSkill skill="say"/>
     </Sequence>

@@ -30,6 +30,7 @@ namespace
 {
 
 constexpr std::string_view kDrinksCategory{"drinks"};
+constexpr std::string_view kContainer{"container"};  // a class of the arena
 
 bool matches(const Entity & entity, const std::string & spoken)
 {
@@ -100,12 +101,21 @@ Resolution resolution(
   const Entity & entity, std::vector<Pose2D> navPoses = {},
   std::optional<Point3D> surface = std::nullopt)
 {
-  return {entity.id, entity.displayName, std::move(navPoses), surface, {}};
+  return {entity.id, entity.displayName, std::move(navPoses), surface, {}, {}};
 }
 
 Resolution resolution(const Location & location)
 {
-  return resolution(location, location.navPoses, location.surface);
+  auto found = resolution(location, location.navPoses, location.surface);
+  found.locationClass = location.locationClass;
+  return found;
+}
+
+/// Whether she goes there to look for an object. Shelves are looked at with their
+/// cabinet, and what is in the trash stays there.
+[[nodiscard]] bool isTable(const Location & location)
+{
+  return location.surface && location.partOfId.empty() && location.locationClass != kContainer;
 }
 
 }  // namespace
@@ -259,8 +269,7 @@ std::optional<std::vector<std::string>> WorldStateService::searchPlan(
       const auto location = std::ranges::find(m_arena.locations, id, &Location::id);
       const bool isInRoom =
         onlyRoom == nullptr || isInside(m_arena.rooms, location->roomId, *onlyRoom);
-      const bool isReachable = location->surface && location->partOfId.empty();
-      const bool isUseful = isInRoom && (!needsSurface || isReachable);
+      const bool isUseful = isInRoom && (!needsSurface || isTable(*location));
       if (isUseful && !contains(places, id)) {
         places.push_back(id);
       }
@@ -274,7 +283,7 @@ std::optional<std::vector<std::string>> WorldStateService::searchPlan(
   std::ranges::for_each((hasOwnPlaces ? object : category)->usualLocationIds, add);
   if (onlyRoom != nullptr) {  // somebody said that it is there
     for (const auto & location : m_arena.locations) {
-      if (location.surface && location.partOfId.empty()) {
+      if (isTable(location)) {
         add(location.id);
       }
     }
