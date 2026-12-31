@@ -71,6 +71,15 @@ place.not_found:
   - "Sorry, I do not see any room here."
   - "I looked, but nothing else fits here."
 
+tidy.place:
+  - "The {object} should go to the {location}."
+
+tidy.similar:
+  - "The {object} should go to the {location}, next to the {similar}."
+
+tidy.unknown:
+  - "I do not know where the {object} goes."
+
 person.found:
   - "I can see you. I will keep looking at you."
   - "There you are. I am looking at you."

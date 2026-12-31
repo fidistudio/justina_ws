@@ -139,6 +139,9 @@ def generate_launch_description():
             'world', default_value='biorobotics_lab',
             description='Gazebo world, with hardware:=gazebo'),
         DeclareLaunchArgument(
+            'scene', default_value='default',
+            description='Objects of the Gazebo world, with hardware:=gazebo'),
+        DeclareLaunchArgument(
             'venue', default_value='biorobotics_lab', description='Venue whose map to load'),
         DeclareLaunchArgument(
             'map', default_value=[str(MAPS_DIR), '/', venue, '/map.yaml'],
@@ -151,7 +154,7 @@ def generate_launch_description():
             'yaw', default_value='0.0', description='Start heading in the map [rad]'),
         # An include sees every launch argument of this file, so sim.launch.py
         # would take x, y and yaw (the start in the map) as its spawn pose.
-        # forwarding=False hands it only 'world'; it spawns from spawn.yaml.
+        # forwarding=False hands it only these two; it spawns from spawn.yaml.
         GroupAction(
             [
                 IncludeLaunchDescription(
@@ -161,7 +164,8 @@ def generate_launch_description():
                 ),
             ],
             forwarding=False,
-            launch_configurations={'world': LaunchConfiguration('world')},
+            launch_configurations={
+                name: LaunchConfiguration(name) for name in ('world', 'scene')},
             condition=IfCondition(EqualsSubstitution(hardware, 'gazebo')),
         ),
         IncludeLaunchDescription(

@@ -93,6 +93,26 @@ Hay tres preguntas distintas sobre un lugar, y cada una tiene su campo:
 \bottomrule
 \end{tabularx}
 
+Un mueble con repisas lleva además \cod{shelves}, de la que se llena primero a la última. Cada repisa tiene su propia
+\cod{surface}, y hereda lo demás del mueble:
+
+\begin{lstlisting}[language=yaml]
+  - id: pantry
+    display_name: pantry
+    room: bedroom
+    class: shelf
+    nav_poses:
+      - [2.95, -0.65, -1.5708]
+    shelves:
+      - id: pantry_middle
+        display_name: middle shelf of the pantry
+        surface: [2.95, -1.66, 0.76]
+\end{lstlisting}
+
+No pongas las repisas a las que no llega el brazo, las de menos de 45~cm. La alacena (\cod{pantry}), el bote
+(\cod{trash_bin}) y el lavavajillas (\cod{dishwasher}) de este archivo son para simular Pick and Place: en el
+laboratorio no existen.
+
 Puede haber varias \cod{nav_poses}, pero hoy los árboles usan sólo la primera. \cod{class} es informativo: nadie lo lee
 todavía.
 
@@ -104,6 +124,7 @@ categories:
     display_name: drinks
     aliases: [drink, beverage, beverages]
     usual_locations: [white_table]   # best place first
+    tidy_to: pantry                  # where they go when she tidies up
 
 objects:
   - id: coke
@@ -123,6 +144,9 @@ drink_names: [milk, green tea, ...] # drinks that are not objects
 reconoce qué objetos hay en la mesa y los compara con estos datos, no con lo que mide la cámara, que sólo ve el
 frente. Un objeto sin ellos nunca gana, así que mídelos todos con una regla y una báscula de cocina.
 
+\cod{tidy_to} es a dónde va cada categoría al recoger. La basura no es un caso especial: es la categoría con
+\cod{tidy_to: trash_bin}.
+
 Un objeto usa los \cod{usual_locations} de su categoría, salvo que tenga los suyos. \cod{person_names} son los nombres
 que Listen espera oír, no personas que ya conozca. \cod{guest_names} y \cod{drink_names} son los nombres y las bebidas
 que además puede decir un invitado en HRI. Van aparte porque Justina no puede tomar esas bebidas, y porque entre más
@@ -140,6 +164,7 @@ nombres haya en \cod{person_names}, peor entiende las órdenes de GPSR.
 \cod{/knowledge/resolve} & De un nombre o alias, el identificador, dónde pararse y su superficie \\
 \cod{/knowledge/get_vocabulary} & Todos los nombres de un tipo, para Listen e Interpret \\
 \cod{/knowledge/search_plan} & Dónde buscar un objeto, el mejor lugar primero \\
+\cod{/knowledge/get_destination} & A dónde va un objeto al recoger, y qué hay ya ahí parecido \\
 \cod{/knowledge/update_object} & Anota dónde está un objeto, quién lo tiene, o que ya no está ahí \\
 \cod{/knowledge/query_objects} & Lo que recuerda de los objetos \\
 \cod{/knowledge/compare_objects} & De varios objetos, cuál es el más grande, pequeño, delgado, pesado o ligero \\
@@ -203,6 +228,21 @@ si ahí vio el objeto o si está en \cod{usual_locations}.
 Es una pista, no una certeza. Por eso, si no la encuentra, lo olvida y sigue con el siguiente lugar. Recuerda un
 solo lugar por objeto, así que dos cocas cuentan como una.
 
+\subsection{Cómo decide dónde guardar}
+\label{sec:guardar}
+
+\cod{get_destination} ve a dónde manda \cod{tidy_to} a la categoría del objeto. Si es un mueble con repisas, escoge una:
+
+\begin{enumerate}
+  \item La repisa donde vio más objetos de su categoría.
+  \item Si no vio ninguno, la primera vacía de la lista. Así lo pide el reglamento: lo que no se parece a nada va en una parte
+    vacía.
+  \item Si no queda ninguna vacía, contesta que no sabe.
+\end{enumerate}
+
+Por eso primero hay que mirar el mueble: sin haberlo visto, todas las repisas le parecen vacías. Eso lo hace el
+subárbol \cod{SurveyShelves}.
+
 \section{Cómo le muevo}
 
 \subsection{Agregar un lugar}
@@ -259,7 +299,8 @@ Interpret ya conocen el nombre.
   \item Exporta el detector otra vez. Sus clases quedan fijas al exportarlo, así que \textbf{un objeto nuevo no se
     puede ver hasta entonces}. Los comandos están en el README, en \emph{DetectObjects}.
   \item Para probar en Gazebo, pon el objeto en
-    \archivo{src/justina_simulation/justina_gazebo/config/objects.yaml}.
+    \archivo{src/justina_simulation/justina_gazebo/config/objects.yaml}, en la escena \cod{default} o en la
+    que uses con \cod{scene:=}. Si es del catálogo YCB, \cod{import_ycb.py} te hace el modelo.
 \end{enumerate}
 
 Si se te olvida el segundo paso, DetectObjects avisa en el log qué objetos le faltan.
@@ -296,6 +337,8 @@ después de \cod{cannot load the arena:}. Es a propósito: es mejor enterarse al
 \endfoot
 \cod{location 'x' is in unknown room 'y'} & Escribiste mal el cuarto, o no existe \\
 \cod{'x' is usually in unknown location 'y'} & Lo mismo, en \cod{usual_locations} \\
+\cod{'x' goes to unknown location 'y'} & Lo mismo, en \cod{tidy_to} \\
+\cod{shelf 'x' has no surface} & A una repisa le falta su altura \\
 \cod{object 'x' has unknown category 'y'} & Falta la categoría \\
 \cod{location 'x' has no nav_poses} & Falta dónde pararse \\
 \cod{room 'x' cannot be part of 'y'} & El cuarto no existe, o ya es parte de otro: sólo hay un nivel \\

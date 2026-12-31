@@ -16,6 +16,7 @@
 #include "justina_bt_nodes/resolve_location.hpp"
 
 #include <string>
+#include <vector>
 
 #include "geometry_msgs/msg/point_stamped.hpp"
 
@@ -37,6 +38,7 @@ BT::PortsList ResolveLocation::providedPorts()
       BT::OutputPort<geometry_msgs::msg::PointStamped>("surface", "On top of the furniture"),
       BT::OutputPort<std::string>("entity_id", "Knowledge id of the place"),
       BT::OutputPort<std::string>("display_name", "Name the robot says, e.g. white table"),
+      BT::OutputPort<std::vector<std::string>>("shelves", "Ids of its shelves, if a cabinet"),
   });
 }
 
@@ -76,6 +78,7 @@ BT::NodeStatus ResolveLocation::onResponseReceived(const Response::SharedPtr & r
   setOutput("pose", response->nav_poses.front());
   setOutput("entity_id", response->entity_id);
   setOutput("display_name", response->display_name);
+  setOutput("shelves", response->shelf_ids);
   return BT::NodeStatus::SUCCESS;
 }
 

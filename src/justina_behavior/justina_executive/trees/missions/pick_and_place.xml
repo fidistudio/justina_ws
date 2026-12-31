@@ -1,0 +1,78 @@
+<?xml version="1.0"?>
+<!--
+  Pick and Place (rulebook 5.2), without the picking for now: she looks at the dining table
+  and at the extra surface, says what each object is, looks at the cabinet and tells where
+  each object goes.
+
+    ros2 launch justina_executive demo.launch.py scene:=pick_and_place \
+        profile:=pick_and_place
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: pick_and_place}"
+
+  The places are ids of the arena, and tidy_to there says where each category goes. The
+  test has 7 minutes: she does not start a step that does not fit in what is left, and one
+  that fails does not stop the others.
+-->
+<root BTCPP_format="4" main_tree_to_execute="PickAndPlace">
+  <include path="../subtrees/survey_shelves.xml"/>
+  <include path="../subtrees/survey_table.xml"/>
+  <include path="../subtrees/wait_at_door.xml"/>
+
+  <BehaviorTree ID="PickAndPlace">
+    <Sequence>
+      <PrepareSkill skill="say" state="active"/>
+      <UnsetBlackboard key="on_table"/>
+      <UnsetBlackboard key="on_counter"/>
+      <SubTree ID="WaitAtDoor"/>
+      <StartClock minutes="7" deadline="{@deadline}"/>
+      <ForceSuccess>
+        <SubTree ID="SurveyTable" location="dining_table" objects="{on_table}"/>
+      </ForceSuccess>
+      <ForceSuccess>
+        <Sequence>
+          <HasTime deadline="{@deadline}" seconds="60"/>
+          <SubTree ID="SurveyTable" location="work_desk" objects="{on_counter}"/>
+        </Sequence>
+      </ForceSuccess>
+      <ForceSuccess>
+        <Sequence>
+          <HasTime deadline="{@deadline}" seconds="60"/>
+          <SubTree ID="SurveyShelves" location="pantry"/>
+          <SubTree ID="TellDestinations" objects="{on_table}"/>
+          <SubTree ID="TellDestinations" objects="{on_counter}"/>
+        </Sequence>
+      </ForceSuccess>
+      <Say template_key="plan.done"/>
+      <ReleaseSkill skill="detect_objects"/>
+      <ReleaseSkill skill="say"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- objects is empty if she did not get to that table. -->
+  <BehaviorTree ID="TellDestinations">
+    <LoopObjects queue="{objects}" value="{object}">
+      <SubTree ID="TellDestination" object="{object}"/>
+    </LoopObjects>
+  </BehaviorTree>
+
+  <BehaviorTree ID="TellDestination">
+    <Sequence>
+      <ReadObject object="{object}" object_id="{id}"/>
+      <Script code="to_name := ''; similar := ''"/>
+      <ForceSuccess>
+        <Sequence>
+          <GetDestination object="{id}" object_name="{name}" location="{to}"
+                          location_name="{to_name}" similar="{similar}"/>
+          <!-- A shelf has a surface to look at; the trash bin does not. -->
+          <ResolveLocation spoken="{to}" surface="{shelf}"/>
+          <Gaze mode="look_at_point" point="{shelf}"/>
+        </Sequence>
+      </ForceSuccess>
+      <Script code="slots := 'object=' .. name .. ';location=' .. to_name ..
+                             ';similar=' .. similar"/>
+      <Say _skipIf="to_name != ''" template_key="tidy.unknown" slots="{slots}"/>
+      <Say _skipIf="to_name == '' || similar != ''" template_key="tidy.place" slots="{slots}"/>
+      <Say _skipIf="similar == ''" template_key="tidy.similar" slots="{slots}"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

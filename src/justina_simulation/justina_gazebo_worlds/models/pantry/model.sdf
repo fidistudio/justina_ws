@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!-- A cabinet without doors, with 30 cm between shelves (tops at 0.12, 0.44, 0.76 and 1.08 m). The front is +y, the origin is on the floor. -->
+<sdf version="1.9">
+  <model name="pantry">
+    <static>true</static>
+    <link name="link">
+    <visual name="left"><pose>0.39 0 0.7 0 0 0</pose><geometry><box><size>0.02 0.34 1.4</size></box></geometry><material><ambient>0.8 0.7 0.55 1</ambient><diffuse>0.8 0.7 0.55 1</diffuse></material></visual>
+    <collision name="left_collision"><pose>0.39 0 0.7 0 0 0</pose><geometry><box><size>0.02 0.34 1.4</size></box></geometry></collision>
+    <visual name="right"><pose>-0.39 0 0.7 0 0 0</pose><geometry><box><size>0.02 0.34 1.4</size></box></geometry><material><ambient>0.8 0.7 0.55 1</ambient><diffuse>0.8 0.7 0.55 1</diffuse></material></visual>
+    <collision name="right_collision"><pose>-0.39 0 0.7 0 0 0</pose><geometry><box><size>0.02 0.34 1.4</size></box></geometry></collision>
+    <visual name="back"><pose>0 -0.165 0.7 0 0 0</pose><geometry><box><size>0.76 0.01 1.4</size></box></geometry><material><ambient>0.45 0.35 0.25 1</ambient><diffuse>0.45 0.35 0.25 1</diffuse></material></visual>
+    <collision name="back_collision"><pose>0 -0.165 0.7 0 0 0</pose><geometry><box><size>0.76 0.01 1.4</size></box></geometry></collision>
+    <visual name="shelf_1"><pose>0 0.005 0.11 0 0 0</pose><geometry><box><size>0.76 0.33 0.02</size></box></geometry><material><ambient>0.8 0.7 0.55 1</ambient><diffuse>0.8 0.7 0.55 1</diffuse></material></visual>
+    <collision name="shelf_1_collision"><pose>0 0.005 0.11 0 0 0</pose><geometry><box><size>0.76 0.33 0.02</size></box></geometry></collision>
+    <visual name="shelf_2"><pose>0 0.005 0.43 0 0 0</pose><geometry><box><size>0.76 0.33 0.02</size></box></geometry><material><ambient>0.8 0.7 0.55 1</ambient><diffuse>0.8 0.7 0.55 1</diffuse></material></visual>
+    <collision name="shelf_2_collision"><pose>0 0.005 0.43 0 0 0</pose><geometry><box><size>0.76 0.33 0.02</size></box></geometry></collision>
+    <visual name="shelf_3"><pose>0 0.005 0.75 0 0 0</pose><geometry><box><size>0.76 0.33 0.02</size></box></geometry><material><ambient>0.8 0.7 0.55 1</ambient><diffuse>0.8 0.7 0.55 1</diffuse></material></visual>
+    <collision name="shelf_3_collision"><pose>0 0.005 0.75 0 0 0</pose><geometry><box><size>0.76 0.33 0.02</size></box></geometry></collision>
+    <visual name="shelf_4"><pose>0 0.005 1.07 0 0 0</pose><geometry><box><size>0.76 0.33 0.02</size></box></geometry><material><ambient>0.8 0.7 0.55 1</ambient><diffuse>0.8 0.7 0.55 1</diffuse></material></visual>
+    <collision name="shelf_4_collision"><pose>0 0.005 1.07 0 0 0</pose><geometry><box><size>0.76 0.33 0.02</size></box></geometry></collision>
+    <visual name="top"><pose>0 0.005 1.39 0 0 0</pose><geometry><box><size>0.76 0.33 0.02</size></box></geometry><material><ambient>0.8 0.7 0.55 1</ambient><diffuse>0.8 0.7 0.55 1</diffuse></material></visual>
+    <collision name="top_collision"><pose>0 0.005 1.39 0 0 0</pose><geometry><box><size>0.76 0.33 0.02</size></box></geometry></collision>
+    </link>
+  </model>
+</sdf>

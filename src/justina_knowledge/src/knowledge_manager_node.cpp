@@ -150,6 +150,10 @@ KnowledgeManagerNode::CallbackReturn KnowledgeManagerNode::on_activate(
     "~/compare_objects", [this](
       const std::shared_ptr<CompareObjects::Request> request,
       std::shared_ptr<CompareObjects::Response> response) {onCompareObjects(request, response);});
+  m_getDestinationService = create_service<GetDestination>(
+    "~/get_destination", [this](
+      const std::shared_ptr<GetDestination::Request> request,
+      std::shared_ptr<GetDestination::Response> response) {onGetDestination(request, response);});
   m_queryObjectsService = create_service<QueryObjects>(
     "~/query_objects", [this](
       const std::shared_ptr<QueryObjects::Request> request,
@@ -230,6 +234,7 @@ void KnowledgeManagerNode::closeServices()
   m_updateObjectService.reset();
   m_queryObjectsService.reset();
   m_compareObjectsService.reset();
+  m_getDestinationService.reset();
   m_rememberService.reset();
   m_matchService.reset();
   m_forgetService.reset();
@@ -260,6 +265,7 @@ void KnowledgeManagerNode::onResolve(
   response->code = Resolve::Response::OK;
   response->entity_id = found->entityId;
   response->display_name = found->displayName;
+  response->shelf_ids = found->shelfIds;
   for (const auto & pose : found->navPoses) {
     response->nav_poses.push_back(toPoseStamped(pose, m_world->frameId()));
   }
@@ -349,6 +355,26 @@ void KnowledgeManagerNode::onQueryObjects(
     sighting.owner_id = seen.ownerId;
     sighting.stamp = rclcpp::Time{seen.stamp.count()};
   }
+}
+
+void KnowledgeManagerNode::onGetDestination(
+  const std::shared_ptr<GetDestination::Request> request,
+  std::shared_ptr<GetDestination::Response> response) const
+{
+  const auto object = m_world->resolve(Kind::Objects, request->object);
+  const auto destination = m_world->destinationOf(request->object);
+  if (object) {
+    response->object_name = object->displayName;
+  }
+  if (!destination) {
+    RCLCPP_WARN(get_logger(), "get_destination: no place for '%s'", request->object.c_str());
+    response->code = GetDestination::Response::NOT_FOUND;
+    return;
+  }
+  response->code = GetDestination::Response::OK;
+  response->location_id = destination->place.entityId;
+  response->location_name = destination->place.displayName;
+  response->similar_name = destination->similarName;
 }
 
 void KnowledgeManagerNode::onCompareObjects(

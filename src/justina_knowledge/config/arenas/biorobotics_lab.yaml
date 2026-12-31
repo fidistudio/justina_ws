@@ -10,6 +10,10 @@
 # leaves objects: less than 35 cm from the edge, in front of the nav_pose. A
 # place without it is only a place to go.
 #
+# shelves are the ones of a cabinet, each with its own surface. She looks at them to know
+# where to put an object away; among empty ones, the first of the list. Leave out those that
+# the arm does not reach (below 0.45 m).
+#
 # The lab is one open room. To rehearse the tests of RoboCup@Home it plays a home
 # with the four rooms that the rulebook asks for (3.2.1), and its furniture the
 # one of a home; the comment of each piece says which one it is:
@@ -76,11 +80,41 @@ locations:
     surface: [2.05, 0.5, 0.75]
   - id: cabinet # the long shelf next to the fridge
     display_name: cabinet
-    aliases: [kitchen cabinet, pantry, cupboard]
+    aliases: [kitchen cabinet, cupboard]
     room: kitchen
     class: shelf
     nav_poses:
       - [2.24, 1.6, 1.5708]
+  - id: pantry # a cabinet without doors; for now it is only in Gazebo
+    display_name: pantry
+    aliases: [food cabinet]
+    room: bedroom
+    class: shelf
+    nav_poses:
+      - [2.95, -0.65, -1.5708]
+    shelves:
+      - id: pantry_middle
+        display_name: middle shelf of the pantry
+        surface: [2.95, -1.66, 0.76]
+      - id: pantry_low
+        display_name: low shelf of the pantry
+        surface: [2.95, -1.66, 0.44]
+      - id: pantry_top
+        display_name: top shelf of the pantry
+        surface: [2.95, -1.66, 1.08]
+  - id: trash_bin # only in Gazebo, too
+    display_name: trash bin
+    aliases: [trash can, garbage bin, bin]
+    room: kitchen
+    class: container
+    nav_poses:
+      - [0.9, 1.5, -1.5708]
+  - id: dishwasher # there is none: the plastic drawers next to the fridge stand for it
+    display_name: dishwasher
+    room: kitchen
+    class: appliance
+    nav_poses:
+      - [3.8, 1.5, 0.6]
   - id: coffee_table # the table in the middle, on the side of the door
     display_name: coffee table
     aliases: [living room table]
@@ -160,15 +194,40 @@ locations:
 
 # usual_locations says where the objects of a category usually are (the
 # referees announce it), best place first. An object may have its own.
+#
+# tidy_to says where they go when she tidies up. In a cabinet, next to the objects of the
+# same category. The trash is the category that goes to the trash bin.
 categories:
   - id: drinks
     display_name: drinks
     aliases: [drink, beverage, beverages]
     usual_locations: [white_table]
+    tidy_to: pantry
   - id: snacks
     display_name: snacks
     aliases: [snack]
     usual_locations: [white_table]
+    tidy_to: pantry
+  - id: food
+    display_name: food
+    tidy_to: pantry
+  - id: fruits
+    display_name: fruits
+    aliases: [fruit]
+    usual_locations: [white_table]
+    tidy_to: pantry
+  - id: tableware
+    display_name: tableware
+    aliases: [dishes, dish]
+    tidy_to: dishwasher
+  - id: cutlery
+    display_name: cutlery
+    aliases: [silverware]
+    tidy_to: dishwasher
+  - id: cleaning_supplies
+    display_name: cleaning supplies
+    aliases: [cleaning supply]
+    tidy_to: trash_bin
 
 # detector_phrase is what justina_vision/tools/export_detector.py asks the
 # object detector to look for: describe how the object looks, not its brand.
@@ -182,7 +241,7 @@ objects:
     display_name: coke
     aliases: [coca cola, cola]
     category: drinks
-    detector_phrase: red soda can
+    detector_phrase: small red drink can
     size_cm: [6.6, 6.6, 12.3]
     weight_g: 370
   - id: water
@@ -196,9 +255,58 @@ objects:
     display_name: chips
     aliases: [crisps, pringles]
     category: snacks
-    detector_phrase: pringles can
+    detector_phrase: bright yellow tube
     size_cm: [7.5, 7.5, 25.0]
     weight_g: 205
+  - id: crackers
+    display_name: crackers
+    aliases: [cracker box, box of crackers]
+    category: snacks
+    detector_phrase: red cracker box
+    size_cm: [16.4, 7.2, 21.3]
+    weight_g: 411
+  - id: sugar
+    display_name: sugar
+    aliases: [sugar box, box of sugar]
+    category: food
+    detector_phrase: white and yellow box
+    size_cm: [9.3, 4.5, 17.6]
+    weight_g: 514
+  - id: mustard
+    display_name: mustard
+    aliases: [mustard bottle]
+    category: food
+    detector_phrase: yellow mustard bottle
+    size_cm: [9.7, 6.7, 19.1]
+    weight_g: 603
+  - id: apple
+    display_name: apple
+    category: fruits
+    size_cm: [9.0, 9.0, 9.0]
+    weight_g: 180
+  - id: mug
+    display_name: mug
+    aliases: [cup]
+    category: tableware
+    size_cm: [11.7, 9.3, 8.1]
+    weight_g: 118
+  - id: plate
+    display_name: plate
+    aliases: [dish]
+    category: tableware
+    size_cm: [26.0, 26.0, 2.7]
+    weight_g: 279
+  - id: fork
+    display_name: fork
+    category: cutlery
+    size_cm: [19.8, 2.7, 1.6]
+    weight_g: 34
+  - id: bleach
+    display_name: bleach
+    category: cleaning_supplies
+    detector_phrase: white bleach bottle
+    size_cm: [10.2, 6.8, 25.1]
+    weight_g: 1131
 
 # Popular English names that Listen expects in an order. The real list comes with
 # the rulebook of the year.

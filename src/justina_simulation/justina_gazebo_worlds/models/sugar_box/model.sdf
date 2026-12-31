@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <model name="sugar_box">
+    <link name="link">
+      <inertial>
+        <mass>0.514</mass>
+        <inertia>
+          <ixx>1.707e-03</ixx><iyy>1.432e-03</iyy><izz>4.847e-04</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <visual name="visual">
+        <geometry><mesh><uri>model://sugar_box/meshes/sugar_box.obj</uri></mesh></geometry>
+      </visual>
+      <collision name="collision">
+        <geometry><box><size>0.0495 0.0942 0.1760</size></box></geometry>
+      </collision>
+    </link>
+  </model>
+</sdf>

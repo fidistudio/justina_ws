@@ -22,6 +22,7 @@
 
 #include "justina_interfaces/msg/knowledge_changed.hpp"
 #include "justina_interfaces/srv/compare_objects.hpp"
+#include "justina_interfaces/srv/get_destination.hpp"
 #include "justina_interfaces/srv/get_vocabulary.hpp"
 #include "justina_interfaces/srv/match_person.hpp"
 #include "justina_interfaces/srv/query_objects.hpp"
@@ -64,6 +65,7 @@ public:
 
 private:
   using CompareObjects = justina_interfaces::srv::CompareObjects;
+  using GetDestination = justina_interfaces::srv::GetDestination;
   using Resolve = justina_interfaces::srv::Resolve;
   using GetVocabulary = justina_interfaces::srv::GetVocabulary;
   using SearchPlan = justina_interfaces::srv::SearchPlan;
@@ -89,6 +91,9 @@ private:
   void onQueryObjects(
     const std::shared_ptr<QueryObjects::Request> request,
     std::shared_ptr<QueryObjects::Response> response) const;
+  void onGetDestination(
+    const std::shared_ptr<GetDestination::Request> request,
+    std::shared_ptr<GetDestination::Response> response) const;
   void onCompareObjects(
     const std::shared_ptr<CompareObjects::Request> request,
     std::shared_ptr<CompareObjects::Response> response) const;
@@ -113,6 +118,7 @@ private:
   rclcpp::Service<UpdateObject>::SharedPtr m_updateObjectService;
   rclcpp::Service<QueryObjects>::SharedPtr m_queryObjectsService;
   rclcpp::Service<CompareObjects>::SharedPtr m_compareObjectsService;
+  rclcpp::Service<GetDestination>::SharedPtr m_getDestinationService;
   rclcpp::Service<RememberPerson>::SharedPtr m_rememberService;
   rclcpp::Service<MatchPerson>::SharedPtr m_matchService;
   rclcpp::Service<Trigger>::SharedPtr m_forgetService;

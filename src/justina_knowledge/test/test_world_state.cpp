@@ -77,6 +77,13 @@ TEST(LoadArena, RejectsAnUnknownUsualLocation)
     std::runtime_error);
 }
 
+TEST(LoadArena, RejectsACategoryThatGoesNowhere)
+{
+  EXPECT_THROW(
+    static_cast<void>(jk::loadArena(std::filesystem::path{TEST_DIR} / "nowhere_to_tidy.yaml")),
+    std::runtime_error);
+}
+
 TEST(WorldStateService, ResolvesALocationByAlias)
 {
   const auto world = labWorld();
@@ -162,7 +169,7 @@ TEST(WorldStateService, DrinksAreTheObjectsOfTheDrinksCategory)
   ASSERT_GE(drinks.size(), 2u);
   EXPECT_EQ(drinks[0].id, "coke");
   EXPECT_EQ(drinks[0].categoryId, "drinks");
-  EXPECT_EQ(world.vocabulary(jk::Kind::Objects).size(), 3u);
+  EXPECT_EQ(world.vocabulary(jk::Kind::Objects).size(), 11u);
   EXPECT_EQ(world.resolve(jk::Kind::Drinks, "coca cola")->entityId, "coke");
   EXPECT_FALSE(world.resolve(jk::Kind::Drinks, "chips"));
 }
@@ -294,6 +301,64 @@ TEST_F(ObjectMemory, RejectsUnknownNames)
   EXPECT_EQ(update("coke", AtLocation, "kitchen"), jk::UpdateResult::UnknownLocation);
   EXPECT_EQ(update("coke", Unknown, ""), jk::UpdateResult::UnknownLocation);
   EXPECT_TRUE(m_world.sightings("", "").empty());
+}
+
+// In biorobotics_lab the shelves of the pantry are middle, low and top.
+class TidyUp : public ObjectMemory
+{
+protected:
+  /// Location and what is similar there; empty if the object goes nowhere.
+  [[nodiscard]] std::pair<std::string, std::string> destinationOf(const std::string & object)
+  {
+    const auto destination = m_world.destinationOf(object);
+    return destination ?
+           std::pair{destination->place.entityId, destination->similarName} :
+           std::pair<std::string, std::string>{};
+  }
+};
+
+using Destination = std::pair<std::string, std::string>;
+
+TEST_F(TidyUp, WhatDoesNotGoInACabinetHasOnePlace)
+{
+  EXPECT_EQ(destinationOf("the bleach"), Destination("trash_bin", ""));
+  EXPECT_EQ(destinationOf("mug"), Destination("dishwasher", ""));
+  EXPECT_EQ(destinationOf("banana"), Destination());
+}
+
+TEST_F(TidyUp, SimilarObjectsGoTogether)
+{
+  see("coke", "pantry_top");
+  see("mustard", "pantry_middle");
+  see("chips", "desk");
+  EXPECT_EQ(destinationOf("water"), Destination("pantry_top", "drinks"));
+  EXPECT_EQ(destinationOf("sugar"), Destination("pantry_middle", "food"));
+}
+
+TEST_F(TidyUp, WithoutSimilarObjectsItGoesToAnEmptyShelf)
+{
+  see("mustard", "pantry_middle");
+  EXPECT_EQ(destinationOf("apple"), Destination("pantry_low", ""));
+  see("coke", "pantry_low");
+  see("chips", "pantry_top");
+  EXPECT_EQ(destinationOf("apple"), Destination()) << "there is no empty one left";
+}
+
+TEST_F(TidyUp, TheShelvesBelongToTheirCabinet)
+{
+  EXPECT_EQ(
+    m_world.resolve(jk::Kind::Locations, "pantry")->shelfIds,
+    (Places{"pantry_middle", "pantry_low", "pantry_top"}));
+  EXPECT_TRUE(m_world.resolve(jk::Kind::Locations, "pantry_top")->shelfIds.empty());
+  for (const auto & location : m_world.vocabulary(jk::Kind::Locations)) {
+    EXPECT_NE(location.id, "pantry_top") << "nobody asks for a shelf";
+  }
+}
+
+TEST_F(TidyUp, SheDoesNotTakeAnObjectFromAShelfYet)
+{
+  see("coke", "pantry_top");
+  EXPECT_EQ(m_world.searchPlan("coke", "", true), Places{"white_table"});
 }
 
 TEST_F(ObjectMemory, ForgetsEverything)

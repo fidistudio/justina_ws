@@ -51,7 +51,7 @@ class SharedDetector(Node):
         self.declare_parameter('model', '')
         self.declare_parameter('device', 'auto')  # auto, cuda or cpu
         self.declare_parameter('min_score', 0.35)
-        self.declare_parameter('max_overlap', 0.6)
+        self.declare_parameter('max_overlap', 0.5)
         self._lock = threading.Lock()
         self._users = 0
         self._detector: Detector | None = None

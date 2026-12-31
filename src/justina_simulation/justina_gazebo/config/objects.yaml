@@ -1,14 +1,40 @@
 # Loose objects of each Gazebo world, for the Skills that see or grasp them.
 #
-# sim.launch.py spawns the entry of the world it opens; objects:=false leaves
-# them out. `model` is a folder of justina_gazebo_worlds/models whose origin
-# is the center of the object.
+# sim.launch.py spawns the furniture and one scene of the world it opens, the one of
+# scene:=...; objects:=false leaves them out. `model` is a folder of
+# justina_gazebo_worlds/models whose origin is the center of the object.
 #
-# x, y, z [m] in the world frame.
-
-# On the white table, whose top is at z = 0.745 and whose edge is at y = -1.88:
-# the arms only reach some 35 cm past the edge.
+# furniture is what the world does not have but the arena does (justina_knowledge): it is
+# in every scene, and before the objects, which would fall.
+#
+# x, y, z [m] and yaw [rad] in the world frame.
 biorobotics_lab:
-  - {name: coke, model: hsr_coke, x: -0.50, y: -2.03, z: 0.808}
-  - {name: chips, model: hsr_pringles, x: -0.75, y: -2.06, z: 0.858}
-  - {name: apple, model: apple, x: -0.95, y: -2.03, z: 0.791}
+  furniture:
+    - {name: pantry, model: pantry, x: 2.95, y: -1.70, z: 0.0}
+    - {name: trash_bin, model: trash_bin, x: 0.90, y: 0.92, z: 0.0}
+
+  # On the white table, whose top is at z = 0.745 and whose edge is at y = -1.88:
+  # the arms only reach some 35 cm past the edge.
+  default:
+    - {name: coke, model: hsr_coke, x: -0.50, y: -2.03, z: 0.808}
+    - {name: chips, model: hsr_pringles, x: -0.75, y: -2.06, z: 0.858}
+    - {name: apple, model: apple, x: -0.95, y: -2.03, z: 0.791}
+
+  # The Pick and Place test (rulebook 5.2), without the breakfast and the dishwasher tab.
+  pick_and_place:
+    # The dining table after a meal: tableware, cutlery, trash and two more.
+    - {name: apple, model: apple, x: 1.45, y: 0.48, z: 0.797}
+    - {name: bleach, model: bleach, x: 1.62, y: 0.46, z: 0.877}
+    - {name: mug, model: mug, x: 1.80, y: 0.50, z: 0.792}
+    - {name: plate, model: plate, x: 2.05, y: 0.46, z: 0.765}
+    - {name: fork, model: fork, x: 2.27, y: 0.47, z: 0.760, yaw: 1.5708}
+    - {name: coke, model: hsr_coke, x: 2.45, y: 0.50, z: 0.814}
+    # The extra surface: the work desk.
+    - {name: chips, model: hsr_pringles, x: 4.45, y: 0.12, z: 0.865}
+    - {name: sugar_box, model: sugar_box, x: 4.45, y: 0.42, z: 0.840, yaw: 1.5708}
+    # The pantry, by category. The shelf at 0.44 is empty.
+    - {name: pantry_coke, model: hsr_coke, x: 2.80, y: -1.66, z: 1.143}
+    - {name: cracker_box, model: cracker_box, x: 2.75, y: -1.68, z: 0.868, yaw: 1.5708}
+    - {name: mustard, model: mustard, x: 3.15, y: -1.66, z: 0.857}
+    # Trash next to the bin.
+    - {name: floor_bleach, model: bleach, x: 0.60, y: 1.00, z: 0.127}

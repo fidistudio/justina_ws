@@ -14,23 +14,34 @@
 
 #include <gtest/gtest.h>
 
+#include <string>
 #include <vector>
 
 #include "justina_bt_nodes/add_objects.hpp"
 
 using justina_bt_nodes::addNewObjects;
+using Detections = std::vector<justina_interfaces::msg::Detection>;
 
 namespace
 {
 
 /// Objects in a row on a table, at those x (m).
-[[nodiscard]] std::vector<geometry_msgs::msg::Point> at(const std::vector<double> & xs)
+[[nodiscard]] Detections at(
+  const std::vector<double> & xs, const std::string & type = "coke", double score = 0.5)
 {
-  std::vector<geometry_msgs::msg::Point> points;
+  Detections objects;
   for (const auto x : xs) {
-    points.emplace_back().x = x;
+    auto & object = objects.emplace_back().detection;
+    object.bbox.center.position.x = x;
+    object.results.emplace_back().hypothesis.class_id = type;
+    object.results.front().hypothesis.score = score;
   }
-  return points;
+  return objects;
+}
+
+[[nodiscard]] std::string typeOf(const Detections::value_type & object)
+{
+  return object.detection.results.front().hypothesis.class_id;
 }
 
 }  // namespace
@@ -44,9 +55,18 @@ TEST(AddNewObjects, CountsAnObjectOfTwoViewsOnce)
 
 TEST(AddNewObjects, TwoObjectsSideBySideAreTwo)
 {
-  std::vector<geometry_msgs::msg::Point> seen;
+  Detections seen;
   addNewObjects(seen, at({0.0, 0.07}));
   EXPECT_EQ(seen.size(), 2U);
   addNewObjects(seen, at({0.01, 0.08, 0.15}));
   EXPECT_EQ(seen.size(), 3U);
+}
+
+TEST(AddNewObjects, TheBestViewSaysWhatItIs)
+{
+  auto seen = at({0.0}, "water", 0.4);
+  addNewObjects(seen, at({0.02}, "coke", 0.8));
+  addNewObjects(seen, at({0.01}, "chips", 0.6));
+  ASSERT_EQ(seen.size(), 1U);
+  EXPECT_EQ(typeOf(seen.front()), "coke");
 }

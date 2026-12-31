@@ -74,9 +74,11 @@ Llénala en este orden, que es el de sus referencias:
 
 \begin{enumerate}
   \item \textbf{Cuartos}, con una \cod{search_pose} desde donde se vea casi todo.
-  \item \textbf{Lugares}: nombre, alias, cuarto, \cod{nav_poses}, y \cod{surface} si ahí se toman o dejan cosas. Conserva
+  \item \textbf{Lugares}: nombre, alias, cuarto, \cod{nav_poses}, y \cod{surface} si ahí se toman o dejan cosas. El
+    gabinete de Pick and Place lleva \cod{shelves}, con la altura de cada repisa. Conserva
     \cod{instruction_point}: la misión \cod{gpsr} recibe las órdenes ahí.
-  \item \textbf{Categorías}, con \cod{usual_locations}. Lo anuncian los jueces.
+  \item \textbf{Categorías}, con \cod{usual_locations} y \cod{tidy_to}. Lo anuncian los jueces, y también cuál es la
+    basura: es la que lleva \cod{tidy_to: trash_bin}.
   \item \textbf{Objetos}, con los nombres oficiales. En los alias, cómo les dice la gente. Mide cada uno: \cod{size_cm} y
     \cod{weight_g}, o no podrá decir cuál es el más grande o el más pesado.
   \item \textbf{Los nombres y bebidas de HRI}, en \cod{guest_names} y \cod{drink_names}: deja sólo los que anuncien los árbitros. Entre menos sean, mejor los distingue.

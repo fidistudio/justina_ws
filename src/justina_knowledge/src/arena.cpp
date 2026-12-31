@@ -105,8 +105,33 @@ void readLocation(const YAML::Node & yaml, Location & location)
   }
 }
 
+// The shelves of a cabinet go after it, and share everything but their name and surface.
+std::vector<Location> readLocations(const YAML::Node & yaml)
+{
+  std::vector<Location> locations;
+  for (const auto & item : yaml) {
+    Location location;
+    readEntity(item, location);
+    readLocation(item, location);
+    locations.push_back(location);
+    for (const auto & shelfItem : item["shelves"]) {
+      Location shelf{location};
+      shelf.aliases.clear();
+      shelf.partOfId = location.id;
+      readEntity(shelfItem, shelf);
+      shelf.surface = readPoint(shelfItem["surface"]);
+      if (!shelf.surface) {
+        throw std::runtime_error{"shelf '" + shelf.id + "' has no surface"};
+      }
+      locations.push_back(std::move(shelf));
+    }
+  }
+  return locations;
+}
+
 void readCategory(const YAML::Node & yaml, ObjectType & category)
 {
+  category.tidyToId = yaml["tidy_to"].as<std::string>("");
   if (yaml["usual_locations"]) {
     category.usualLocationIds = yaml["usual_locations"].as<std::vector<std::string>>();
   }
@@ -202,6 +227,12 @@ void validate(const Arena & arena)
   }
   checkUsualLocations(arena.categories, locations);
   checkUsualLocations(arena.objects, locations);
+  for (const auto & category : arena.categories) {
+    if (!category.tidyToId.empty() && !locations.contains(category.tidyToId)) {
+      throw std::runtime_error{
+              "'" + category.id + "' goes to unknown location '" + category.tidyToId + "'"};
+    }
+  }
   for (const auto & object : arena.objects) {
     if (!categories.contains(object.categoryId)) {
       throw std::runtime_error{
@@ -219,7 +250,7 @@ Arena loadArena(const std::filesystem::path & file)
     Arena arena;
     arena.frameId = yaml["frame_id"].as<std::string>("map");
     arena.rooms = readList<Room>(yaml["rooms"], readRoom);
-    arena.locations = readList<Location>(yaml["locations"], readLocation);
+    arena.locations = readLocations(yaml["locations"]);
     arena.categories = readList<ObjectType>(yaml["categories"], readCategory);
     arena.objects = readList<ObjectType>(yaml["objects"], readObject);
     arena.personNames = readNames(yaml["person_names"]);

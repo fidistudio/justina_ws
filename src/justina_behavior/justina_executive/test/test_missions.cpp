@@ -636,6 +636,115 @@ TEST_F(PeopleTasks, ComparingNothingFails)
   EXPECT_EQ(m_said.back(), "compare.unknown|comparison=biggest;location=hallway");
 }
 
+/// The pick_and_place mission: a coke on the dining table, nothing on the work desk and a
+/// cabinet with two shelves, at 0.5 and 1.0 m, with another coke on the high one.
+class PickAndPlace : public PeopleTasks
+{
+protected:
+  PickAndPlace()
+  {
+    using Point = geometry_msgs::msg::PointStamped;
+    using Strings = std::vector<std::string>;
+    m_factory.clearSubstitutionRules();
+    for (const auto * node :
+      {"PrepareSkill", "ReleaseSkill", "MoveToNamedPose", "NavigateTo", "Sleep", "WaitForDoor"})
+    {
+      m_factory.addSubstitutionRule("*" + std::string{node} + "*", BT::TestNodeConfig{});
+    }
+    replace(
+      "ResolveLocation",
+      {BT::InputPort<std::string>("spoken"), BT::InputPort<std::string>("kind"),
+        BT::OutputPort<std::string>("display_name"), BT::OutputPort<Strings>("shelves"),
+        BT::OutputPort<geometry_msgs::msg::PoseStamped>("pose"), BT::OutputPort<Point>("surface")},
+      [this](BT::TreeNode & self) {
+        m_place = self.getInput<std::string>("spoken").value();
+        Point surface;
+        surface.point.z = m_place == "low" ? 0.5 : 1.0;
+        self.setOutput("surface", surface);
+        self.setOutput("display_name", m_place);
+        self.setOutput("shelves", Strings{"low", "high"});
+        return BT::NodeStatus::SUCCESS;
+      });
+    replace(
+      "DetectObjects",
+      {BT::InputPort<std::string>("queries"),
+        BT::OutputPort<std::vector<Detection>>("detections"),
+        BT::OutputPort<std::uint8_t>("code")},
+      [this](BT::TreeNode & self) {
+        const bool isShelf = m_place == "low" || m_place == "high";
+        if (isShelf && !m_seesShelves) {
+          return BT::NodeStatus::FAILURE;
+        }
+        self.setOutput("code", static_cast<std::uint8_t>(m_place == "work_desk" ? 1 : 0));
+        if (m_place == "work_desk") {
+          return BT::NodeStatus::FAILURE;
+        }
+        std::vector<Detection> detections(1);  // both shelves are in the image
+        detections.front().detection.bbox.center.position.z = 1.06;
+        auto & type = detections.front().detection.results.emplace_back().hypothesis;
+        // In the shade of the high shelf it looks like something else.
+        type.class_id = m_place == "high" ? "crackers" : "coke";
+        type.score = m_place == "high" ? 0.4 : 0.8;
+        self.setOutput("detections", detections);
+        return BT::NodeStatus::SUCCESS;
+      });
+    replace(
+      "UpdateObject",
+      {BT::InputPort<std::string>("object"), BT::InputPort<std::string>("state"),
+        BT::InputPort<std::string>("owner")},
+      [this](BT::TreeNode & self) {
+        m_seen.push_back(
+          self.getInput<std::string>("object").value() + " at " +
+          self.getInput<std::string>("owner").value());
+        return BT::NodeStatus::SUCCESS;
+      });
+    replace(
+      "GetDestination",
+      {BT::InputPort<std::string>("object"), BT::OutputPort<std::string>("object_name"),
+        BT::OutputPort<std::string>("location"), BT::OutputPort<std::string>("location_name"),
+        BT::OutputPort<std::string>("similar")},
+      [](BT::TreeNode & self) {
+        self.setOutput("object_name", self.getInput<std::string>("object").value());
+        self.setOutput("location", std::string{"high"});
+        self.setOutput("location_name", std::string{"high shelf"});
+        self.setOutput("similar", std::string{"drinks"});
+        return BT::NodeStatus::SUCCESS;
+      });
+  }
+
+  BT::NodeStatus runMission()
+  {
+    return m_factory.createTreeFromFile(
+      std::filesystem::path{MISSIONS_DIR} / "pick_and_place.xml", m_blackboard)
+           .tickWhileRunning();
+  }
+
+  bool m_seesShelves{true};
+  std::vector<std::string> m_seen;
+
+private:
+  std::string m_place;  // the last one she asked for
+};
+
+TEST_F(PickAndPlace, TellsWhatEachObjectIsAndWhereItGoes)
+{
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_seen, (std::vector<std::string>{"coke at dining_table", "coke at high"}));
+  EXPECT_EQ(std::ranges::count(m_said, "object.found|object=coke"), 1);
+  EXPECT_EQ(
+    std::ranges::count(m_said, "tidy.similar|object=coke;location=high shelf;similar=drinks"), 1);
+  EXPECT_EQ(m_said.back(), "plan.done|");
+}
+
+TEST_F(PickAndPlace, WithoutSeeingTheShelvesSheDoesNotGuess)
+{
+  m_seesShelves = false;
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(std::ranges::count(m_said, "look.failed|"), 1);
+  EXPECT_TRUE(
+    std::ranges::none_of(m_said, [](const auto & text) {return text.starts_with("tidy.");}));
+}
+
 TEST_F(PeopleTasks, SaysTheGestureAndThePoseOfAPerson)
 {
   const auto describe = [this](const std::string & trait) {

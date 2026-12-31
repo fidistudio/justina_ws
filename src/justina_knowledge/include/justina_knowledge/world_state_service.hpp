@@ -47,6 +47,14 @@ struct Resolution
   std::string displayName;
   std::vector<Pose2D> navPoses;
   std::optional<Point3D> surface;
+  std::vector<std::string> shelfIds;  // of a cabinet, in the order of the arena
+};
+
+/// Where an object goes when she tidies up.
+struct Destination
+{
+  Resolution place;
+  std::string similarName;  // category of what is already on that shelf; empty if none
 };
 
 /// Who has an object: only one of them at a time.
@@ -77,13 +85,14 @@ public:
   /// both are normalized. Fuzzy matching is Listen's job, not this one.
   [[nodiscard]] std::optional<Resolution> resolve(Kind kind, std::string_view spoken) const;
 
-  /// Every entity of a kind with its aliases, for Listen and Interpret.
+  /// Every entity of a kind with its aliases, for Listen and Interpret. The shelves of a
+  /// cabinet are left out: an order names the cabinet.
   [[nodiscard]] std::vector<Entity> vocabulary(Kind kind) const;
 
   /// Where to look for an object or a category of objects, best place first:
   /// where it was last seen, and then where it usually is. With a room, only in it and its
   /// parts, and then on the rest of its furniture with a surface. needsSurface leaves out the
-  /// places without one.
+  /// places without one, and the shelves, where the arm does not reach yet.
   /// std::nullopt if a name is unknown.
   [[nodiscard]] std::optional<std::vector<std::string>> searchPlan(
     std::string_view objectOrCategory, std::string_view room, bool needsSurface = false) const;
@@ -97,6 +106,12 @@ public:
   [[nodiscard]] std::vector<ObjectSighting> sightings(
     std::string_view objectOrCategory, std::string_view location) const;
 
+  /// Where an object goes: the place of its category or, if that is a cabinet, the shelf
+  /// where most objects of its category were seen; if there are none, an empty shelf.
+  /// std::nullopt if the object is unknown, if the arena does not say, or if every shelf has
+  /// other things.
+  [[nodiscard]] std::optional<Destination> destinationOf(std::string_view object) const;
+
   /// Which of those objects is the "biggest", "smallest", "thinnest", "heaviest" or
   /// "lightest" by the sizes and weights of the arena. The objects without them do not
   /// count; std::nullopt if none has them or the comparison is another one.
@@ -109,6 +124,9 @@ public:
 private:
   /// The id of an object, or those of a category; none if the name is unknown.
   [[nodiscard]] std::vector<std::string> typeIds(std::string_view objectOrCategory) const;
+
+  /// The shelves of a cabinet, in the order of the arena; none if it is not one.
+  [[nodiscard]] std::vector<const Location *> shelvesOf(std::string_view cabinetId) const;
 
   Arena m_arena;
   std::vector<ObjectSighting> m_sightings;  // one per object at most, the last one at the end

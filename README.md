@@ -229,8 +229,10 @@ of the Gazebo world, and Justina starts at (-0.5, 0) facing -x. With this map,
 give the start pose in RViz with **2D Pose Estimate** before sending a goal.
 
 A new world gets its entry in `spawn.yaml`. The loose objects of a world, such
-as the can on the white table of the lab, are in `config/objects.yaml`
-(`objects:=false` leaves them out).
+as the can on the white table of the lab, are in `config/objects.yaml`, by scene:
+`scene:=pick_and_place` sets the tables and the cabinet of that test (`objects:=false` leaves
+them out). To add an object of the [YCB set](https://www.ycbbenchmarks.com), see
+`justina_gazebo_worlds/tools/import_ycb.py`.
 
 To check that the costmaps loaded `nav2.yaml` (without it they run on Nav2's
 defaults, a radius of 0.1 m and no laser):
@@ -512,6 +514,18 @@ To take or leave objects on a piece of furniture it also needs a `surface`: a po
 (Publish Point in RViz). The tables and the desks have one; the shelves and the fridge do not.
 `usual_locations`, of a category or of one object, says where to look for it when nobody says
 where it is.
+
+`tidy_to`, of a category, says where it goes when she tidies up, and that is also how a category is
+the trash: `tidy_to: trash_bin`. A cabinet has `shelves`, each one with its own `surface`. If a
+category goes to a cabinet, `/knowledge/get_destination` gives the shelf where most of its objects were seen
+and, if there are none, the first empty one of the list:
+
+```bash
+ros2 service call /knowledge/get_destination justina_interfaces/srv/GetDestination "{object: coke}"
+```
+
+A shelf is also a location (`/knowledge/update_object` takes it), but it is not in the vocabulary: an order
+names the cabinet. The pantry and the trash bin of `biorobotics_lab.yaml` are only in Gazebo.
 
 `size_cm` and `weight_g` of an object answer "what is the biggest drink on the desk" or "the
 heaviest object" (`/knowledge/compare_objects`). She recognizes the objects of the table and compares these
@@ -1072,12 +1086,16 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan` and `RunP
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `object`, for `Pick`, `position` and `object_id` |
 | `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register`, `match` or `photo`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, `face_embedding` and `photo` |
 | `AskImage image question` | calls the AskImage Skill about an image, such as the `photo` of `PerceivePeople`; outputs `answer`, for `Say` |
-| `AddObjects detections` | adds to `seen` the objects of a view that are not there yet, and outputs `count`: to count the objects of several views |
+| `AddObjects detections` | adds to `seen` the objects of a view that are not there yet, and outputs `count`: to count the objects of several views. An object seen twice is what the view with the best score says |
+| `KeepObjectsOn objects surface radius height` | the objects that are on that table or shelf, in `kept` |
+| `LoopObjects queue` | runs its child with each object of `seen` in `value` |
+| `ReadObject object` | outputs `object_id` and `position` of an object of `LoopObjects` |
 | `NextPerson people wanted near seen` | takes the closest of `people`, from `PerceivePeople`, that fits a description or a name and is not in `seen` yet; outputs `person_id`, `position`, `count`, and `needs_asking` if only the person can tell the name |
 | `PerceivePlacement mode category size location arm_used` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category` or `free_seat`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
 | `RememberPerson person_name face_embedding role favorite_drink description` | tells the knowledge base whose face it is |
 | `ForgetPeople` | makes the knowledge base forget everybody: a new test has other people |
-| `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` and, for furniture, `surface` |
+| `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` and, for furniture, `surface`, or, for a cabinet, `shelves`, for `LoopString` |
+| `GetDestination object` | asks the knowledge base where an object goes when she tidies up; outputs `object_name`, `location`, maybe a shelf, `location_name` and `similar`, what is already there |
 | `GetSearchPlan object room needs_surface` | asks the knowledge base where to look for an object; outputs `locations`, best place first, for `LoopString`. With a `room`, also the rest of its tables |
 | `UpdateObject object state owner` | tells the knowledge base where an object is now: `at_location`, `held_by_robot`, `held_by_person` or `missing`; never fails |
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
@@ -1093,6 +1111,8 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan` and `RunP
 | `GetRobotPose` | outputs in `pose` where the robot is, for example to come back |
 | `WaitForCall` | waits until somebody calls her, on `/hri/attention` |
 | `WaitForDoor distance timeout_s` | waits until the laser sees nothing wide closer than `distance` (m) in front of the robot |
+| `StartClock minutes` | starts the time of a test; outputs its `deadline` |
+| `HasTime deadline seconds` | succeeds if there are `seconds` left before the `deadline` |
 | `FacePoint robot point distance` | outputs in `pose` where to stand to look at a point from `distance` (m); without it, the robot only turns |
 | `BackUp distance` | takes the base straight back with Nav2; fails if there is something behind |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
@@ -1190,7 +1210,8 @@ head to it, `pick_object` takes it, `carry_object` also leaves it on the compute
 `detector.onnx` (see DetectObjects). The `understand` mission asks for an order and says the
 plan it would follow, asks if it is right, and does not move (see Interpret). The `gpsr` mission also does it:
 say "take the coke to the desk". With `profile:=gpsr` the language model is always loaded.
-The `hri` mission receives two guests (see [HRI](#hri)):
+The `hri` mission receives two guests (see [HRI](#hri)), and `pick_and_place` looks at a table and a
+cabinet (see [Pick and Place](#pick-and-place)):
 
 ```bash
 ros2 launch justina_executive demo.launch.py   # Gazebo, Nav2, knowledge, hri, executive
@@ -1273,6 +1294,27 @@ ros2 run ros_gz_sim create -name host -file model://person_standing -x -1.9 -y 1
 ```
 
 Still missing: the door. Until then somebody has to open it.
+
+### Pick and Place
+
+`pick_and_place` is the test 5.2 of the rulebook. For now she only looks and tells, without taking anything: she
+waits for the door, says what each object on the dining table and on the work desk (the extra surface) is while she
+looks at it, looks at the shelves of the pantry (the cabinet) and says where each object goes, "next to the drinks"
+if there are drinks on that shelf. [Export the detector](#detectobjects) first, or she takes one object for another:
+the log says "the detector does not know" if one is missing.
+
+```bash
+ros2 launch justina_executive demo.launch.py scene:=pick_and_place profile:=pick_and_place
+ros2 action send_goal /executive/run_mission \
+    justina_interfaces/action/RunMission "{mission: pick_and_place}"
+```
+
+In Gazebo a table 60 cm in front of her plays the door. When she says that she is ready, right-click it, Remove, and
+she starts.
+
+The seven minutes start when the door opens: she does not start a step that does not fit in what is left, and a
+step that fails does not stop the others. In the Setup Days, change the three places in
+`trees/missions/pick_and_place.xml`, and the shelves and `tidy_to` in the [arena](#knowledge-base).
 
 ## Build and test with Docker
 

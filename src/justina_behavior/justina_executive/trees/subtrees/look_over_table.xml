@@ -8,8 +8,9 @@
              count="{count}" object_ids="{object_ids}"/>
 
   object="" is any object. One view does not cover a table, so she turns the head from side to
-  side; each object counts once in count, and each type once in object_ids. None is also an
-  answer: it fails, and says so, only if she cannot get there or sees nothing at all.
+  side; each object counts once in count, and each type once in object_ids. seen has the
+  objects themselves, for LoopObjects. None is also an answer: it fails, and says so, only
+  if she cannot get there or the camera gives no image.
 -->
 <root BTCPP_format="4">
   <include path="go_to_place.xml"/>
@@ -20,6 +21,7 @@
         <PrepareSkill skill="detect_objects" state="active"/>
         <SubTree ID="GoToPlace" place="{location}" display_name="{display_name}"/>
       </Parallel>
+      <UnsetBlackboard key="seen"/>
       <Script code="count := 0; has_looked := false"/>
       <!-- At the pose of a table of 1.2 m, both ends of it are inside these views. -->
       <LoopString queue="0.6;0.0;-0.6" value="{pan}">
