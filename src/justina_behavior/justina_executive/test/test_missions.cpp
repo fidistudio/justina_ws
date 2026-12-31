@@ -329,10 +329,13 @@ TEST_F(Missions, PutDownStepsBackIfTheRobotTouchesSomething)
   m_factory.addSubstitutionRule("*BackUp*", step("back", BT::NodeStatus::SUCCESS));
   m_factory.addSubstitutionRule("*MoveToNamedPose*", step("carry", BT::NodeStatus::SUCCESS));
   auto place = step("place", BT::NodeStatus::FAILURE);
-  place.failure_script = "code := 5";
+  place.failure_script = "code := side == 'right' ? 5 : 1";  // with the arm that it was told
   m_factory.addSubstitutionRule("*/Place::*", place);
 
-  EXPECT_EQ(m_factory.createTree("PutDown").tickWhileRunning(), BT::NodeStatus::FAILURE);
+  auto blackboard = BT::Blackboard::create();
+  blackboard->set("arm_used", std::string{"right_arm"});
+  EXPECT_EQ(
+    m_factory.createTree("PutDown", blackboard).tickWhileRunning(), BT::NodeStatus::FAILURE);
   EXPECT_EQ(
     steps, (std::vector<std::string>{
     "place", "back", "carry", "place", "back", "carry", "place"}));
