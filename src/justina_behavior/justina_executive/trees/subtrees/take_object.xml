@@ -11,7 +11,8 @@
   object is what DetectObjects looks for and what Justina says, and object_id what she
   took: the coke, if object was the drinks. from is a place of the knowledge base with a
   surface, or a room, and then she goes to its tables one by one; with from="" she goes where the object was last seen and then to its usual
-  places, until she sees it. If she cannot take it, she steps back, stands in front of it
+  places, until she sees it. With one hand busy, arm is the other one, left_arm or
+  right_arm, so she stands in front of the object with that one; without it, the nearest. If she cannot take it, she steps back, stands in front of it
   again and tries once more: the first try may have moved it, or a hand may touch the
   table. Pick only reaches what is less than 35 cm from the edge of the table.
 
@@ -37,7 +38,7 @@
             <LoopString queue="{places}" value="{next}">
               <Inverter>
                 <SubTree ID="GoToObject" object="{object}" location="{next}" place="{place}"
-                         surface="{surface}" position="{position}"/>
+                         surface="{surface}" position="{position}" arm="{arm}"/>
               </Inverter>
             </LoopString>
           </Inverter>
@@ -49,7 +50,7 @@
               <ForceSuccess>
                 <BackUp distance="0.15"/>
               </ForceSuccess>
-              <SubTree ID="StandInFront" place="{place}" position="{position}"/>
+              <SubTree ID="StandInFront" place="{place}" position="{position}" arm="{arm}"/>
               <SubTree ID="LookAndTake" _autoremap="true"/>
             </Sequence>
           </Fallback>
@@ -74,7 +75,7 @@
         <PrepareSkill skill="detect_objects" state="active"/>
         <Say template_key="plan.goto" slots="{slots}"/>
         <SubTree ID="ApproachObject" location="{location}" place="{place}" surface="{surface}"
-                 query="{object}" position="{position}"/>
+                 query="{object}" position="{position}" arm="{arm}"/>
       </Parallel>
     </Sequence>
   </BehaviorTree>

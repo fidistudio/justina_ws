@@ -1345,9 +1345,9 @@ Still missing: the door. Until then somebody has to open it.
 waits for the door, says what each object on the dining table and on the work desk (the extra surface) is while she
 looks at it, looks at the shelves of the pantry (the cabinet) and says where each object goes, "next to the drinks"
 if there are drinks on that shelf. Then she takes what `tidy_to` sends to a `container` and drops it into
-the trash bin, and puts away what goes to the cabinet, on a shelf that the arm reaches.
-[Export the detector](#detectobjects) first, or she takes one object for another: the log says "the detector does not
-know" if one is missing.
+the trash bin, and puts away what goes to the cabinet, on a shelf that the arm reaches. In each trip she takes two objects,
+one in each hand. [Export the detector](#detectobjects) first, or she takes one object for another: the log says "the
+detector does not know" if one is missing.
 
 ```bash
 ros2 launch justina_executive demo.launch.py scene:=pick_and_place profile:=pick_and_place

@@ -692,6 +692,12 @@ protected:
         // In the shade of the high shelf it looks like something else.
         type.class_id = m_place == "high" ? "crackers" : "coke";
         type.score = m_place == "high" ? 0.4 : 0.8;
+        for (const auto & id : m_place == "dining_table" ? m_more : Strings{}) {
+          auto other = detections.back();
+          other.detection.bbox.center.position.x += 0.2;
+          other.detection.results.front().hypothesis.class_id = id;
+          detections.push_back(other);
+        }
         self.setOutput("detections", detections);
         return BT::NodeStatus::SUCCESS;
       });
@@ -718,16 +724,18 @@ protected:
         self.setOutput("similar", std::string{"drinks"});
         return BT::NodeStatus::SUCCESS;
       });
-    for (const auto & [tree, count] :
-      {std::pair{"*TakeObject*", &m_timesTaken}, std::pair{"*LeaveObject*", &m_timesLeft}})
-    {
-      BT::TestNodeConfig config;
-      config.complete_func = [count] {
-          ++*count;
-          return BT::NodeStatus::SUCCESS;
-        };
-      m_factory.addSubstitutionRule(tree, config);
-    }
+    const auto moves = [this](char letter, const std::string & script) {
+        BT::TestNodeConfig config;
+        config.success_script = script;
+        config.complete_func = [this, letter] {
+            m_moves += letter;
+            return BT::NodeStatus::SUCCESS;
+          };
+        return config;
+      };
+    m_factory.addSubstitutionRule(
+      "*TakeObject*", moves('T', "taken := id; arm_used := arm == '' ? 'left_arm' : arm"));
+    m_factory.addSubstitutionRule("*LeaveObject*", moves('L', ""));
   }
 
   BT::NodeStatus runMission()
@@ -739,8 +747,8 @@ protected:
 
   bool m_seesShelves{true};
   std::string m_destination{"high"};  // of the coke
-  int m_timesTaken{0};
-  int m_timesLeft{0};
+  std::vector<std::string> m_more;  // objects on the dining table, besides the coke
+  std::string m_moves;  // T for each object that she takes and L for each one that she leaves
   std::vector<std::string> m_seen;
 
 private:
@@ -755,20 +763,25 @@ TEST_F(PickAndPlace, TellsWhatEachObjectIsAndWhereItGoes)
   EXPECT_EQ(
     std::ranges::count(m_said, "tidy.similar|object=coke;location=high shelf;similar=drinks"), 1);
   EXPECT_EQ(m_said.back(), "plan.done|");
-  EXPECT_EQ(m_timesTaken, 1);
-  EXPECT_EQ(m_timesLeft, 1);
+  EXPECT_EQ(m_moves, "TL");
+}
+
+TEST_F(PickAndPlace, TakesTwoObjectsInEachTrip)
+{
+  m_more = {"sugar", "chips"};
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_moves, "TTLLTL");
 }
 
 TEST_F(PickAndPlace, PutsAwayWhatGoesInTheCabinetOrInTheTrash)
 {
   m_destination = "trash_bin";
   EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
-  EXPECT_EQ(m_timesTaken, 1);
-  EXPECT_EQ(m_timesLeft, 1);
+  EXPECT_EQ(m_moves, "TL");
 
   m_destination = "dishwasher";  // not yet
   EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
-  EXPECT_EQ(m_timesTaken, 1);
+  EXPECT_EQ(m_moves, "TL");
 }
 
 TEST_F(PickAndPlace, WithoutSeeingTheShelvesSheDoesNotGuess)

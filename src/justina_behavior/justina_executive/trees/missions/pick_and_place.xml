@@ -47,8 +47,10 @@
       </ForceSuccess>
       <LoopString queue="container;shelf" value="{class}">
         <Sequence>
+          <Script code="@held := ''"/>
           <SubTree ID="PutAway" objects="{on_table}" to_class="{class}"/>
           <SubTree ID="PutAway" objects="{on_counter}" to_class="{class}"/>
+          <SubTree ID="LeaveHeld"/>
         </Sequence>
       </LoopString>
       <Say template_key="plan.done"/>
@@ -64,7 +66,9 @@
     </LoopObjects>
   </BehaviorTree>
 
-  <!-- Only the objects that go to a place of that class of the arena. -->
+  <!-- Only the objects that go to a place of that class of the arena. She takes two in each
+       trip, one in each hand: {@held} is the first one, {@held_arm} its arm and {@held_to}
+       where it goes. -->
   <BehaviorTree ID="PutAway">
     <LoopObjects queue="{objects}" value="{object}">
       <ForceSuccess>
@@ -74,12 +78,31 @@
           <ResolveLocation spoken="{to}" location_class="{class}"/>
           <ScriptCondition code="class == to_class"/>
           <HasTime deadline="{@deadline}" seconds="120"/>
-          <SubTree ID="TakeObject" object="{id}" from="" arm_used="{arm_used}"
+          <Script code="arm := @held == '' ? '' :
+                               @held_arm == 'left_arm' ? 'right_arm' : 'left_arm'"/>
+          <SubTree ID="TakeObject" object="{id}" from="" arm="{arm}" arm_used="{arm_used}"
                    object_id="{taken}"/>
-          <SubTree ID="LeaveObject" object="{taken}" to="{to}" arm_used="{arm_used}"/>
+          <IfThenElse>
+            <ScriptCondition code="@held == ''"/>
+            <Script code="@held := taken; @held_arm := arm_used; @held_to := to"/>
+            <Sequence>
+              <SubTree ID="LeaveHeld"/>
+              <SubTree ID="LeaveObject" object="{taken}" to="{to}" arm_used="{arm_used}"/>
+            </Sequence>
+          </IfThenElse>
         </Sequence>
       </ForceSuccess>
     </LoopObjects>
+  </BehaviorTree>
+
+  <!-- If she holds one. It never fails: the next one may still find its place. -->
+  <BehaviorTree ID="LeaveHeld">
+    <ForceSuccess>
+      <Sequence _post="@held := ''">
+        <ScriptCondition code="@held != ''"/>
+        <SubTree ID="LeaveObject" object="{@held}" to="{@held_to}" arm_used="{@held_arm}"/>
+      </Sequence>
+    </ForceSuccess>
   </BehaviorTree>
 
   <BehaviorTree ID="TellDestination">
