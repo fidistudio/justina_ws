@@ -9,9 +9,9 @@
     <SubTree ID="PutDown" place="{place}" surface="-1.77;-2.15;0.75"
              arm_used="{arm_used}"/>
 
-  CarryTo is Navigate, with its same pose, but with less than 2 m left the torso
+  CarryTo is Navigate, with its same pose, but with less than 3 m left the torso
   goes up, even if it was still going down, and the arm holds the object against
-  the body (pose carry). On a way of less than 2 m the torso stays up. In front
+  the body (pose carry). On a way of less than 3 m the torso stays up. In front
   of the table there is no room to do it: the object would meet the edge. So with
   half a metre left the base waits until the arm is there, and if the arm cannot
   get there, CarryTo fails without going to the table.

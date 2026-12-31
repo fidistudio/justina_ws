@@ -116,8 +116,8 @@ controller_server:
       angular_dist_threshold: 0.35 # rad; turn in place above this path heading error
       angular_disengage_threshold: 0.1 # rad; hand over to MPPI below this
       forward_sampling_distance: 1.0 # m; far enough that the heading does not jump; within PathHandler.prune_distance
-      rotate_to_heading_angular_vel: 0.6 # rad/s; slow enough to avoid overshoot, the robot is top-heavy
-      max_angular_accel: 0.5 # rad/s^2; half of velocity_smoother: brakes early enough not to overshoot
+      rotate_to_heading_angular_vel: 0.9 # rad/s
+      max_angular_accel: 0.8 # rad/s^2; half of velocity_smoother: brakes early enough not to overshoot
       simulate_ahead_time: 1.0
       rotate_to_goal_heading: true # MPPI oscillates on ~180 degree turns; the shim picks one direction
       rotate_to_heading_once: true # commit to one turn instead of re-turning on every replan
@@ -136,7 +136,7 @@ controller_server:
         vx_std: 0.2
         vy_std: 0.2
         wz_std: 0.4
-        vx_max: 0.4
+        vx_max: 0.5
         vx_min: -0.1 # nothing watches behind the robot
         vy_max: 0.5
         wz_max: 1.0
@@ -379,10 +379,10 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: false
     feedback: "OPEN_LOOP" # the measured speed arrives late and makes the turns overshoot
-    max_velocity: [0.4, 0.4, 1.0] # x as MPPI vx_max
+    max_velocity: [0.5, 0.4, 1.0] # x as MPPI vx_max
     min_velocity: [-0.1, -0.5, -1.0] # as MPPI vx_min
-    max_accel: [0.5, 0.5, 1.0]
-    max_decel: [-0.8, -0.8, -1.5]
+    max_accel: [0.5, 0.5, 1.6]
+    max_decel: [-0.8, -0.8, -2.0]
     odom_topic: /base/odom
     odom_duration: 0.1
     deadband_velocity: [0.0, 0.0, 0.0]
@@ -425,13 +425,13 @@ collision_monitor:
       enabled: true
 
 # stability_guard (justina_navigation): speed limit by torso height.
-# The values are examples; the real ones come from the tip-over tests.
+# These are for Gazebo; real_robot.yaml has those of the robot.
 stability_guard:
   ros__parameters:
     torso_joint: torso_joint
-    torso_height_points: [0.00, 0.15, 0.30] # m
-    speed_percent_points: [100.0, 60.0, 35.0] # % of the controller maximum
-    carrying_object_percent: 70.0 # multiplies the above while a gripper holds something
+    torso_height_points: [0.05, 0.30] # m
+    speed_percent_points: [100.0, 75.0] # % of the controller maximum
+    carrying_object_percent: 90.0 # multiplies the above while a gripper holds something
     laser_only_percent: 35.0 # the most while camera_guard has no cloud
     publish_rate_hz: 10.0
 

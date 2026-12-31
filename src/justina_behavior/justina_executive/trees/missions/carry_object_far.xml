@@ -2,7 +2,7 @@
 <!--
   As carry_object, but Justina takes the chips to the work desk, some 5 m away
   (biorobotics_lab). On the way the torso goes down, as in any other drive, and
-  up again with less than 2 m left.
+  up again with less than 3 m left.
 
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: carry_object_far}"
