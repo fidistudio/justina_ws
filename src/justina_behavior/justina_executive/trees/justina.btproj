@@ -221,6 +221,7 @@
             <input_port name="location" type="std::string" default="">floor_here = the floor; empty = any surface</input_port>
             <input_port name="mode" type="std::string" default="free_space">free_space, next_to_category, free_seat or into_container</input_port>
             <input_port name="size" type="std::vector&lt;double, std::allocator&lt;double&gt; &gt;" default="json:[]">Of the object, x;y;z in metres; empty = a can or a bottle</input_port>
+            <input_port name="surface" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">Only a surface as high as this point of the map; without it, any</input_port>
             <output_port name="candidates" type="std::vector&lt;geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">Every place found, best first</output_port>
             <output_port name="code" type="unsigned char">PerceivePlacement result code: 0 OK, 1 NO_SURFACE, 2 NO_SPACE, 3 UNAVAILABLE</output_port>
             <output_port name="pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where the base of the object goes, the best place</output_port>

@@ -143,6 +143,14 @@ def test_without_a_surface_there_is_no_place(harness):
     assert on_floor.surface_height == pytest.approx(0.0, abs=0.01)
 
 
+def test_looks_only_at_the_surface_of_that_height(harness):
+    harness.camera.depth[:, 80:] = 1.4  # another shelf, 60 cm high, to the right
+    for height in (1.0, 0.6):
+        result = harness.run(mode=Goal.FREE_SPACE, height=height + 0.05).result
+        assert result.surface_height == pytest.approx(height, abs=0.01)
+    assert harness.run(mode=Goal.FREE_SPACE, height=0.3).result.code == Result.NO_SURFACE
+
+
 def test_lets_go_over_the_middle_of_a_container(harness):
     assert harness.run(mode=Goal.INTO_CONTAINER).result.code != Result.OK  # only a table
     harness.camera.depth[:] = 1.95  # the floor, or the bottom

@@ -34,6 +34,7 @@ from rclpy.lifecycle import LifecycleNode, LifecycleState, TransitionCallbackRet
 
 FLOOR = 'floor_here'
 _FLOOR_HEIGHTS = (-0.1, 0.1)
+_SAME_SURFACE = 0.10  # metres between the height of a surface in the arena and the one seen
 _REACH_HEIGHT = 1.5  # metres free over a place on the floor, not to choose one under a table
 _SHOULDER = 0.2  # metres from the middle of the robot to each arm
 _ON_SURFACE = 0.05  # metres that the bottom of an object may seem to sink in its surface
@@ -196,6 +197,8 @@ class PerceivePlacementServer(LifecycleNode):
             if goal.location_id == FLOOR:
                 heights = _FLOOR_HEIGHTS
                 item = replace(item, height=_REACH_HEIGHT)
+            elif goal.height > 0.0:
+                heights = (goal.height - _SAME_SURFACE, goal.height + _SAME_SURFACE)
             planes = find_surfaces(cloud, *heights)
             spots = []
             if goal.mode == goal.NEXT_TO_CATEGORY:

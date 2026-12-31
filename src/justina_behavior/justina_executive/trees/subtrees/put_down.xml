@@ -113,8 +113,8 @@
           <ForceSuccess>
             <Gaze mode="look_at_point" point="{surface}"/>
           </ForceSuccess>
-          <PerceivePlacement mode="{mode}" arm_used="{arm_used}" candidates="{places}"
-                             position="{position}"/>
+          <PerceivePlacement mode="{mode}" surface="{surface}" arm_used="{arm_used}"
+                             candidates="{places}" position="{position}"/>
         </Sequence>
       </RetryUntilSuccessful>
       <FaceObject place="{place}" position="{position}" arm_used="{arm_used}" distance="{reach}"

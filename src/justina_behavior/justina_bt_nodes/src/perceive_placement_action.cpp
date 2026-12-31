@@ -67,6 +67,8 @@ BT::PortsList PerceivePlacementAction::providedPorts()
         "mode", "free_space", "free_space, next_to_category, free_seat or into_container"),
       BT::InputPort<std::string>("category", "", "next_to_category: such as drinks"),
       BT::InputPort<std::string>("location", "", "floor_here = the floor; empty = any surface"),
+      BT::InputPort<geometry_msgs::msg::PointStamped>(
+        "surface", "Only a surface as high as this point of the map; without it, any"),
       BT::InputPort<std::vector<double>>(
         "size", std::vector<double>{}, "Of the object, x;y;z in metres; empty = a can or a bottle"),
       BT::InputPort<std::string>(
@@ -95,6 +97,9 @@ bool PerceivePlacementAction::setGoal(Goal & goal)
   goal.mode = *mode;
   goal.category = getInput<std::string>("category").value_or("");
   goal.location_id = getInput<std::string>("location").value_or("");
+  if (const auto surface = getInput<geometry_msgs::msg::PointStamped>("surface")) {
+    goal.height = static_cast<float>(surface->point.z);
+  }
   const auto arm = getInput<std::string>("arm_used").value_or("");
   goal.arm.value = arm == "left_arm" ? Arm::LEFT :
     arm == "right_arm" ? Arm::RIGHT : Arm::ANY;
