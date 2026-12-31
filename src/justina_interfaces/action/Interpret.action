@@ -1,5 +1,5 @@
 # Contract 5: turn what the operator said into a plan of catalog Tasks.
-# Goal policy: QUEUE, ahead of AskImage.
+# Goal policy: QUEUE. It shares the model with AskImage, which gives one answer at a time.
 uint8 PLAN=0
 uint8 AMEND=1
 uint8 EXTRACT=2

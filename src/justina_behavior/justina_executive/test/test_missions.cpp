@@ -44,6 +44,7 @@
 #include "justina_interfaces/msg/person.hpp"
 #include "nlohmann/json.hpp"
 #include "rclcpp/rclcpp.hpp"
+#include "sensor_msgs/msg/image.hpp"
 
 class Missions : public testing::Test
 {
@@ -1266,6 +1267,7 @@ protected:
         BT::OutputPort<std::string>("entity_id")},
       [this](BT::TreeNode & self) {
         const bool isName = self.getInput<std::string>("vocabulary").value() == "guests";
+        m_guests += isName && m_canHear ? 1 : 0;
         const bool isFirst = m_guests == 1;
         const std::string name{isFirst ? "Emma" : "Liam"};
         const std::string drink{isFirst ? "milk" : "tea"};
@@ -1278,9 +1280,20 @@ protected:
         BT::InputPort<std::string>("track_id"), BT::InputPort<float>("timeout_s"),
         BT::InputPort<bool>("want_attributes"), BT::OutputPort<std::string>("person_id"),
         BT::OutputPort<std::vector<Person>>("people"),
-        BT::OutputPort<std::string>("description"),
+        BT::OutputPort<sensor_msgs::msg::Image>("photo"),
         BT::OutputPort<std::vector<float>>("face_embedding")},
       [this](BT::TreeNode & self) {return perceive(self);});
+    replace(
+      "AskImage",
+      {BT::InputPort<sensor_msgs::msg::Image>("image"), BT::InputPort<std::string>("question"),
+        BT::OutputPort<std::string>("answer")},
+      [this](BT::TreeNode & self) {
+        if (!m_canDescribe || !self.getInput<sensor_msgs::msg::Image>("image")) {
+          return BT::NodeStatus::FAILURE;
+        }
+        self.setOutput("answer", std::string{"a red shirt"});
+        return BT::NodeStatus::SUCCESS;
+      });
     replace(
       "Say",
       {BT::InputPort<std::string>("template_key"), BT::InputPort<std::string>("slots")},
@@ -1309,10 +1322,11 @@ protected:
     return std::ranges::count(m_said, phrase);
   }
 
-  int m_guests{0};  // who have come to the entrance so far
+  int m_guests{0};  // who have told her their name so far
   bool m_canHear{true};
   bool m_hasDoorbell{true};
   bool m_hasSeats{true};
+  bool m_canDescribe{true};
   bool m_hasBag{true};
   std::vector<std::string> m_handovers;
   std::vector<std::string> m_known;
@@ -1330,9 +1344,8 @@ private:
     }
     if (mode == "register") {
       self.setOutput("face_embedding", std::vector<float>{1.0F});
-    } else if (mode == "describe") {
-      ++m_guests;
-      self.setOutput("description", std::string{"a red shirt"});
+    } else if (mode == "photo") {
+      self.setOutput("photo", sensor_msgs::msg::Image{});
     } else {
       const auto people = m_see(0);
       self.setOutput("people", people);
@@ -1374,6 +1387,16 @@ TEST_F(Hri, NeverSaysANameThatSheDidNotHear)
   EXPECT_EQ(
     m_introductions[0],
     "first_guest|listener=our first guest;name=our second guest;drink=a secret");
+}
+
+TEST_F(Hri, SaysNothingOfTheClothesThatSheCouldNotDescribe)
+{
+  m_canDescribe = false;
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_TRUE(
+    std::ranges::none_of(
+      m_said, [](const auto & phrase) {return phrase.starts_with("guest.describe");}));
+  EXPECT_EQ(m_introductions.size(), 2U);
 }
 
 TEST_F(Hri, WithoutADoorbellSheGoesToTheEntranceAnyway)

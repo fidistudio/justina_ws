@@ -26,9 +26,9 @@
         vram_mb: 0              # YAMNet runs on the CPU
       interpret:
         node: /reasoning/llm_server
-        vram_mb: 3300           # Qwen3.5-4B Q4_K_M: 3100 MiB measured in use (RTX 5080), plus
-                                # margin; its CUDA context is included, since cleanup ends
-                                # llama-server
+        vram_mb: 4000           # Qwen3.5-4B Q4_K_M with its eyes: 3856 MiB measured in use
+                                # (RTX 5080), plus margin; its CUDA context is included, since
+                                # cleanup ends llama-server. AskImage uses this same node
       gaze:
         node: /gaze
         vram_mb: 0              # no model, only the CPU
@@ -96,7 +96,7 @@
         say: hot
         listen: warm
         detect_sound: warm
-        interpret: cold
+        interpret: warm         # only to describe the first guest
         detect_objects: cold
         perceive_people: warm
         perceive_placement: warm

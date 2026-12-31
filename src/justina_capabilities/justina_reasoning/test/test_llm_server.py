@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""The Interpret Skill through its lifecycle, with a scripted model."""
+"""The Interpret and AskImage Skills through its lifecycle, with a scripted model."""
 
 from datetime import datetime
 import json
@@ -21,7 +21,7 @@ import time
 
 from action_msgs.msg import GoalStatus
 from diagnostic_msgs.msg import KeyValue
-from justina_interfaces.action import Interpret
+from justina_interfaces.action import AskImage, Interpret
 from justina_interfaces.msg import KnowledgeChanged, PlannedTask, VocabularyEntry
 from justina_interfaces.srv import GetVocabulary
 from justina_reasoning import llm_server
@@ -33,6 +33,7 @@ from rclpy.action import ActionClient
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.lifecycle import TransitionCallbackReturn
 from rclpy.qos import DurabilityPolicy, QoSProfile
+from sensor_msgs.msg import Image
 
 ENTRIES = {
     'locations': [VocabularyEntry(id='white_table', display_name='white table')],
@@ -59,6 +60,7 @@ class Harness:
         self.server = LlmServer()
         self.peer = rclpy.create_node('llm_test_peer')
         self.client = ActionClient(self.peer, Interpret, 'interpret')
+        self.image_client = ActionClient(self.peer, AskImage, 'ask_image')
         self.changed = self.peer.create_publisher(
             KnowledgeChanged, '/knowledge/changed',
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
@@ -70,6 +72,7 @@ class Harness:
         assert self.server.trigger_configure() == TransitionCallbackReturn.SUCCESS
         assert self.server.trigger_activate() == TransitionCallbackReturn.SUCCESS
         assert self.client.wait_for_server(timeout_sec=5.0)
+        assert self.image_client.wait_for_server(timeout_sec=5.0)
 
     def _vocabulary(self, request, response):
         self.vocabulary_calls += 1
@@ -82,9 +85,14 @@ class Harness:
         assert goal_handle.accepted
         return done(goal_handle.get_result_async())
 
+    def ask_image(self, image):
+        goal = AskImage.Goal(image=image, question='What is it?')
+        return done(done(self.image_client.send_goal_async(goal)).get_result_async())
+
     def close(self):
         self.executor.shutdown()
         self.client.destroy()
+        self.image_client.destroy()
         self.peer.destroy_node()
         self.server.destroy_node()
 
@@ -166,6 +174,25 @@ def test_extract_is_not_implemented(harness):
     answer = harness.ask(mode=Interpret.Goal.EXTRACT)
     assert answer.status == GoalStatus.STATUS_ABORTED
     assert answer.result.code == Interpret.Result.UNAVAILABLE
+
+
+def test_answers_about_an_image(harness, llm):
+    llm.answer = '{"answer": "a red cup"}'
+    answer = harness.ask_image(
+        Image(height=2, width=2, step=6, encoding='rgb8', data=bytes(12)))
+    assert answer.status == GoalStatus.STATUS_SUCCEEDED
+    assert (answer.result.code, answer.result.answer) == (AskImage.Result.OK, 'a red cup')
+    (_system, user), _schema = llm.requests[0]
+    image, question = user['content']
+    assert image['image_url']['url'].startswith('data:image/jpeg;base64,')
+    assert question['text'] == 'What is it?'
+
+
+def test_without_an_image_there_is_no_answer(harness, llm):
+    answer = harness.ask_image(Image())
+    assert answer.status == GoalStatus.STATUS_ABORTED
+    assert answer.result.code == AskImage.Result.UNAVAILABLE
+    assert not llm.requests
 
 
 def test_cleanup_frees_the_model(harness, llm):

@@ -20,6 +20,7 @@
 
 #include "behaviortree_ros2/ros_node_params.hpp"
 #include "justina_bt_nodes/add_objects.hpp"
+#include "justina_bt_nodes/ask_image_action.hpp"
 #include "justina_bt_nodes/back_up_action.hpp"
 #include "justina_bt_nodes/choose_object.hpp"
 #include "justina_bt_nodes/detect_objects_action.hpp"
@@ -104,6 +105,8 @@ void registerNodes(
     "Listen", BT::RosNodeParams{node, "/hri/listen"}, std::ref(registry));
   factory.registerNodeType<InterpretAction>(
     "Interpret", BT::RosNodeParams{node, "/reasoning/interpret"}, std::ref(registry));
+  factory.registerNodeType<AskImageAction>(
+    "AskImage", BT::RosNodeParams{node, "/reasoning/ask_image"}, std::ref(registry));
   factory.registerNodeType<GazeAction>(
     "Gaze", BT::RosNodeParams{node, "/gaze"}, std::ref(registry));
   factory.registerNodeType<DetectObjectsAction>(

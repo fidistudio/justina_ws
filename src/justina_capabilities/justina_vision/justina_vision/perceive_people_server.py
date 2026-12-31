@@ -14,8 +14,7 @@
 
 """PerceivePeople Skill: who is in front of the robot, where and what they are doing."""
 
-from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
 import threading
@@ -42,6 +41,7 @@ from rclpy.client import Client
 from rclpy.lifecycle import LifecycleNode, LifecycleState, TransitionCallbackReturn
 from rclpy.qos import qos_profile_sensor_data
 from rclpy.time import Time
+from sensor_msgs.msg import Image
 
 ESTIMATOR_GROUP = 'justina_vision.pose_estimators'
 RECOGNIZER_GROUP = 'justina_vision.face_recognizers'
@@ -50,6 +50,7 @@ _SERVICE_TIMEOUT_S = 1.0
 _MIN_NOSE_CONFIDENCE = 0.5
 _EDGE = 0.06  # of the height of the image: a point this close to the edge may be outside
 _HIPS = [Keypoint.LEFT_HIP, Keypoint.RIGHT_HIP]
+_PHOTO_MARGIN = 0.05  # of the height of a person, around the photo
 _MIN_SHARPNESS = 0.7  # of a photo to register, compared to the sharpest one
 _POLL_S = 0.1  # how often the threads check whether to stop
 
@@ -118,7 +119,6 @@ class PerceivePeopleServer(LifecycleNode):
         self.declare_parameter('min_face_score', 0.6)
         self.declare_parameter('min_face_px', 28)
         self.declare_parameter('register_samples', 10)
-        self.declare_parameter('describe_samples', 5)
         self._source = source
         self._view = view
         self._estimator: PoseEstimator | None = None
@@ -276,7 +276,7 @@ class PerceivePeopleServer(LifecycleNode):
             PerceivePeople.Goal.FIND: partial(self._find, goal, result),
             PerceivePeople.Goal.REGISTER: partial(self._register, goal, result, []),
             PerceivePeople.Goal.MATCH: partial(self._match, goal, result),
-            PerceivePeople.Goal.DESCRIBE: partial(self._describe, goal, result, []),
+            PerceivePeople.Goal.PHOTO: partial(self._photo, goal, result),
         }
         if goal.mode not in modes:
             self.get_logger().error(f'mode {goal.mode} is not supported yet')
@@ -383,24 +383,14 @@ class PerceivePeopleServer(LifecycleNode):
             self._answer(result, sighting, found, goal.want_attributes)
         return bool(found)
 
-    def _describe(self, goal: PerceivePeople.Goal, result: PerceivePeople.Result,
-                  looks: list[dict[str, str]], sighting: Sighting) -> bool:
-        """
-        Say what one person wears, with the colors that most of a few images agree on.
-
-        ``looks`` has the clothes of each image so far. A wrong color is worse
-        than none, so what is not clear is left out.
-        """
+    def _photo(self, goal: PerceivePeople.Goal, result: PerceivePeople.Result,
+               sighting: Sighting) -> bool:
+        """Cut one person out of the image, for whoever has a question about the person."""
         person = _target(sighting, goal)
         if person is None:
             return False
-        goal.track_id = person.track.track_id  # the same person in the next images
-        looks.append(_clothes(sighting.frame.color, person.pose))
-        if len(looks) < self._param('describe_samples'):
-            return False
-        result.description = _in_words(looks)
-        if result.description:
-            self._answer(result, sighting, [person], goal.want_attributes)
+        result.photo = _to_image(_cut_out(sighting.frame.color, person.pose.box))
+        self._answer(result, sighting, [person], goal.want_attributes)
         return True
 
     def _photograph(self, sighting: Sighting, people: Sequence[SeenPerson],
@@ -497,33 +487,21 @@ def _label(person: Person) -> str:
     return person.person_id or f'person {person.track_id}'
 
 
-def _in_words(looks: Sequence[Mapping[str, str]]) -> str:
-    """Return the clothes that most looks agree on: 'a red shirt and blue trousers'."""
-    votes = Counter(garment for look in looks for garment in look.items())
-    phrases = {'shirt': 'a {} shirt', 'trousers': '{} trousers'}
-    return ' and '.join(
-        phrase.format(color) for name, phrase in phrases.items()
-        for (garment, color), count in votes.items()
-        if garment == name and count > len(looks) / 2)
+def _cut_out(image: np.ndarray, box: tuple[float, float, float, float]) -> np.ndarray:
+    """Return the part of an image inside a box, and a little around it."""
+    left, top, right, bottom = box
+    margin = _PHOTO_MARGIN * (bottom - top)
+    height, width = image.shape[:2]
+    columns = slice(max(int(left - margin), 0), min(int(right + margin), width))
+    rows = slice(max(int(top - margin), 0), min(int(bottom + margin), height))
+    return image[rows, columns]
 
 
-def _clothes(image: np.ndarray, pose: BodyPose) -> dict[str, str]:
-    """Return the color of each garment that is visible."""
-    colors = {'shirt': _shirt_color(image, pose), 'trousers': _trousers_color(image, pose)}
-    return {garment: color for garment, color in colors.items() if color is not None}
-
-
-def _trousers_color(image: np.ndarray, pose: BodyPose) -> str | None:
-    """Return the color along the thighs, if they are in sight."""
-    hips, knees = _HIPS, [Keypoint.LEFT_KNEE, Keypoint.RIGHT_KNEE]
-    if not _is_in_sight(image, pose, hips, knees):
-        return None
-    pixels = pose.pixels.round().astype(int)
-    width = max(int(np.linalg.norm(np.subtract(*pose.pixels[hips])) / 2), 1)
-    mask = np.zeros(image.shape[:2], np.uint8)
-    for hip, knee in zip(hips, knees):
-        cv2.line(mask, pixels[hip].tolist(), pixels[knee].tolist(), 1, width)
-    return _color_in(image, mask)
+def _to_image(pixels: np.ndarray) -> Image:
+    """Return RGB pixels as a message."""
+    height, width = pixels.shape[:2]
+    return Image(height=height, width=width, encoding='rgb8', step=3 * width,
+                 data=pixels.tobytes())
 
 
 def _shirt_color(image: np.ndarray, pose: BodyPose) -> str | None:

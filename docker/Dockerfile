@@ -6,7 +6,7 @@
 #   docker compose run --rm dev
 #
 # The GPU is optional: with compose.nvidia.yaml the Skills that can use it
-# (Listen, DetectObjects, Interpret) run on CUDA; without it they fall back to the CPU.
+# (Listen, DetectObjects, Interpret, AskImage) run on CUDA; without it they fall back to the CPU.
 
 ARG ROS_DISTRO=lyrical
 FROM ros:${ROS_DISTRO}-ros-base
@@ -63,7 +63,7 @@ ARG ONNXRUNTIME_VERSION=1.26.0
 RUN python3 -m pip uninstall -y onnxruntime \
     && python3 -m pip install --no-cache-dir "onnxruntime-gpu[cuda,cudnn]==${ONNXRUNTIME_VERSION}"
 
-# Interpret runs its language model in llama-server (llama.cpp), taken from the
+# Interpret and AskImage run their language model in llama-server (llama.cpp), taken from the
 # official image. It is built for CUDA 12 and uses the same pip wheels as Listen
 # and DetectObjects, plus NCCL: it is for several GPUs, but llama.cpp does not
 # load without it. With no GPU it runs on the CPU. The checks fail here, and not
@@ -88,6 +88,10 @@ print(r.__path__[0]); print(n.__path__[0])" \
 ADD --checksum=sha256:00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4 \
     https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf \
     /opt/justina/models/llm/
+# Its eyes, 0.7 GB, for AskImage: without this file the model only reads text.
+ADD --checksum=sha256:cd88edcf8d031894960bb0c9c5b9b7e1fea6ebee02b9f7ce925a00d12891f864 \
+    https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/mmproj-F16.gguf \
+    /opt/justina/models/llm/Qwen3.5-4B-mmproj-F16.gguf
 
 # Packages that Lyrical does not release yet (BehaviorTree.ROS2), built from
 # source into an underlay below the workspace. Rebuilt only when

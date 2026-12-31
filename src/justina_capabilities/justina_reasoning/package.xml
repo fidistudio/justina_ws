@@ -13,9 +13,12 @@
   <exec_depend>justina_skill_utils</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
   <exec_depend>python3-rapidfuzz-pip</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
   <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
   <!-- llama-server (llama.cpp) and the model have no rosdep key:
        docker/Dockerfile brings them, and the README explains how to get them
        on a host. -->
