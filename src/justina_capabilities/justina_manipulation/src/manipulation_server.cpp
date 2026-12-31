@@ -43,7 +43,7 @@ constexpr auto kTransformTimeout = 1s;
 constexpr auto kStillPeriod = 20ms;
 constexpr auto kStillTime = 100ms;  // MoveIt sees the joints a little later
 constexpr auto kStillTimeout = 1s;  // what the controllers take to settle
-constexpr double kFarForTheTorso{0.10};  // m: 4 s, enough for the arms to go slowly
+constexpr double kFarForTheTorso{0.09};  // m: 4 s, enough for the arms to go slowly
 
 [[nodiscard]] double getPositive(
   const rclcpp_lifecycle::LifecycleNode & node, const std::string & name)

@@ -110,7 +110,7 @@ subárbol \cod{CarryTo}, en \cod{put_down.xml}, acomoda el brazo antes de llegar
 
 Los brazos esperan esos 10~cm porque más abajo tocan el cuerpo del robot. Si algo estorba en el camino, se mueve uno a la vez: primero el torso y luego cada brazo.
 
-Todo junto sólo pasa \emph{al subir}, y si al torso le faltan más de 10~cm. Al irse de una mesa es al revés: primero se doblan los brazos y luego baja el torso.
+Todo junto sólo pasa \emph{al subir}, y si al torso le faltan 10~cm o más. Al irse de una mesa es al revés: primero se doblan los brazos y luego baja el torso.
 
 \begin{idea}[¿Por qué desde los 3 m?]
   Porque el torso tarda más en subir que la base en recorrer lo que falta. Conviene mientras \cod{stability_guard} no castigue mucho el torso arriba
@@ -173,8 +173,9 @@ puede intentar otra cosa sin deshacer.
   \item \textbf{Va.} Primero el torso arriba, con el brazo doblado; luego la ruta; abre la pinza; y sólo enfrente del objeto baja el torso.
   \item \textbf{Avanza} 7~cm en línea recta y cierra.
   \item \textbf{Comprueba.} Si los dedos cerraron por completo, no hay nada. Lo vuelve a comprobar al levantar.
-  \item \textbf{Levanta} 5~cm con el brazo y después con el torso.
-  \item \textbf{Regresa} por \cod{over_edge} y \cod{carry}. En las misiones usa \cod{leave_arm_out}: el robot da un paso atrás y dobla el brazo mientras maneja, que es más rápido.
+  \item \textbf{Levanta} 5~cm con el brazo.
+  \item \textbf{Regresa.} En las misiones usa \cod{leave_arm_out}: el robot retrocede de inmediato 40~cm, con el brazo quieto, y ya lejos de la mesa sube el torso y dobla el
+    brazo a la vez. Sin \cod{leave_arm_out}, sube el torso y regresa por \cod{over_edge} y \cod{carry}, enfrente de la mesa.
 \end{enumerate}
 
 \cod{Place} es lo mismo al revés: contra el cuerpo, sobre la orilla, encima del lugar, y \emph{baja sólo el torso}, para que el objeto descienda derecho. Abre a 5~mm

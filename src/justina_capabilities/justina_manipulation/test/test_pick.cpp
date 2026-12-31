@@ -120,6 +120,9 @@ protected:
         }
         const bool isMotion = !isBlocked && !goal.planning_options.plan_only;
         m_hasMoved = m_hasMoved || isMotion;
+        if (isMotion && goal.request.group_name == "torso") {
+          ++m_torsoMotions;
+        }
         // Only the poses: the target in front of the object has no joints here.
         const auto & joints = goal.request.goal_constraints.front().joint_constraints;
         if (isMotion && isDirect && goal.request.group_name == "arm_left" && !joints.empty()) {
@@ -321,6 +324,7 @@ protected:
   std::atomic<bool> m_isDirectBlocked{false};
   std::atomic<bool> m_hasMoved{false};
   std::atomic<bool> m_hasOpenedArm{false};
+  std::atomic<int> m_torsoMotions{0};
   std::atomic<bool> m_hasMovedAllAtOnce{false};
   std::atomic<bool> m_isWayFree{true};  // of the arms along with the torso
   std::atomic<std::size_t> m_executedJoints{0};
@@ -511,6 +515,8 @@ TEST_F(PickTest, LeavesTheArmOutUntilTheBaseGoesBack)
 {
   setStops({kAroundACan, kAroundACan, 0.0});  // it would notice that it slipped folding
   EXPECT_EQ(pick(Arm::ANY, false, true).code, ManipulationOutcome::SUCCEEDED);
+  // Up, to pass over the edge, and down to the object: the base does not wait for more.
+  EXPECT_EQ(m_torsoMotions, 2);
 
   EXPECT_EQ(goTo("carry").code, ManipulationOutcome::SUCCEEDED);
   EXPECT_FALSE(m_hasMovedAllAtOnce);

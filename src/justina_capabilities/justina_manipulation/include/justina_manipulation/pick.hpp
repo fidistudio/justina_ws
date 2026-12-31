@@ -57,8 +57,8 @@ public:
   /// kBaseFrame. The arm goes close to the body; if it cannot, the outcome is
   /// PLAN_FAILED with the first arm that it tried, and nothing moved. With
   /// mayOpenArm it opens to the side instead, where MoveIt only knows what the
-  /// camera saw. With leaveArmOut it ends with the object lifted and the torso up,
-  /// for the base to go back before the arm folds.
+  /// camera saw. With leaveArmOut it ends with the object lifted just over the surface,
+  /// for the base to go back before the torso goes up and the arm folds.
   [[nodiscard]] Outcome run(
     const Box & object, const std::vector<Side> & sides, const RobotPosture & posture,
     bool mayOpenArm, bool leaveArmOut, const OnStep & onStep, const OnHeld & onHeld,
