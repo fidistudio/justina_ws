@@ -1025,7 +1025,9 @@ before it moves anything: if there is no such place, it answers `NO_IK` or `PLAN
 still holds the object.
 
 The way is the way back of Pick in reverse: the torso up, the object against the body
-(`carry`), over the edge of the table (`over_edge`) and above the place. Then only the
+(`carry`), over the edge of the table (`over_edge`) and above the place. If the torso has
+7 cm or more to spare there, it goes down while the arm goes in: on a shelf, the hand would
+meet the one above. Then only the
 torso goes down, so the object descends in a vertical line, and the gripper opens 5 mm over
 the surface. The object keeps the tilt that it had when it was taken, whatever the hand
 does. The empty hand leaves backwards, the torso goes up again and the arm goes
