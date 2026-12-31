@@ -317,6 +317,16 @@ protected:
   }
 };
 
+TEST_F(TidyUp, AShelfMayBeReachedFromCloserThanItsCabinetIsSeen)
+{
+  const auto cabinet = m_world.resolve(jk::Kind::Locations, "pantry");
+  const auto middle = m_world.resolve(jk::Kind::Locations, "pantry_middle");
+  const auto top = m_world.resolve(jk::Kind::Locations, "pantry_top");
+  ASSERT_TRUE(cabinet && middle && top);
+  EXPECT_LT(middle->navPoses.at(0).y, cabinet->navPoses.at(0).y);
+  EXPECT_DOUBLE_EQ(top->navPoses.at(0).y, cabinet->navPoses.at(0).y);
+}
+
 using Destination = std::pair<std::string, std::string>;
 
 TEST_F(TidyUp, WhatDoesNotGoInACabinetHasOnePlace)

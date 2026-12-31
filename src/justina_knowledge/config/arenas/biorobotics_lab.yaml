@@ -11,7 +11,8 @@
 # place without it is only a place to go. With class container it is the middle of the
 # mouth: she drops objects there, and never looks for one in it.
 #
-# shelves are the ones of a cabinet, each with its own surface. She looks at them to know
+# shelves are the ones of a cabinet, each with its own surface, and with nav_poses from where
+# the arm reaches it; those of the cabinet are to see all of it. She looks at them to know
 # where to put an object away; among empty ones, the first of the list. Leave out those that
 # the arm does not reach (below 0.45 m).
 #
@@ -96,6 +97,8 @@ locations:
     shelves:
       - id: pantry_middle
         display_name: middle shelf of the pantry
+        nav_poses:
+          - [2.95, -1.12, -1.5708] # 41 cm to the edge
         surface: [2.95, -1.66, 0.76]
       - id: pantry_low
         display_name: low shelf of the pantry
