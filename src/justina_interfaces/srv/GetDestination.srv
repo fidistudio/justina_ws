@@ -1,0 +1,12 @@
+# knowledge/get_destination: where an object goes when she tidies up. In a cabinet it is the
+# shelf with the objects of its category seen in this attempt or, without any, an empty one.
+string object                        # id, name or alias
+---
+uint8 OK=0
+uint8 NOT_FOUND=1                    # unknown object, or the arena does not say, or no room
+
+uint8 code
+string location_id                   # a shelf is also a location
+string object_name                   # as the robot says it, like the next two
+string location_name
+string similar_name                  # category of the objects already there; empty if none

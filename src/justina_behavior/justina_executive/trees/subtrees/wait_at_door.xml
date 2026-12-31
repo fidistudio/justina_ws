@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!--
+  Waits outside the arena, less than 1.2 m from the closed door and facing it, until
+  somebody opens it:
+
+    <include path="../subtrees/wait_at_door.xml"/>
+    ...
+    <SubTree ID="WaitAtDoor"/>
+
+  She only says that she is ready if the door is closed. For the laser anything wide in
+  front of her is a closed door.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="WaitAtDoor">
+    <Fallback>
+      <WaitForDoor timeout_s="2"/>
+      <Sequence>
+        <Say template_key="door.waiting"/>
+        <WaitForDoor/>
+      </Sequence>
+    </Fallback>
+  </BehaviorTree>
+</root>

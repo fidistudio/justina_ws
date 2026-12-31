@@ -23,8 +23,10 @@ from launch.actions import (
     DeclareLaunchArgument,
     IncludeLaunchDescription,
     OpaqueFunction,
+    RegisterEventHandler,
 )
 from launch.conditions import IfCondition, UnlessCondition
+from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node, SetParameter
 from launch_ros.substitutions import FindPackageShare
@@ -61,26 +63,40 @@ def spawn_justina(context):
     ]
 
 
+def spawn_model(item):
+    """Spawn an entry of config/objects.yaml."""
+    return Node(
+        package='ros_gz_sim',
+        executable='create',
+        name=f"create_{item['name']}",
+        arguments=[
+            '-name', item['name'],
+            '-file', f"model://{item['model']}",
+            '-x', str(item['x']),
+            '-y', str(item['y']),
+            '-z', str(item['z']),
+            '-Y', str(item.get('yaw', 0.0)),
+        ],
+        output='screen',
+    )
+
+
 def spawn_objects(context):
-    """Spawn the loose objects of config/objects.yaml for the world."""
+    """Spawn the furniture of config/objects.yaml and then the objects of the scene."""
     objects = Path(get_package_share_directory('justina_gazebo'), 'config', 'objects.yaml')
     world = LaunchConfiguration('world').perform(context)
-    return [
-        Node(
-            package='ros_gz_sim',
-            executable='create',
-            name=f"create_{item['name']}",
-            arguments=[
-                '-name', item['name'],
-                '-file', f"model://{item['model']}",
-                '-x', str(item['x']),
-                '-y', str(item['y']),
-                '-z', str(item['z']),
-            ],
-            output='screen',
-        )
-        for item in yaml.safe_load(objects.read_text()).get(world, [])
-    ]
+    scenes = yaml.safe_load(objects.read_text()).get(world, {})
+    scene = LaunchConfiguration('scene').perform(context)
+
+    actions = [spawn_model(item) for item in scenes.get(scene, [])]
+    for item in reversed(scenes.get('furniture', [])):
+        furniture = spawn_model(item)
+        # Whatever goes on it waits until it is there.
+        actions = [
+            furniture,
+            RegisterEventHandler(OnProcessExit(target_action=furniture, on_exit=actions)),
+        ]
+    return actions
 
 
 def generate_launch_description():
@@ -146,6 +162,11 @@ def generate_launch_description():
                 default_value='true',
                 choices=['true', 'false'],
                 description='Spawn the loose objects of config/objects.yaml',
+            ),
+            DeclareLaunchArgument(
+                'scene',
+                default_value='default',
+                description='Which objects of config/objects.yaml, such as pick_and_place',
             ),
             # Every ROS node started below runs on the Gazebo clock.
             SetParameter(name='use_sim_time', value=True),

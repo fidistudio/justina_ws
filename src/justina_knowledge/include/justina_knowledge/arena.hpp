@@ -60,6 +60,7 @@ struct ObjectType : Entity
   // Only to compare objects, if somebody measured them.
   std::optional<std::array<double, 3>> sizeCm;
   std::optional<double> weightG;
+  std::string tidyToId;  // categories only: the location where it goes when she tidies up
 };
 
 /// A zone of the arena, such as the kitchen.
@@ -69,13 +70,15 @@ struct Room : Entity
   std::vector<Pose2D> searchPoses;  // where to stand to look around the room
 };
 
-/// A piece of furniture or a place inside a room, such as the fridge.
+/// A piece of furniture or a place inside a room, such as the fridge. Each shelf of a
+/// cabinet is a location too, right after its cabinet and with its nav_poses.
 struct Location : Entity
 {
   std::string roomId;
   std::string locationClass;  // table, shelf, door...
   std::vector<Pose2D> navPoses;  // where to stand to reach it; at least one
   std::optional<Point3D> surface;  // where to take and leave objects, if it has one
+  std::string partOfId;  // only for a shelf: the cabinet that it is in
 };
 
 /// The arena layer of the knowledge base: what the Setup Days announce.

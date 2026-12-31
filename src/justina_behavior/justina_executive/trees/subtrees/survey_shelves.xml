@@ -1,0 +1,56 @@
+<?xml version="1.0"?>
+<!--
+  Goes to a cabinet and looks at each of its shelves, so that the knowledge base remembers
+  what is where and GetDestination can tell where another object goes:
+
+    <include path="../subtrees/survey_shelves.xml"/>
+    ...
+    <SubTree ID="SurveyShelves" location="pantry"/>
+
+  An empty shelf is also an answer. It fails, and says so, if she cannot get there or the
+  camera gives no image of some shelf: she would take it for an empty one.
+-->
+<root BTCPP_format="4">
+  <include path="look_over_table.xml"/>
+
+  <BehaviorTree ID="SurveyShelves">
+    <Sequence>
+      <ResolveLocation spoken="{location}" shelves="{shelves}"/>
+      <Parallel success_count="-1" failure_count="1">
+        <PrepareSkill skill="detect_objects" state="active"/>
+        <SubTree ID="GoToPlace" place="{location}" display_name="{name}"/>
+      </Parallel>
+      <Fallback>
+        <LoopString queue="{shelves}" value="{shelf}">
+          <SubTree ID="SurveyShelf" shelf="{shelf}"/>
+        </LoopString>
+        <ForceFailure>
+          <Say template_key="look.failed"/>
+        </ForceFailure>
+      </Fallback>
+      <ReleaseSkill skill="detect_objects"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="SurveyShelf">
+    <Sequence>
+      <ResolveLocation spoken="{shelf}" surface="{surface}"/>
+      <Gaze mode="look_at_point" point="{surface}"/>
+      <UnsetBlackboard key="seen"/>
+      <Script code="has_looked := false"/>
+      <Repeat num_cycles="2">
+        <SubTree ID="AddObjectsInView" object="" seen="{seen}" count="{count}"
+                 object_ids="{object_ids}" has_looked="{has_looked}"/>
+      </Repeat>
+      <ScriptCondition code="has_looked"/>
+      <!-- The other shelves are also in the image. -->
+      <KeepObjectsOn objects="{seen}" surface="{surface}" radius="0.5"/>
+      <LoopObjects queue="{seen}" value="{object}">
+        <Sequence>
+          <ReadObject object="{object}" object_id="{id}"/>
+          <UpdateObject object="{id}" state="at_location" owner="{shelf}"/>
+        </Sequence>
+      </LoopObjects>
+    </Sequence>
+  </BehaviorTree>
+</root>

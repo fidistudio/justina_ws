@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!--
+  Goes to a table, looks at each object on it and says what it is:
+
+    <include path="../subtrees/survey_table.xml"/>
+    ...
+    <SubTree ID="SurveyTable" location="dining_table" objects="{objects}"/>
+
+  location needs a surface. objects has what is on it, for LoopObjects: what she sees
+  behind, on other furniture, is left out.
+-->
+<root BTCPP_format="4">
+  <include path="look_over_table.xml"/>
+
+  <BehaviorTree ID="SurveyTable">
+    <Sequence>
+      <ResolveLocation spoken="{location}" surface="{surface}"/>
+      <SubTree ID="LookOverTable" object="" location="{location}" display_name="{name}"
+               seen="{objects}"/>
+      <KeepObjectsOn objects="{objects}" surface="{surface}"/>
+      <LoopObjects queue="{objects}" value="{object}">
+        <SubTree ID="ShowObject" object="{object}" location="{location}"/>
+      </LoopObjects>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- One object at a time, for the referee to see which one she is talking about. -->
+  <BehaviorTree ID="ShowObject">
+    <Sequence>
+      <ReadObject object="{object}" object_id="{id}" position="{position}"/>
+      <UpdateObject object="{id}" state="at_location" owner="{location}"/>
+      <!-- Only for the name: it depends on the shelves, and she may not know them yet. -->
+      <ForceSuccess>
+        <GetDestination object="{id}" object_name="{name}"/>
+      </ForceSuccess>
+      <ForceSuccess>
+        <Gaze mode="look_at_point" point="{position}"/>
+      </ForceSuccess>
+      <Script code="slots := 'object=' .. name"/>
+      <Say template_key="object.found" slots="{slots}"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

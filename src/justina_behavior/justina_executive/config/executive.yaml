@@ -100,3 +100,12 @@
         detect_objects: cold
         perceive_people: warm
         perceive_placement: warm
+      pick_and_place:           # nobody talks to her: only the detector stays loaded
+        gaze: hot
+        manipulation: hot
+        say: hot
+        listen: cold
+        interpret: cold
+        detect_objects: warm
+        perceive_people: cold
+        perceive_placement: warm

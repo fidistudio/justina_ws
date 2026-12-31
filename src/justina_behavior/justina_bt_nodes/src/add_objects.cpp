@@ -17,7 +17,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -32,7 +31,6 @@ namespace
 {
 
 using Detections = std::vector<justina_interfaces::msg::Detection>;
-using Points = std::vector<geometry_msgs::msg::Point>;
 
 // m between two sightings of an object: at the edge of the image only a part is seen, and
 // its center moves.
@@ -45,15 +43,22 @@ struct Pair
   std::size_t inView;
 };
 
+/// What the detector thinks that an object is.
+[[nodiscard]] const auto & bestOf(const justina_interfaces::msg::Detection & object)
+{
+  return object.detection.results.front().hypothesis;
+}
+
 }  // namespace
 
-void addNewObjects(Points & seen, const Points & view)
+void addNewObjects(Detections & seen, const Detections & view)
 {
   std::vector<Pair> pairs;
   for (std::size_t i = 0; i < seen.size(); ++i) {
+    const auto before = centerOf(seen[i]).point;
     for (std::size_t j = 0; j < view.size(); ++j) {
-      const double distance = std::hypot(
-        seen[i].x - view[j].x, seen[i].y - view[j].y, seen[i].z - view[j].z);
+      const auto now = centerOf(view[j]).point;
+      const double distance = std::hypot(before.x - now.x, before.y - now.y, before.z - now.z);
       if (distance < kSameObject) {
         pairs.push_back({distance, i, j});
       }
@@ -67,6 +72,9 @@ void addNewObjects(Points & seen, const Points & view)
     if (!isTaken[pair.inSeen] && !isKnown[pair.inView]) {
       isTaken[pair.inSeen] = true;
       isKnown[pair.inView] = true;
+      if (bestOf(view[pair.inView]).score > bestOf(seen[pair.inSeen]).score) {
+        seen[pair.inSeen] = view[pair.inView];
+      }
     }
   }
   for (std::size_t j = 0; j < view.size(); ++j) {
@@ -85,9 +93,9 @@ BT::PortsList AddObjects::providedPorts()
 {
   return {
     BT::InputPort<Detections>("detections", "From DetectObjects"),
-    BT::BidirectionalPort<Points>("seen", "Where the objects so far are"),
+    BT::BidirectionalPort<Detections>("seen", "The objects so far"),
     BT::OutputPort<int>("count", "How many there are so far"),
-    BT::BidirectionalPort<std::vector<std::string>>("object_ids", "The types so far"),
+    BT::OutputPort<std::vector<std::string>>("object_ids", "The types so far"),
   };
 }
 
@@ -97,19 +105,14 @@ BT::NodeStatus AddObjects::tick()
   if (!detections) {
     throw BT::RuntimeError{"AddObjects: ", detections.error()};
   }
-  Points view;
-  std::ranges::transform(
-    *detections, std::back_inserter(view),
-    [](const auto & detection) {return centerOf(detection).point;});
-  auto seen = getInput<Points>("seen").value_or(Points{});
-  addNewObjects(seen, view);
+  auto seen = getInput<Detections>("seen").value_or(Detections{});
+  addNewObjects(seen, *detections);
   RCLCPP_INFO(
     rclcpp::get_logger("executive"), "%s: %zu in this view, %zu so far", name().c_str(),
-    view.size(), seen.size());
-  auto types = getInput<std::vector<std::string>>("object_ids").value_or(
-    std::vector<std::string>{});
-  for (const auto & detection : *detections) {
-    const auto & type = detection.detection.results.front().hypothesis.class_id;
+    detections->size(), seen.size());
+  std::vector<std::string> types;
+  for (const auto & object : seen) {
+    const auto & type = bestOf(object).class_id;
     if (std::ranges::find(types, type) == types.end()) {
       types.push_back(type);
     }

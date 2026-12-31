@@ -11,7 +11,7 @@
     backend: onnx             # justina_vision.detectors entry point
     device: auto              # auto: the GPU if ONNX Runtime can use it, else the CPU
     min_score: 0.35           # from 0 to 1; below it, a detection is noise
-    max_overlap: 0.6          # two boxes that overlap more (IoU) are the same object
+    max_overlap: 0.5          # two boxes that overlap more (IoU) are the same object
 
 /perception/detect_objects:
   ros__parameters:

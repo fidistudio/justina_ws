@@ -5,8 +5,8 @@
         <Action ID="AddObjects">
             <input_port name="detections" type="std::vector&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">From DetectObjects</input_port>
             <output_port name="count" type="int">How many there are so far</output_port>
-            <inout_port name="object_ids" type="std::vector&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, std::allocator&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt; &gt; &gt;">The types so far</inout_port>
-            <inout_port name="seen" type="std::vector&lt;geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">Where the objects so far are</inout_port>
+            <output_port name="object_ids" type="std::vector&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, std::allocator&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt; &gt; &gt;">The types so far</output_port>
+            <inout_port name="seen" type="std::vector&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">The objects so far</inout_port>
         </Action>
         <Action ID="AmendPlan">
             <input_port name="patch" type="justina_interfaces::msg::ParamPatch_&lt;std::allocator&lt;void&gt; &gt;">From Interpret</input_port>
@@ -97,6 +97,14 @@
             <input_port name="tilt" type="float" default="0.000000">fixed and scan: radians, positive upwards</input_port>
             <output_port name="code" type="unsigned char">Gaze result code: 0 SUCCEEDED, 1 TARGET_LOST, 2 PREEMPTED, 3 OUT_OF_RANGE</output_port>
         </Action>
+        <Action ID="GetDestination">
+            <input_port name="object" type="std::string">Id, name or alias of the object</input_port>
+            <input_port name="service_name" type="std::string" default="">Service name</input_port>
+            <output_port name="location" type="std::string">Knowledge id of the place, maybe a shelf</output_port>
+            <output_port name="location_name" type="std::string">Name the robot says</output_port>
+            <output_port name="object_name" type="std::string">Name the robot says, also if it fails</output_port>
+            <output_port name="similar" type="std::string">What is already there; empty if nothing</output_port>
+        </Action>
         <Action ID="GetRobotPose">
             <output_port name="pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where it is, in the map</output_port>
         </Action>
@@ -114,6 +122,10 @@
             <output_port name="code" type="unsigned char">Code of ManipulationOutcome, 0 SUCCEEDED</output_port>
             <output_port name="step" type="std::string">approach, ready, detected, close; lower, release</output_port>
         </Action>
+        <Condition ID="HasTime">
+            <input_port name="deadline" type="double">From StartClock</input_port>
+            <input_port name="seconds" type="double">What the next step takes</input_port>
+        </Condition>
         <Condition ID="HasWord">
             <input_port name="text" type="std::string">What somebody said, from Listen</input_port>
             <input_port name="words" type="std::string">The words, separated by ;</input_port>
@@ -139,6 +151,12 @@
             <input_port name="place" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">From ResolveLocation</input_port>
             <input_port name="pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">From GetRobotPose</input_port>
         </Condition>
+        <Action ID="KeepObjectsOn">
+            <input_port name="height" type="double" default="0.300000">m above it</input_port>
+            <input_port name="radius" type="double" default="1.000000">m from the surface point, on the floor</input_port>
+            <input_port name="surface" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">From ResolveLocation</input_port>
+            <inout_port name="objects" type="std::vector&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">From AddObjects; empty = none</inout_port>
+        </Action>
         <Action ID="Listen">
             <input_port name="action_name" type="std::string" default="">Action server name</input_port>
             <input_port name="max_utterance_s" type="float" default="0.000000">Longest phrase; 0 = Listen's parameter</input_port>
@@ -151,6 +169,11 @@
             <output_port name="entity_id" type="std::string">Knowledge id (closed_set) or yes/no</output_port>
             <output_port name="text" type="std::string">What was heard</output_port>
         </Action>
+        <Decorator ID="LoopObjects">
+            <input_port name="if_empty" type="BT::NodeStatus" default="SUCCESS">Status to return if queue is empty: SUCCESS, FAILURE, SKIPPED</input_port>
+            <output_port name="value" type="justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt;"/>
+            <inout_port name="queue" type="BT::AnyTypeAllowed"/>
+        </Decorator>
         <Action ID="MoveToNamedPose">
             <input_port name="action_name" type="std::string" default="">Action server name</input_port>
             <input_port name="arm" type="std::string" default="any">left or right: only that arm; any or both: all that the pose has</input_port>
@@ -222,6 +245,11 @@
             <input_port name="skill" type="std::string">Skill name, as in the executive's skills parameter</input_port>
             <input_port name="state" type="std::string" default="active">inactive (loaded) or active</input_port>
         </Action>
+        <Action ID="ReadObject">
+            <input_port name="object" type="justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt;">From LoopObjects</input_port>
+            <output_port name="object_id" type="std::string">Its knowledge id</output_port>
+            <output_port name="position" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">Its center</output_port>
+        </Action>
         <Action ID="ReleaseSkill">
             <input_port name="skill" type="std::string">Skill name, as in the executive's skills parameter</input_port>
         </Action>
@@ -241,6 +269,7 @@
             <output_port name="display_name" type="std::string">Name the robot says, e.g. white table</output_port>
             <output_port name="entity_id" type="std::string">Knowledge id of the place</output_port>
             <output_port name="pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where to stand to reach it</output_port>
+            <output_port name="shelves" type="std::vector&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, std::allocator&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt; &gt; &gt;">Ids of its shelves, if a cabinet</output_port>
             <output_port name="surface" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">On top of the furniture</output_port>
         </Action>
         <Action ID="RunPlan">
@@ -253,6 +282,10 @@
             <input_port name="template_key" type="std::string" default="">PhraseBank key, e.g. plan.goto</input_port>
             <input_port name="text" type="std::string" default="">Free text, said when template_key is empty</input_port>
             <output_port name="spoken" type="std::string">The sentence that was said</output_port>
+        </Action>
+        <Action ID="StartClock">
+            <input_port name="minutes" type="double">What the test takes</input_port>
+            <output_port name="deadline" type="double">When it ends, for HasTime</output_port>
         </Action>
         <Action ID="UpdateObject">
             <input_port name="object" type="std::string">Knowledge id of the object</input_port>

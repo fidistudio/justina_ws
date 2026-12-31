@@ -37,6 +37,7 @@ set(srv_files
   "srv/CompareObjects.srv"
   "srv/ComputeBasePlacement.srv"
   "srv/GetCapabilities.srv"
+  "srv/GetDestination.srv"
   "srv/GetFacts.srv"
   "srv/GetVocabulary.srv"
   "srv/MatchPerson.srv"

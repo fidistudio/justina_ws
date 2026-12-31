@@ -19,23 +19,24 @@
 #include <vector>
 
 #include "behaviortree_cpp/action_node.h"
-#include "geometry_msgs/msg/point.hpp"
+#include "justina_interfaces/msg/detection.hpp"
 
 namespace justina_bt_nodes
 {
 
 /// Adds to seen the objects of a view that are not there yet. Each object of the view is
 /// at most one of those seen before, the closest one, so two cans side by side are two.
+/// Of the same object it keeps the view with the best score.
 void addNewObjects(
-  std::vector<geometry_msgs::msg::Point> & seen,
-  const std::vector<geometry_msgs::msg::Point> & view);
+  std::vector<justina_interfaces::msg::Detection> & seen,
+  const std::vector<justina_interfaces::msg::Detection> & view);
 
 /// Counts the objects of several views of the same furniture, each one once.
 ///
 ///   <DetectObjects queries="drinks" detections="{detections}"/>
 ///   <AddObjects detections="{detections}" seen="{seen}" count="{count}"/>
 ///
-/// seen has where the objects so far are, count how many and object_ids of what types,
+/// seen has the objects so far, for LoopObjects, count how many and object_ids their types,
 /// each one once. It never fails.
 class AddObjects : public BT::SyncActionNode
 {

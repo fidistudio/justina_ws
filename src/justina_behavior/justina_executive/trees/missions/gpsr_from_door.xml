@@ -6,21 +6,15 @@
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: gpsr_from_door}"
 
-  For the laser anything wide in front of her is a closed door. That is why gpsr does not
-  wait: inside the lab it could be a table.
+  gpsr does not wait: inside the lab the closed door could be a table.
 -->
 <root BTCPP_format="4" main_tree_to_execute="GpsrFromDoor">
   <include path="../subtrees/take_orders.xml"/>
+  <include path="../subtrees/wait_at_door.xml"/>
 
   <BehaviorTree ID="GpsrFromDoor">
     <Sequence>
-      <Fallback>
-        <WaitForDoor timeout_s="2"/>
-        <Sequence>
-          <Say template_key="door.waiting"/>
-          <WaitForDoor/>
-        </Sequence>
-      </Fallback>
+      <SubTree ID="WaitAtDoor"/>
       <SubTree ID="TakeOrders"/>
     </Sequence>
   </BehaviorTree>

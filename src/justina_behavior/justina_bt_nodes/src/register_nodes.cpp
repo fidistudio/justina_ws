@@ -18,6 +18,7 @@
 #include <functional>
 #include <memory>
 
+#include "behaviortree_cpp/decorators/loop_node.h"
 #include "behaviortree_ros2/ros_node_params.hpp"
 #include "justina_bt_nodes/add_objects.hpp"
 #include "justina_bt_nodes/ask_image_action.hpp"
@@ -30,6 +31,7 @@
 #include "justina_bt_nodes/follow_behind_action.hpp"
 #include "justina_bt_nodes/forget_people.hpp"
 #include "justina_bt_nodes/gaze_action.hpp"
+#include "justina_bt_nodes/get_destination.hpp"
 #include "justina_bt_nodes/get_robot_pose.hpp"
 #include "justina_bt_nodes/get_search_plan.hpp"
 #include "justina_bt_nodes/handover_action.hpp"
@@ -37,7 +39,9 @@
 #include "justina_bt_nodes/interpret_action.hpp"
 #include "justina_bt_nodes/is_holding.hpp"
 #include "justina_bt_nodes/is_near.hpp"
+#include "justina_bt_nodes/keep_objects_on.hpp"
 #include "justina_bt_nodes/listen_action.hpp"
+#include "justina_bt_nodes/mission_clock.hpp"
 #include "justina_bt_nodes/move_to_named_pose_action.hpp"
 #include "justina_bt_nodes/navigate_to_action.hpp"
 #include "justina_bt_nodes/next_person.hpp"
@@ -46,6 +50,7 @@
 #include "justina_bt_nodes/pick_action.hpp"
 #include "justina_bt_nodes/place_action.hpp"
 #include "justina_bt_nodes/prepare_skill.hpp"
+#include "justina_bt_nodes/read_object.hpp"
 #include "justina_bt_nodes/release_skill.hpp"
 #include "justina_bt_nodes/remember_person.hpp"
 #include "justina_bt_nodes/resolve_location.hpp"
@@ -89,6 +94,11 @@ void registerNodes(
   factory.registerNodeType<FacePoint>("FacePoint");
   factory.registerNodeType<HasWord>("HasWord");
   factory.registerNodeType<IsNear>("IsNear");
+  factory.registerNodeType<KeepObjectsOn>("KeepObjectsOn");
+  factory.registerNodeType<BT::LoopNode<justina_interfaces::msg::Detection>>("LoopObjects");
+  factory.registerNodeType<ReadObject>("ReadObject");
+  factory.registerNodeType<StartClock>("StartClock", node->get_clock());
+  factory.registerNodeType<HasTime>("HasTime", node->get_clock());
   factory.registerNodeType<NextPerson>("NextPerson");
   const auto tf = std::make_shared<Tf>(*node);
   factory.registerNodeType<GetRobotPose>(
@@ -136,6 +146,8 @@ void registerNodes(
     "ResolveLocation", BT::RosNodeParams{node, "/knowledge/resolve"});
   factory.registerNodeType<ChooseObject>(
     "ChooseObject", BT::RosNodeParams{node, "/knowledge/compare_objects"});
+  factory.registerNodeType<GetDestination>(
+    "GetDestination", BT::RosNodeParams{node, "/knowledge/get_destination"});
   factory.registerNodeType<GetSearchPlan>(
     "GetSearchPlan", BT::RosNodeParams{node, "/knowledge/search_plan"});
   factory.registerNodeType<UpdateObject>(

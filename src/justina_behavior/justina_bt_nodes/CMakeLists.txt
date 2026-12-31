@@ -30,6 +30,7 @@ add_library(${PROJECT_NAME} SHARED
   src/follow_behind_action.cpp
   src/forget_people.cpp
   src/gaze_action.cpp
+  src/get_destination.cpp
   src/get_robot_pose.cpp
   src/get_search_plan.cpp
   src/handover_action.cpp
@@ -37,7 +38,9 @@ add_library(${PROJECT_NAME} SHARED
   src/interpret_action.cpp
   src/is_holding.cpp
   src/is_near.cpp
+  src/keep_objects_on.cpp
   src/listen_action.cpp
+  src/mission_clock.cpp
   src/move_to_named_pose_action.cpp
   src/navigate_to_action.cpp
   src/next_person.cpp
@@ -46,6 +49,7 @@ add_library(${PROJECT_NAME} SHARED
   src/pick_action.cpp
   src/place_action.cpp
   src/prepare_skill.cpp
+  src/read_object.cpp
   src/register_nodes.cpp
   src/release_skill.cpp
   src/remember_person.cpp
@@ -114,6 +118,12 @@ if(BUILD_TESTING)
 
   ament_add_gtest(test_drained_action_node test/test_drained_action_node.cpp)
   target_link_libraries(test_drained_action_node ${PROJECT_NAME})
+
+  ament_add_gtest(test_keep_objects_on test/test_keep_objects_on.cpp)
+  target_link_libraries(test_keep_objects_on ${PROJECT_NAME})
+
+  ament_add_gtest(test_mission_clock test/test_mission_clock.cpp)
+  target_link_libraries(test_mission_clock ${PROJECT_NAME})
 
   ament_add_gtest(test_next_person test/test_next_person.cpp)
   target_link_libraries(test_next_person ${PROJECT_NAME})

@@ -11,3 +11,4 @@ string display_name
 geometry_msgs/PoseStamped[] nav_poses
 bool has_manip_frame
 geometry_msgs/PoseStamped manip_frame
+string[] shelf_ids                   # of a cabinet: each one is also a location

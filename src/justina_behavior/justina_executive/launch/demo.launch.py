@@ -49,6 +49,10 @@ The robot is Gazebo, unless hardware:=real (see the README).
     # or, to receive two guests, with profile:=hri (see the README):
     ros2 action send_goal /executive/run_mission \
         justina_interfaces/action/RunMission "{mission: hri}"
+    # or, to look at the table and the cabinet of Pick and Place, with
+    # scene:=pick_and_place:
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: pick_and_place}"
 
 Say, Listen, Interpret, Gaze, Manipulation and the perception Skills start unconfigured on
 purpose: the executive brings them to what the profile keeps (Gaze and
@@ -86,6 +90,8 @@ def generate_launch_description() -> LaunchDescription:
                               description='Where the hardware layer runs, see navigation'),
         DeclareLaunchArgument('world', default_value='biorobotics_lab',
                               description='Gazebo world'),
+        DeclareLaunchArgument('scene', default_value='default',
+                              description='Objects of the Gazebo world, such as pick_and_place'),
         DeclareLaunchArgument('venue', default_value='biorobotics_lab',
                               description='Venue: Nav2 map and knowledge base arena'),
         DeclareLaunchArgument('profile', default_value='default',
@@ -94,6 +100,7 @@ def generate_launch_description() -> LaunchDescription:
         GroupAction([
             include('justina_navigation', 'navigation.launch.py',
                     hardware=hardware, world=LaunchConfiguration('world'),
+                    scene=LaunchConfiguration('scene'),
                     venue=LaunchConfiguration('venue')),
         ]),
         GroupAction([

@@ -100,7 +100,12 @@ Resolution resolution(
   const Entity & entity, std::vector<Pose2D> navPoses = {},
   std::optional<Point3D> surface = std::nullopt)
 {
-  return {entity.id, entity.displayName, std::move(navPoses), surface};
+  return {entity.id, entity.displayName, std::move(navPoses), surface, {}};
+}
+
+Resolution resolution(const Location & location)
+{
+  return resolution(location, location.navPoses, location.surface);
 }
 
 }  // namespace
@@ -177,7 +182,11 @@ std::optional<Resolution> WorldStateService::resolve(Kind kind, std::string_view
       break;
     case Kind::Locations:
       if (const auto * location = findByName(m_arena.locations, name)) {
-        return resolution(*location, location->navPoses, location->surface);
+        auto found = resolution(*location);
+        for (const auto * shelf : shelvesOf(location->id)) {
+          found.shelfIds.push_back(shelf->id);
+        }
+        return found;
       }
       break;
     case Kind::Persons:
@@ -203,8 +212,13 @@ std::vector<Entity> WorldStateService::vocabulary(Kind kind) const
   switch (kind) {
     case Kind::Rooms:
       return {m_arena.rooms.begin(), m_arena.rooms.end()};
-    case Kind::Locations:
-      return {m_arena.locations.begin(), m_arena.locations.end()};
+    case Kind::Locations: {
+        std::vector<Entity> furniture;
+        std::ranges::copy_if(
+          m_arena.locations, std::back_inserter(furniture), &std::string::empty,
+          &Location::partOfId);
+        return furniture;
+      }
     case Kind::Persons:
       return m_arena.personNames;
     case Kind::Guests: {
@@ -245,7 +259,8 @@ std::optional<std::vector<std::string>> WorldStateService::searchPlan(
       const auto location = std::ranges::find(m_arena.locations, id, &Location::id);
       const bool isInRoom =
         onlyRoom == nullptr || isInside(m_arena.rooms, location->roomId, *onlyRoom);
-      const bool isUseful = isInRoom && (!needsSurface || location->surface);
+      const bool isReachable = location->surface && location->partOfId.empty();
+      const bool isUseful = isInRoom && (!needsSurface || isReachable);
       if (isUseful && !contains(places, id)) {
         places.push_back(id);
       }
@@ -259,7 +274,7 @@ std::optional<std::vector<std::string>> WorldStateService::searchPlan(
   std::ranges::for_each((hasOwnPlaces ? object : category)->usualLocationIds, add);
   if (onlyRoom != nullptr) {  // somebody said that it is there
     for (const auto & location : m_arena.locations) {
-      if (location.surface) {
+      if (location.surface && location.partOfId.empty()) {
         add(location.id);
       }
     }
@@ -315,6 +330,47 @@ std::vector<ObjectSighting> WorldStateService::sightings(
              (location.empty() || isThere);
     });
   return found;
+}
+
+std::optional<Destination> WorldStateService::destinationOf(std::string_view object) const
+{
+  const auto * type = findByName(m_arena.objects, normalizeName(object));
+  if (type == nullptr) {
+    return std::nullopt;
+  }
+  const auto & category = *std::ranges::find(
+    m_arena.categories, type->categoryId, &ObjectType::id);
+  const auto place = std::ranges::find(m_arena.locations, category.tidyToId, &Location::id);
+  if (place == m_arena.locations.end()) {
+    return std::nullopt;
+  }
+  const auto shelves = shelvesOf(place->id);
+  if (shelves.empty()) {
+    return Destination{resolution(*place), {}};
+  }
+
+  const auto similarOn = [&](const Location * shelf) {
+      return sightings(category.id, shelf->id).size();
+    };
+  const auto best = *std::ranges::max_element(shelves, {}, similarOn);
+  if (similarOn(best) > 0) {
+    return Destination{resolution(*best), category.displayName};
+  }
+  const auto empty = std::ranges::find_if(
+    shelves, [this](const Location * shelf) {return sightings("", shelf->id).empty();});
+  return empty == shelves.end() ? std::nullopt :
+         std::optional{Destination{resolution(**empty), {}}};
+}
+
+std::vector<const Location *> WorldStateService::shelvesOf(std::string_view cabinetId) const
+{
+  std::vector<const Location *> shelves;
+  for (const auto & location : m_arena.locations) {
+    if (location.partOfId == cabinetId) {
+      shelves.push_back(&location);
+    }
+  }
+  return shelves;
 }
 
 std::optional<Resolution> WorldStateService::compareObjects(
