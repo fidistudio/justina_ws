@@ -48,8 +48,10 @@
       <LoopString queue="container;shelf" value="{class}">
         <Sequence>
           <Script code="@held := ''"/>
-          <SubTree ID="PutAway" objects="{on_table}" to_class="{class}"/>
-          <SubTree ID="PutAway" objects="{on_counter}" to_class="{class}"/>
+          <SubTree ID="PutAway" objects="{on_table}" from="dining_table"
+                   to_class="{class}"/>
+          <SubTree ID="PutAway" objects="{on_counter}" from="work_desk"
+                   to_class="{class}"/>
           <SubTree ID="LeaveHeld"/>
         </Sequence>
       </LoopString>
@@ -68,7 +70,7 @@
 
   <!-- Only the objects that go to a place of that class of the arena. She takes two in each
        trip, one in each hand: {@held} is the first one, {@held_arm} its arm and {@held_to}
-       where it goes. -->
+       where it goes. from is the table: there may be another coke in the cabinet. -->
   <BehaviorTree ID="PutAway">
     <LoopObjects queue="{objects}" value="{object}">
       <ForceSuccess>
@@ -80,8 +82,8 @@
           <HasTime deadline="{@deadline}" seconds="120"/>
           <Script code="arm := @held == '' ? '' :
                                @held_arm == 'left_arm' ? 'right_arm' : 'left_arm'"/>
-          <SubTree ID="TakeObject" object="{id}" from="" arm="{arm}" arm_used="{arm_used}"
-                   object_id="{taken}"/>
+          <SubTree ID="TakeObject" object="{id}" from="{from}" arm="{arm}"
+                   arm_used="{arm_used}" object_id="{taken}"/>
           <IfThenElse>
             <ScriptCondition code="@held == ''"/>
             <Script code="@held := taken; @held_arm := arm_used; @held_to := to"/>

@@ -733,8 +733,11 @@ protected:
           };
         return config;
       };
+    // She only finds it on the table where she saw it.
     m_factory.addSubstitutionRule(
-      "*TakeObject*", moves('T', "taken := id; arm_used := arm == '' ? 'left_arm' : arm"));
+      "*TakeObject*", moves(
+        'T', "taken := from == 'dining_table' ? id : ''; "
+        "arm_used := arm == '' ? 'left_arm' : arm"));
     m_factory.addSubstitutionRule("*LeaveObject*", moves('L', ""));
   }
 
