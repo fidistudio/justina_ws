@@ -1159,7 +1159,7 @@ A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`
 along the path, the arms folded and the torso down. To take an object it uses
 `ApproachObject` (`trees/subtrees/approach_object.xml`): with less than 3 m left it
 raises the torso and looks for the object, and when it sees it, it drives to the pose
-`FaceObject` gives, 60 cm from the object. If she arrives without seeing it, she looks from side to
+`FaceObject` gives, 58 cm from the object. If she arrives without seeing it, she looks from side to
 side of the table. Then `PickLooking` (`trees/subtrees/pick_looking.xml`) takes it. The
 pose of a place only takes the robot there: save it close to the table and facing it.
 

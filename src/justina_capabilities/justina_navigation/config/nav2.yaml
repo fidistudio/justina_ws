@@ -96,8 +96,8 @@ controller_server:
     general_goal_checker:
       plugin: "nav2_controller::SimpleGoalChecker"
       stateful: true
-      xy_goal_tolerance: 0.05 # the arms are short: 8 cm farther from a table they do not reach
-      yaw_goal_tolerance: 0.15
+      xy_goal_tolerance: 0.03 # the arms are short: she stops as soon as she is this near, always on this side
+      yaw_goal_tolerance: 0.1
       path_length_tolerance: 1.0
     PathHandler:
       plugin: "nav2_controller::FeasiblePathHandler"

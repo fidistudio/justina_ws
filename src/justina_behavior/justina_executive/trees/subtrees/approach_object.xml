@@ -76,7 +76,7 @@
     <Sequence>
       <!-- At a distance from the object and not from the furniture: her place on the map may be
            10 cm off, and then the arm does not reach. -->
-      <FaceObject place="{place}" position="{position}" arm_used="{arm}" distance="0.60"
+      <FaceObject place="{place}" position="{position}" arm_used="{arm}" distance="0.58"
                   pose="{goal}"/>
       <Parallel success_count="1" failure_count="1">
         <Parallel success_count="-1" failure_count="1">

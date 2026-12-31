@@ -248,8 +248,9 @@ Si no pasa por una puerta, sube \cod{cost_scaling_factor} o baja \cod{inflation_
 
 \subsection{Qué tan exacto llega}
 
-\cod{xy_goal_tolerance} (5~cm) y \cod{yaw_goal_tolerance} (0.15~rad, unos 9 grados). Los brazos son cortos, y con 8~cm de más ya no
-alcanzan una mesa: no la subas sin probar \cod{pick_object}.
+\cod{xy_goal_tolerance} (3~cm) y \cod{yaw_goal_tolerance} (0.1~rad, unos 6 grados). Nav2 se detiene en cuanto está así de
+cerca, y por eso Justina siempre queda corta casi por toda la tolerancia. Los brazos son cortos, y con 5~cm ya no alcanzaban
+algunos objetos: no la subas sin probar \cod{pick_object}. En la simulación, con 3~cm tarda lo mismo que con 5.
 
 \subsection{Cambiar la curva del torso}
 
