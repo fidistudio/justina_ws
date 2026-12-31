@@ -1,8 +1,9 @@
 <?xml version="1.0"?>
 <!--
   Pick and Place (rulebook 5.2), so far: she looks at the dining table and at the extra
-  surface, says what each object is, looks at the cabinet, tells where each object goes and
-  throws away the trash, which is what tidy_to sends to a container.
+  surface, says what each object is, looks at the cabinet, tells where each object goes,
+  throws away the trash, which is what tidy_to sends to a container, and puts away in the
+  cabinet what goes there. The tableware stays: the dishwasher comes later.
 
     ros2 launch justina_executive demo.launch.py scene:=pick_and_place \
         profile:=pick_and_place
@@ -44,8 +45,12 @@
           <SubTree ID="TellDestinations" objects="{on_counter}"/>
         </Sequence>
       </ForceSuccess>
-      <SubTree ID="ThrowTrash" objects="{on_table}"/>
-      <SubTree ID="ThrowTrash" objects="{on_counter}"/>
+      <LoopString queue="container;shelf" value="{class}">
+        <Sequence>
+          <SubTree ID="PutAway" objects="{on_table}" to_class="{class}"/>
+          <SubTree ID="PutAway" objects="{on_counter}" to_class="{class}"/>
+        </Sequence>
+      </LoopString>
       <Say template_key="plan.done"/>
       <ReleaseSkill skill="detect_objects"/>
       <ReleaseSkill skill="say"/>
@@ -59,15 +64,15 @@
     </LoopObjects>
   </BehaviorTree>
 
-  <!-- Only the objects that go in a container. -->
-  <BehaviorTree ID="ThrowTrash">
+  <!-- Only the objects that go to a place of that class of the arena. -->
+  <BehaviorTree ID="PutAway">
     <LoopObjects queue="{objects}" value="{object}">
       <ForceSuccess>
         <Sequence>
           <ReadObject object="{object}" object_id="{id}"/>
-          <GetDestination object="{id}" location="{to}"/>
+          <GetDestination object="{id}" within_reach="{to}"/>
           <ResolveLocation spoken="{to}" location_class="{class}"/>
-          <ScriptCondition code="class == 'container'"/>
+          <ScriptCondition code="class == to_class"/>
           <HasTime deadline="{@deadline}" seconds="120"/>
           <SubTree ID="TakeObject" object="{id}" from="" arm_used="{arm_used}"
                    object_id="{taken}"/>

@@ -374,6 +374,7 @@ void KnowledgeManagerNode::onGetDestination(
   }
   response->code = GetDestination::Response::OK;
   response->location_id = destination->place.entityId;
+  response->within_reach_id = destination->withinReachId;
   response->location_name = destination->place.displayName;
   response->similar_name = destination->similarName;
 }

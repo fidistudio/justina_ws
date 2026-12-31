@@ -79,6 +79,7 @@ struct Location : Entity
   std::vector<Pose2D> navPoses;  // where to stand to reach it; at least one
   std::optional<Point3D> surface;  // where to take and leave objects, if it has one
   std::string partOfId;  // only for a shelf: the cabinet that it is in
+  bool isWithinReach{true};  // only for a shelf: if the arm can leave something on it
 };
 
 /// The arena layer of the knowledge base: what the Setup Days announce.

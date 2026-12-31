@@ -517,9 +517,11 @@ where it is.
 
 `tidy_to`, of a category, says where it goes when she tidies up, and that is also how a category is
 the trash: `tidy_to: trash_bin`. The bin is a place of `class: container`: its `surface` is the
-middle of its mouth, she drops things into it and never looks for an object there. A cabinet has `shelves`, each one with its own `surface`. If a
+middle of its mouth, she drops things into it and never looks for an object there. A cabinet has `shelves`, each one with its own `surface` and, to
+reach it, its own `nav_poses`: those of the cabinet are to see all of it. If a
 category goes to a cabinet, `/knowledge/get_destination` gives the shelf where most of its objects were seen
-and, if there are none, the first empty one of the list:
+and, if there are none, the one with fewest objects. If that shelf is `within_reach: false`, it also gives
+another one where to leave it. The arm reaches the ones between 0.6 and 0.9 m:
 
 ```bash
 ros2 service call /knowledge/get_destination justina_interfaces/srv/GetDestination "{object: coke}"
@@ -803,8 +805,8 @@ a perfect detector would, none of its 235 places for a can touched one. With no 
 15 of 292 (5 %) did, all of them with parts lower than 1 cm of clamps and of a drill
 lying down. So the detector must know the flat objects of the arena.
 
-What it cannot do yet: `location_id` of a surface (it takes any that it sees) and `arm`
-(Manipulation will choose among the places). A chair seen from behind hides its
+With `height`, it only looks at a surface within 10 cm of that height of the map, such as a shelf.
+A chair seen from behind hides its
 seat, and a low table with other furniture right behind it can pass for a seat.
 
 ## Gaze
@@ -1126,11 +1128,11 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan`, `AddOrde
 | `LoopObjects queue` | runs its child with each object of `seen` in `value` |
 | `ReadObject object` | outputs `object_id` and `position` of an object of `LoopObjects` |
 | `NextPerson people wanted near seen` | takes the closest of `people`, from `PerceivePeople`, that fits a description or a name and is not in `seen` yet; outputs `person_id`, `position`, `count`, and `needs_asking` if only the person can tell the name |
-| `PerceivePlacement mode category size location arm_used` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category`, `free_seat` or `into_container`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
+| `PerceivePlacement mode category size location surface arm_used` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category`, `free_seat` or `into_container`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
 | `RememberPerson person_name face_embedding role favorite_drink description` | tells the knowledge base whose face it is |
 | `ForgetPeople` | makes the knowledge base forget everybody: a new test has other people |
 | `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` its `location_class` and, for furniture, `surface`, or, for a cabinet, `shelves`, for `LoopString` |
-| `GetDestination object` | asks the knowledge base where an object goes when she tidies up; outputs `object_name`, `location`, maybe a shelf, `location_name` and `similar`, what is already there |
+| `GetDestination object` | asks the knowledge base where an object goes when she tidies up; outputs `object_name`, `location`, maybe a shelf, `within_reach`, where the arm can leave it, `location_name` and `similar`, what is already there |
 | `GetSearchPlan object room needs_surface` | asks the knowledge base where to look for an object; outputs `locations`, best place first, for `LoopString`. With a `room`, also the rest of its tables |
 | `UpdateObject object state owner` | tells the knowledge base where an object is now: `at_location`, `held_by_robot`, `held_by_person` or `missing`; never fails |
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
@@ -1339,12 +1341,13 @@ Still missing: the door. Until then somebody has to open it.
 
 ### Pick and Place
 
-`pick_and_place` is the test 5.2 of the rulebook. For now, of all the objects, she only takes the trash: she
+`pick_and_place` is the test 5.2 of the rulebook. For now she does not touch the tableware: she
 waits for the door, says what each object on the dining table and on the work desk (the extra surface) is while she
 looks at it, looks at the shelves of the pantry (the cabinet) and says where each object goes, "next to the drinks"
 if there are drinks on that shelf. Then she takes what `tidy_to` sends to a `container` and drops it into
-the trash bin. [Export the detector](#detectobjects) first, or she takes one object for another:
-the log says "the detector does not know" if one is missing.
+the trash bin, and puts away what goes to the cabinet, on a shelf that the arm reaches.
+[Export the detector](#detectobjects) first, or she takes one object for another: the log says "the detector does not
+know" if one is missing.
 
 ```bash
 ros2 launch justina_executive demo.launch.py scene:=pick_and_place profile:=pick_and_place

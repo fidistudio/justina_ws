@@ -31,6 +31,8 @@ BT::PortsList GetDestination::providedPorts()
       BT::InputPort<std::string>("object", "Id, name or alias of the object"),
       BT::OutputPort<std::string>("object_name", "Name the robot says, also if it fails"),
       BT::OutputPort<std::string>("location", "Knowledge id of the place, maybe a shelf"),
+      BT::OutputPort<std::string>("within_reach", "Where she can leave it: location or, if the "
+        "arm does not reach that shelf, another one"),
       BT::OutputPort<std::string>("location_name", "Name the robot says"),
       BT::OutputPort<std::string>("similar", "What is already there; empty if nothing"),
   });
@@ -52,6 +54,7 @@ BT::NodeStatus GetDestination::onResponseReceived(const Response::SharedPtr & re
     logger(), "%s: %s goes to %s", name().c_str(), response->object_name.c_str(),
     response->location_id.c_str());
   setOutput("location", response->location_id);
+  setOutput("within_reach", response->within_reach_id);
   setOutput("location_name", response->location_name);
   setOutput("similar", response->similar_name);
   return BT::NodeStatus::SUCCESS;

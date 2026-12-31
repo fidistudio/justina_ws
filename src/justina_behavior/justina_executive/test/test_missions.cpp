@@ -668,7 +668,8 @@ protected:
         self.setOutput("display_name", m_place);
         self.setOutput("shelves", Strings{"low", "high"});
         self.setOutput(
-          "location_class", std::string{m_place == "trash_bin" ? "container" : "cabinet"});
+          "location_class", std::string{m_place == "trash_bin" ? "container" :
+            m_place == "dishwasher" ? "appliance" : "shelf"});
         return BT::NodeStatus::SUCCESS;
       });
     replace(
@@ -708,10 +709,11 @@ protected:
       "GetDestination",
       {BT::InputPort<std::string>("object"), BT::OutputPort<std::string>("object_name"),
         BT::OutputPort<std::string>("location"), BT::OutputPort<std::string>("location_name"),
-        BT::OutputPort<std::string>("similar")},
+        BT::OutputPort<std::string>("within_reach"), BT::OutputPort<std::string>("similar")},
       [this](BT::TreeNode & self) {
         self.setOutput("object_name", self.getInput<std::string>("object").value());
-        self.setOutput("location", m_isTrash ? std::string{"trash_bin"} : std::string{"high"});
+        self.setOutput("location", m_destination);
+        self.setOutput("within_reach", m_destination);
         self.setOutput("location_name", std::string{"high shelf"});
         self.setOutput("similar", std::string{"drinks"});
         return BT::NodeStatus::SUCCESS;
@@ -736,7 +738,7 @@ protected:
   }
 
   bool m_seesShelves{true};
-  bool m_isTrash{false};  // the coke
+  std::string m_destination{"high"};  // of the coke
   int m_timesTaken{0};
   int m_timesLeft{0};
   std::vector<std::string> m_seen;
@@ -753,15 +755,20 @@ TEST_F(PickAndPlace, TellsWhatEachObjectIsAndWhereItGoes)
   EXPECT_EQ(
     std::ranges::count(m_said, "tidy.similar|object=coke;location=high shelf;similar=drinks"), 1);
   EXPECT_EQ(m_said.back(), "plan.done|");
-  EXPECT_EQ(m_timesTaken, 0);  // it is not trash
+  EXPECT_EQ(m_timesTaken, 1);
+  EXPECT_EQ(m_timesLeft, 1);
 }
 
-TEST_F(PickAndPlace, ThrowsTheTrashAway)
+TEST_F(PickAndPlace, PutsAwayWhatGoesInTheCabinetOrInTheTrash)
 {
-  m_isTrash = true;
+  m_destination = "trash_bin";
   EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(m_timesTaken, 1);
   EXPECT_EQ(m_timesLeft, 1);
+
+  m_destination = "dishwasher";  // not yet
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_timesTaken, 1);
 }
 
 TEST_F(PickAndPlace, WithoutSeeingTheShelvesSheDoesNotGuess)

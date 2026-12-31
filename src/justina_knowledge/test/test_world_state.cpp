@@ -303,7 +303,8 @@ TEST_F(ObjectMemory, RejectsUnknownNames)
   EXPECT_TRUE(m_world.sightings("", "").empty());
 }
 
-// In biorobotics_lab the shelves of the pantry are middle, low and top.
+// In biorobotics_lab the shelves of the pantry are middle, low and top, and the arm only
+// reaches the first one.
 class TidyUp : public ObjectMemory
 {
 protected:
@@ -321,10 +322,8 @@ TEST_F(TidyUp, AShelfMayBeReachedFromCloserThanItsCabinetIsSeen)
 {
   const auto cabinet = m_world.resolve(jk::Kind::Locations, "pantry");
   const auto middle = m_world.resolve(jk::Kind::Locations, "pantry_middle");
-  const auto top = m_world.resolve(jk::Kind::Locations, "pantry_top");
-  ASSERT_TRUE(cabinet && middle && top);
+  ASSERT_TRUE(cabinet && middle);
   EXPECT_LT(middle->navPoses.at(0).y, cabinet->navPoses.at(0).y);
-  EXPECT_DOUBLE_EQ(top->navPoses.at(0).y, cabinet->navPoses.at(0).y);
 }
 
 using Destination = std::pair<std::string, std::string>;
@@ -355,13 +354,27 @@ TEST_F(TidyUp, SimilarObjectsGoTogether)
   EXPECT_EQ(destinationOf("sugar"), Destination("pantry_middle", "food"));
 }
 
-TEST_F(TidyUp, WithoutSimilarObjectsItGoesToAnEmptyShelf)
+TEST_F(TidyUp, WhatGoesOnAShelfOutOfReachIsLeftOnAnother)
 {
+  see("coke", "pantry_top");
+  const auto water = m_world.destinationOf("water");
+  EXPECT_EQ(water->place.entityId, "pantry_top");
+  EXPECT_EQ(water->withinReachId, "pantry_middle");
+  see("mustard", "pantry_middle");
+  EXPECT_EQ(m_world.destinationOf("sugar")->withinReachId, "pantry_middle");
+  EXPECT_EQ(m_world.destinationOf("bleach")->withinReachId, "trash_bin");
+}
+
+TEST_F(TidyUp, WithoutSimilarObjectsItGoesWhereThereAreFewest)
+{
+  EXPECT_EQ(destinationOf("apple"), Destination("pantry_middle", "")) << "the first empty one";
   see("mustard", "pantry_middle");
   EXPECT_EQ(destinationOf("apple"), Destination("pantry_low", ""));
   see("coke", "pantry_low");
+  see("water", "pantry_low");
   see("chips", "pantry_top");
-  EXPECT_EQ(destinationOf("apple"), Destination()) << "there is no empty one left";
+  see("sugar", "pantry_top");
+  EXPECT_EQ(destinationOf("apple"), Destination("pantry_middle", ""));
 }
 
 TEST_F(TidyUp, TheShelvesBelongToTheirCabinet)

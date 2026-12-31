@@ -121,6 +121,7 @@ std::vector<Location> readLocations(const YAML::Node & yaml)
       shelf.partOfId = location.id;
       readEntity(shelfItem, shelf);
       shelf.surface = readPoint(shelfItem["surface"]);
+      shelf.isWithinReach = shelfItem["within_reach"].as<bool>(true);
       if (shelfItem["nav_poses"]) {
         shelf.navPoses = readPoses(shelfItem["nav_poses"]);
       }
