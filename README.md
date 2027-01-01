@@ -18,7 +18,7 @@ src/
     justina_bt_nodes/          Task: BehaviorTree.CPP plugins
   justina_capabilities/        Skills
     justina_skill_utils/       pieces shared by the Skill servers (Python)
-    justina_hri/               Listen, Say, DetectSound (Python)
+    justina_hri/               Listen, Say, DetectSound, DetectCall (Python)
     justina_reasoning/         Interpret, AskImage (Python)
     justina_vision/            DetectObjects, PerceivePeople, PerceivePlacement,
                                PerceiveCloth (Python)
@@ -887,6 +887,34 @@ ros2 launch justina_manipulation manipulation.launch.py use_sim_time:=true
 Without Gazebo, `ros2 launch justina_bringup justina_bringup.launch.py hardware:=mock`
 starts a robot that obeys at once, and then `use_sim_time` is not needed.
 
+### DetectCall
+
+DetectCall tells when somebody calls Justina, by her name or with "excuse me" or "hey robot". It is the
+lifecycle node `/hri/detect_call`, and it has no action: while it is active, it publishes each call on
+`/hri/attention`. Silero cuts the phrases, as in Listen, and a small Whisper (`base.en`, on the
+CPU) says what each one is. It does not hear while she talks or while Listen waits for an answer. The
+phrases are in `hri.yaml`, with `match_threshold`.
+
+```bash
+ros2 topic echo /hri/attention        # and call her
+```
+
+Measured with 20 calls and 45 other phrases of two synthetic voices:
+
+| Recording | Calls heard | False alarms |
+| --- | --- | --- |
+| no noise | 20 of 20 | 0 in 3 minutes |
+| steady noise, 5 dB below the voice | 20 of 20 | 0 in 3 minutes |
+| four people talking, 5 dB below the voice | 7 of 20 | not measured |
+
+Real voices and the noise of the motors are not measured yet. With the microphone of the robot, record some calls
+with the base moving, and then some minutes of talking without a call:
+
+```bash
+arecord -f S16_LE -r 16000 -c 1 calls.wav
+python3 src/justina_capabilities/justina_hri/tools/measure_calls.py calls.wav talk.wav
+```
+
 ### Named poses
 
 `/manipulation/move_to_named_pose` takes the robot to a pose of
@@ -1110,7 +1138,7 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan` and `RunP
 | `IsNear pose place distance` | succeeds if the two poses are less than `distance` (m) apart |
 | `HasWord text words` | succeeds if one of the words, split by `;`, is in what `Listen` heard |
 | `GetRobotPose` | outputs in `pose` where the robot is, for example to come back |
-| `WaitForCall` | waits until somebody calls her, on `/hri/attention` |
+| `WaitForCall` | waits until somebody calls her, on `/hri/attention`; DetectCall has to be active |
 | `WaitForDoor distance timeout_s` | waits until the laser sees nothing wide closer than `distance` (m) in front of the robot |
 | `StartClock minutes` | starts the time of a test; outputs its `deadline` |
 | `HasTime deadline seconds` | succeeds if there are `seconds` left before the `deadline` |
@@ -1168,7 +1196,7 @@ she asks again, and a minute of silence counts as one try. After three tries wit
 she skips the order. "Nothing, thank you" ends the mission, once the person says yes to "do you need nothing else?".
 
 While she does an order, a person may call her to change one thing of it, as the rulebook of GPSR
-says (`DoPlan`, in `trees/subtrees/do_plan.xml`). `DetectSound` does not know her name yet, so call her by hand:
+says (`DoPlan`, in `trees/subtrees/do_plan.xml`). Say "Justina" or "excuse me", and [DetectCall](#detectcall) hears it. Without a microphone, call her by hand:
 
 ```bash
 ros2 topic pub --once /hri/attention justina_interfaces/msg/Attention "{phrase: Justina}"
@@ -1178,7 +1206,8 @@ She stops, asks "Yes? How can I help you?", and after "bring the chips instead" 
 is right and goes on from where she was. With the coke in the hand, a new place is only another place to go to; for
 another object, she first puts the coke back where she took it from. While she takes or leaves an object she
 says "One moment, please" and finishes that first, because the arm is over the table. If nobody speaks, or
-nothing changes, she goes on with the same order. She answers one call for each order.
+nothing changes, she goes on with the same order and listens again, because it may have been a false alarm. After a change, she
+does not listen any more until the next order.
 
 In the competition she starts outside, facing the closed door. `gpsr_from_door` first waits for the
 laser to see it open, and then does the same. To try it in Gazebo, run it where the robot appears, 60 cm from the

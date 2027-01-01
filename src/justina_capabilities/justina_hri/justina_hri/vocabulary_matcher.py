@@ -101,6 +101,23 @@ class VocabularyMatcher:
         return Match(best[2], best[0])
 
 
+def match_phrase(text: str, phrases: Iterable[str], threshold: float) -> Match | None:
+    """
+    Return the phrase that sounds most like some words of the text, or None.
+
+    It compares whole words: 'just in a minute' is not 'justina'.
+    """
+    words = normalize(text).split()
+    best = Match('', 0.0)
+    for phrase in phrases:
+        size = len(phrase.split())
+        for start in range(len(words) - size + 1):
+            score = fuzz.ratio(phrase, ' '.join(words[start:start + size])) / 100.0
+            if score > best.confidence:
+                best = Match(phrase, score)
+    return best if best.confidence >= threshold else None
+
+
 def match_yes_no(text: str, yes_words: Collection[str],
                  no_words: Collection[str]) -> Match | None:
     """

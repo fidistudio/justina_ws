@@ -52,6 +52,7 @@ struct Amendment
 {
   Plan order;  ///< The whole order with its change, to say it.
   Plan rest;   ///< What is left of it; it may be empty.
+  std::vector<std::size_t> steps;  ///< Which Task of the order is each one of rest, from 0.
   std::optional<TakenObject> leftover;  ///< In the hand, but not in the order any more.
 };
 

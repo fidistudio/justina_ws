@@ -33,7 +33,7 @@ setup(
     maintainer='Fidel Martinez',
     maintainer_email='jorge.martinezram@ingenieria.unam.edu',
     description=(
-        'Skill level: Listen, Say and DetectSound; the only owner of microphone'
+        'Skill level: Listen, Say, DetectSound and DetectCall; the only owner of microphone'
         ' and speaker'
     ),
     license='Apache-2.0',

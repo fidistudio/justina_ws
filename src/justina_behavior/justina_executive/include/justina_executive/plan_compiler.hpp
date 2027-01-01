@@ -15,6 +15,7 @@
 #ifndef JUSTINA_EXECUTIVE__PLAN_COMPILER_HPP_
 #define JUSTINA_EXECUTIVE__PLAN_COMPILER_HPP_
 
+#include <cstddef>
 #include <filesystem>
 #include <string>
 #include <variant>
@@ -67,6 +68,12 @@ public:
   /// Checks every Task and argument against the catalog, and that no object is
   /// left before it is taken.
   [[nodiscard]] std::variant<CompiledPlan, PlanError> compile(const Plan & plan) const;
+
+  /// The same for what is left of an order: steps has the number of each Task of plan in
+  /// the order, and orderSize how many it has, so that {@step} still counts the Tasks of
+  /// the order.
+  [[nodiscard]] std::variant<CompiledPlan, PlanError> compile(
+    const Plan & plan, const std::vector<std::size_t> & steps, std::size_t orderSize) const;
 
   [[nodiscard]] const TaskCatalog & catalog() const noexcept {return m_catalog;}
 

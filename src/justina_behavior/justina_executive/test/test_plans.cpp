@@ -88,6 +88,18 @@ TEST_F(Plans, EachTaskIsASubTreeWithItsArguments)
   EXPECT_LT(bring, go);
 }
 
+TEST_F(Plans, WhatIsLeftOfAnOrderCountsTheTasksOfTheOrder)
+{
+  const auto compiled =
+    m_compiler.compile(planOf({{"GoTo", {{"location", "entrance"}}}}), {2}, 3);
+  ASSERT_TRUE(std::holds_alternative<CompiledPlan>(compiled));
+  const auto & xml = std::get<CompiledPlan>(compiled).plan;
+  const auto mark = xml.find("@step := 2");
+  ASSERT_NE(mark, std::string::npos);
+  EXPECT_LT(mark, xml.find("<SubTree ID=\"GoTo\""));
+  EXPECT_NE(xml.find("@step := 3"), std::string::npos);
+}
+
 TEST_F(Plans, ThePlacesOfTheObjectsAreChecked)
 {
   const auto compiled = m_compiler.compile(

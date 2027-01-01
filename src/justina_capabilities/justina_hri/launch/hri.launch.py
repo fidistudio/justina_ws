@@ -13,7 +13,7 @@
 # limitations under the License.
 
 
-"""Start the hri process: microphone, Say, Listen and DetectSound, active by default."""
+"""Start the hri process: the microphone and its Skills, active by default."""
 
 import os
 from pathlib import Path
@@ -38,7 +38,7 @@ def generate_launch_description() -> LaunchDescription:
                               description='YAMNet, with yamnet_class_map.csv next to it'),
         # One process, several nodes, so this is a plain Node action: the
         # process itself brings its Skills up when autostart is true. The
-        # nodes keep their own names (say, listen, detect_sound, audio_capture) under /hri.
+        # nodes keep their own names (say, listen, detect_sound...) under /hri.
         Node(
             package='justina_hri',
             executable='hri',

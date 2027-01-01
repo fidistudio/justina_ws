@@ -8,16 +8,16 @@
     <SubTree ID="AskForPlan" plan="{plan}" tree="{tree}" finished="{finished}"/>
     <SubTree ID="DoPlan" plan="{plan}" tree="{tree}"/>
 
-  It ends like the plan. While DetectSound does not know her name, a person is called by hand:
+  It ends like the plan. DetectCall hears a person who calls her; without it, call her by hand:
 
     ros2 topic pub -1 /hri/attention justina_interfaces/msg/Attention "{phrase: Justina}"
 
   When somebody calls, she stops where she is and asks. Only while she takes or leaves an
   object she answers, but finishes first: with the arm over a table it is not safe to stop.
-  Then AmendPlan writes what is left of the order, with the change. If nothing changes, or
-  she does not understand, she goes on with the same order.
-
-  Only one call for each order: the rulebook allows one in the whole test.
+  Then AmendPlan writes what is left of the order, with the change. If nobody speaks, nothing
+  changes, or she does not understand, she goes on with the same order and listens again: it
+  may have been a false alarm, and the referee calls only once. After a change she does not
+  listen any more, because the rulebook allows only one.
 -->
 <root BTCPP_format="4">
   <include path="ask_for_plan.xml"/>
@@ -26,24 +26,46 @@
 
   <BehaviorTree ID="DoPlan">
     <Sequence>
-      <Script code="is_called := false; has_failed := false;
+      <Script code="is_changed := false; has_failed := false;
                     @step := 0; @taken := ''; @guided := ''; @is_handling := false"/>
+      <RetryUntilSuccessful num_attempts="-1">
+        <Sequence>
+          <SubTree ID="RunUntilCalled" _autoremap="true"/>
+          <!-- Also if the plan ended after the call: she said that she would listen. -->
+          <SubTree ID="AttendCall" _skipIf="!is_called" _autoremap="true"/>
+          <ScriptCondition code="!is_called || is_changed"/>
+        </Sequence>
+      </RetryUntilSuccessful>
+      <ReleaseSkill skill="detect_call"/>
+      <SubTree ID="DoTheRest" _skipIf="!is_changed" _autoremap="true"/>
+      <ScriptCondition code="is_changed || !has_failed"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- It always succeeds: has_failed tells how the plan ended, and is_called if somebody
+       called before. -->
+  <BehaviorTree ID="RunUntilCalled">
+    <Sequence>
+      <Script code="is_called := false; has_failed := false"/>
       <ForceSuccess>
         <Parallel success_count="1" failure_count="1">
           <RunPlan tree="{tree}" _onFailure="has_failed := true"/>
           <SubTree ID="HearCall" is_called="{is_called}"/>
         </Parallel>
       </ForceSuccess>
-      <!-- Also if the plan ended after the call: she said that she would listen. -->
-      <SubTree ID="ChangeAndGoOn" _skipIf="!is_called" plan="{plan}"/>
-      <ScriptCondition code="is_called || !has_failed"/>
     </Sequence>
   </BehaviorTree>
 
-  <!-- It ends when somebody has called and it is safe to stop. -->
+  <!-- It ends when somebody has called and it is safe to stop. Without DetectCall, a call by
+       hand still works. -->
   <BehaviorTree ID="HearCall">
     <Sequence>
-      <WaitForCall/>
+      <Parallel success_count="-1" failure_count="1">
+        <ForceSuccess>
+          <PrepareSkill skill="detect_call" state="active"/>
+        </ForceSuccess>
+        <WaitForCall/>
+      </Parallel>
       <Script code="is_called := true"/>
       <ForceSuccess _skipIf="!@is_handling">
         <Say template_key="call.wait"/>
@@ -57,17 +79,18 @@
     </Sequence>
   </BehaviorTree>
 
-  <BehaviorTree ID="ChangeAndGoOn">
+  <!-- If the order changes, is_changed is true and rest is what is left. If not, tree is what
+       is left of the same order. -->
+  <BehaviorTree ID="AttendCall">
     <Sequence>
       <Parallel success_count="-1" failure_count="1">
         <ForceSuccess>
           <PrepareSkill skill="interpret" state="active"/>
         </ForceSuccess>
         <Fallback>
-          <SubTree ID="AskForChange" _autoremap="true"/>
+          <SubTree ID="AskForChange" _autoremap="true" _onSuccess="is_changed := true"/>
           <Sequence>
-            <AmendPlan plan="{plan}" tree="{rest}" leftover="{leftover}"
-                       leftover_place="{leftover_place}"/>
+            <AmendPlan plan="{plan}" tree="{tree}"/>
             <Say template_key="change.none"/>
           </Sequence>
         </Fallback>
@@ -76,6 +99,11 @@
         <ReleaseSkill skill="interpret"/>
         <ReleaseSkill skill="listen"/>
       </Parallel>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="DoTheRest">
+    <Sequence>
       <!-- If she cannot put it back, she still has another arm. -->
       <ForceSuccess _skipIf="leftover == ''">
         <SubTree ID="PlaceObject" object="{leftover}" destination="{leftover_place}"/>
@@ -91,7 +119,7 @@
         <Fallback>
           <Sequence>
             <Script code="code := 3; explanation := ''"/>
-            <SubTree ID="HearOrder" question="ask.change" tries="2" order="{said}"
+            <SubTree ID="HearOrder" question="ask.change" tries="1" order="{said}"
                      _onFailure="code := 5"/>
             <Interpret mode="amend" text="{said}" current_plan="{plan}" patch="{patch}"
                        code="{code}" explanation="{explanation}"/>

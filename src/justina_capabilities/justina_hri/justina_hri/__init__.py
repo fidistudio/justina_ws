@@ -12,4 +12,4 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Listen, Say and DetectSound; the only owner of microphone and speaker."""
+"""Listen, Say, DetectSound and DetectCall; the only owner of microphone and speaker."""
