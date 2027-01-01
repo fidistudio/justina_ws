@@ -254,7 +254,11 @@ ManipulationOutcome ArmController::moveWithTorso(
 bool ArmController::canMoveWithTorso(const JointPositions & start, const JointTarget & target)
 {
   const auto torso = torsoMotion(start.at(kTorsoJoint), target.positions.at(kTorsoJoint));
-  return !findContact(target.group, alongTorso(torso, start, target.positions, 0.0));
+  const auto contact = findContact(target.group, alongTorso(torso, start, target.positions, 0.0));
+  if (contact) {
+    RCLCPP_INFO(rclcpp::get_logger("manipulation"), "with the torso moving, %s", contact->c_str());
+  }
+  return !contact;
 }
 
 std::optional<std::string> ArmController::findContact(
