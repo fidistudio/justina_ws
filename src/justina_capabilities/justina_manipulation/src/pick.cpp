@@ -251,10 +251,12 @@ ManipulationOutcome Pick::carry(
   onStep("lift", plan.side);
   std::ignore = m_scene.attach(plan.side, plan.object);
   // First with the arm, which is fast, and then with the torso, which gives the
-  // arm room to fold. If one of them cannot, the other may be enough.
+  // arm room to fold. If one of them cannot, the other may be enough. When the base goes
+  // back first, the arm folds away from the table, and the torso can go up meanwhile.
   const auto lifted = movedBy(plan.grasp.frame, m_config.lift * Eigen::Vector3d::UnitZ());
   auto outcome = m_motions.moveLine(plan.side, lifted, shouldStop);
-  if (outcome.code != ManipulationOutcome::PREEMPTED) {
+  const bool isEnough = leaveArmOut && isDone(outcome);
+  if (!isEnough && outcome.code != ManipulationOutcome::PREEMPTED) {
     outcome = m_motions.moveTorso(plan.torsoAbove, shouldStop);
   }
   std::ignore = m_scene.allowContact(plan.side, false);

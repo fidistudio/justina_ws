@@ -943,9 +943,10 @@ arm cannot bring the object back, Pick answers `NOT_FOLDED` and `PickLooking` lo
 that side before looking for another way.
 
 To go somewhere else, the base can do it faster. With `leave_arm_out` Pick ends with the
-object lifted and the torso up. Then the `StepBack` subtree takes the base 40 cm straight
-back with the arm still, and there is room to fold it while the robot drives. If there is
-something behind, it folds the arm in front of the table. The missions do it this way.
+object lifted 5 cm with the arm. Then the `StepBack` subtree takes the base 40 cm straight
+back with the arm still, and there is room to fold it while the torso goes up and the
+robot drives: it leaves the table 3 s earlier than if it waited for the torso. What is
+between the object and the edge has to be lower than those 5 cm. If there is something behind, it folds the arm in front of the table. The missions do it this way.
 
 The arm moves best with the shoulder about 25 cm above the object: for a table, with the
 torso at about 20 cm. The farther the object, the lower the shoulder has to be, so Pick
