@@ -49,7 +49,6 @@ ros2 topic echo /manipulation/status
 \cod{object_pose}, \cod{object_size} & Su caja, de DetectObjects \\
 \cod{arm} & Qué brazo. \cod{ANY} empieza por el del lado del objeto \\
 \cod{may_open_arm} & Si el brazo puede abrirse hacia un lado \\
-\cod{leave_arm_out} & Terminar con el objeto levantado, sin doblar el brazo \\
 \bottomrule
 \end{tabularx}
 
@@ -173,9 +172,9 @@ puede intentar otra cosa sin deshacer.
   \item \textbf{Va.} Primero el torso arriba, con el brazo doblado; luego la ruta; abre la pinza; y sólo enfrente del objeto baja el torso.
   \item \textbf{Avanza} 7~cm en línea recta y cierra.
   \item \textbf{Comprueba.} Si los dedos cerraron por completo, no hay nada. Lo vuelve a comprobar al levantar.
-  \item \textbf{Levanta} 5~cm con el brazo.
-  \item \textbf{Regresa.} En las misiones usa \cod{leave_arm_out}: el robot retrocede de inmediato 40~cm, con el brazo quieto, y ya lejos de la mesa sube el torso y dobla el
-    brazo a la vez. Sin \cod{leave_arm_out}, sube el torso y regresa por \cod{over_edge} y \cod{carry}, enfrente de la mesa.
+  \item \textbf{Levanta} 5~cm con el brazo y después con el torso, hasta que el objeto libre la orilla.
+  \item \textbf{Regresa} por \cod{over_edge} y \cod{carry}, enfrente de la mesa y revisando choques. La base no se mueve hasta que el brazo está doblado, porque Nav2 no
+    sabe dónde está la mano. Sólo si no hay forma de doblarlo ahí, \cod{PickLooking} hace retroceder la base 40~cm en línea recta.
 \end{enumerate}
 
 \cod{Place} es lo mismo al revés: contra el cuerpo, sobre la orilla, encima del lugar, y \emph{baja sólo el torso}, para que el objeto descienda derecho. Abre a 5~mm

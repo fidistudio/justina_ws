@@ -1030,7 +1030,6 @@ protected:
   DoPlan()
   {
     m_factory.addSubstitutionRule("*Sleep*", "Sleep");
-    m_factory.addSubstitutionRule("*StepBack*", BT::TestNodeConfig{});
     m_factory.addSubstitutionRule("*CheckSource*", BT::TestNodeConfig{});
     m_factory.addSubstitutionRule("*CheckTable*", BT::TestNodeConfig{});
     m_factory.addSubstitutionRule("*ConfirmPlan*", BT::TestNodeConfig{});

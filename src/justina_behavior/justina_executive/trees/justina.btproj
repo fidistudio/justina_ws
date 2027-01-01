@@ -229,7 +229,6 @@
         <Action ID="Pick">
             <input_port name="action_name" type="std::string" default="">Action server name</input_port>
             <input_port name="arm" type="std::string" default="any">any, left or right</input_port>
-            <input_port name="leave_arm_out" type="bool" default="false">End with the object lifted; then go back</input_port>
             <input_port name="may_open_arm" type="bool" default="false">To the side; look there before</input_port>
             <input_port name="object" type="justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt;">What to pick, from DetectObjects</input_port>
             <output_port name="arm_used" type="std::string">left_arm or right_arm, as soon as it chooses</output_port>
