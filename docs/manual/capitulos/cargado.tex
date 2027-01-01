@@ -41,12 +41,12 @@ Cada prueba necesita cosas distintas, así que la elección se escribe por \emph
 \midrule
 \cod{gaze} & hot & hot & hot & hot & hot \\
 \cod{manipulation} & hot & hot & hot & hot & hot \\
-\cod{say} & hot & warm & hot & hot & hot \\
+\cod{say} & hot & hot & hot & hot & hot \\
 \cod{listen} & warm & \textbf{cold} & warm & warm & \textbf{cold} \\
 \cod{detect_sound} & cold & cold & cold & \textbf{warm} & cold \\
 \cod{detect_call} & cold & cold & \textbf{warm} & cold & cold \\
 \cod{interpret} & cold & cold & \textbf{hot} & \textbf{warm} & cold \\
-\cod{detect_objects} & cold & cold & cold & cold & \textbf{warm} \\
+\cod{detect_objects} & cold & cold & \textbf{warm} & cold & \textbf{warm} \\
 \cod{perceive_people} & cold & cold & cold & \textbf{warm} & cold \\
 \cod{perceive_placement} & cold & cold & cold & \textbf{warm} & \textbf{warm} \\
 \bottomrule
@@ -54,7 +54,8 @@ Cada prueba necesita cosas distintas, así que la elección se escribe por \emph
 \end{center}
 
 La diferencia que importa: en \cod{gpsr} el modelo de lenguaje se queda siempre, porque las órdenes llegan una
-tras otra, y en \cod{hri} también los de personas y asientos, porque los invitados no esperan. En
+tras otra, y el detector espera sin soltar la tarjeta, porque casi todas las órdenes buscan algo. En \cod{hri}
+se quedan también los de personas y asientos, porque los invitados no esperan. En
 \cod{pick_and_place} nadie le habla, y el detector se usa en cada mueble. El perfil se elige al arrancar:
 
 \begin{lstlisting}[language=consola]

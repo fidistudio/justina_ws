@@ -21,6 +21,7 @@
 #include "behaviortree_cpp/decorators/loop_node.h"
 #include "behaviortree_ros2/ros_node_params.hpp"
 #include "justina_bt_nodes/add_objects.hpp"
+#include "justina_bt_nodes/announce.hpp"
 #include "justina_bt_nodes/ask_image_action.hpp"
 #include "justina_bt_nodes/back_up_action.hpp"
 #include "justina_bt_nodes/choose_object.hpp"
@@ -109,6 +110,9 @@ void registerNodes(
   factory.registerNodeType<ReleaseSkill>("ReleaseSkill", std::ref(registry));
   factory.registerNodeType<SayAction>(
     "Say", BT::RosNodeParams{node, "/hri/say"}, std::ref(registry));
+  factory.registerNodeType<Announce>(
+    "Announce", rclcpp_action::create_client<justina_interfaces::action::Say>(node, "/hri/say"),
+    std::ref(registry));
   factory.registerNodeType<DetectSoundAction>(
     "DetectSound", BT::RosNodeParams{node, "/hri/detect_sound"}, std::ref(registry));
   factory.registerNodeType<ListenAction>(

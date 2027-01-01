@@ -54,8 +54,8 @@ class LifecycleGatedActionServer:
     The execute callback owns the terminal state of its goal. It must poll
     ``should_stop(goal_handle)`` and, when it turns true, return soon with
     ``canceled()`` if a cancel was requested or ``abort()`` otherwise. Dropped
-    goals run the callback at once and goals canceled while queued run it on
-    their turn; either way should_stop() is already true.
+    goals, and goals canceled while queued, run the callback at once, with
+    should_stop() already true.
     """
 
     def __init__(
@@ -82,7 +82,7 @@ class LifecycleGatedActionServer:
             execute_callback=self._execute,
             goal_callback=self._on_goal,
             handle_accepted_callback=self._on_accepted,
-            cancel_callback=lambda _goal_handle: CancelResponse.ACCEPT,
+            cancel_callback=self._on_cancel,
             callback_group=ReentrantCallbackGroup(),
         )
 
@@ -130,6 +130,17 @@ class LifecycleGatedActionServer:
                 self._queue.append(goal_handle)
         for handle in to_run:
             handle.execute()
+
+    def _on_cancel(self, goal_handle: ServerGoalHandle) -> CancelResponse:
+        """Let a queued goal end now: who cancels it may be waiting for the result."""
+        with self._lock:
+            is_queued = goal_handle in self._queue
+            if is_queued:
+                self._queue.remove(goal_handle)
+                self._stopped.add(_goal_key(goal_handle))
+        if is_queued:
+            goal_handle.execute()
+        return CancelResponse.ACCEPT
 
     def _execute(self, goal_handle: ServerGoalHandle) -> Any:
         try:
