@@ -1,0 +1,75 @@
+<?xml version="1.0"?>
+<!--
+  Goes to the instruction point, listens to up to three orders in a row, does them all, and
+  comes back only once to say what she found out:
+
+    <include path="../subtrees/take_orders_together.xml"/>
+    ...
+    <SubTree ID="TakeOrdersTogether"/>
+
+  She confirms each order before the next one, does those that she understood, and fewer if
+  the person needs nothing else. They are one plan (AddOrder), in the order she heard them.
+  If a Task fails she leaves only that order, and says so at the end.
+
+  Nobody can change an order on the way; for that, see take_orders.xml.
+-->
+<root BTCPP_format="4">
+  <include path="answer.xml"/>
+  <include path="take_orders.xml"/>
+
+  <BehaviorTree ID="TakeOrdersTogether">
+    <Sequence>
+      <Script code="finished := false; count := 0; @is_together := true; @reports := '';
+                    @taken := ''; @guided := ''"/>
+      <SubTree ID="GoToInstructionPoint"/>
+      <Say template_key="ask.together"/>
+      <Repeat num_cycles="3">
+        <ForceSuccess _successIf="finished">
+          <Sequence>
+            <SubTree ID="AskOperator" plan="{plan}" tree="{tree}" finished="{finished}"/>
+            <AddOrder _skipIf="finished" plan="{plan}" count="{count}" orders="{orders}"
+                      tree="{together}"/>
+          </Sequence>
+        </ForceSuccess>
+      </Repeat>
+      <SubTree ID="DoTogether" _skipIf="count == 0" tree="{together}"/>
+      <Say template_key="orders.done"/>
+      <Parallel success_count="-1" failure_count="1">
+        <ReleaseSkill skill="interpret"/>
+        <ReleaseSkill skill="listen"/>
+        <ReleaseSkill skill="say"/>
+      </Parallel>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="DoTogether">
+    <Sequence>
+      <Say template_key="plan.confirmed"/>
+      <Parallel success_count="-1" failure_count="1">
+        <ReleaseSkill skill="interpret"/>
+        <ReleaseSkill skill="listen"/>
+      </Parallel>
+      <!-- It does not fail: an order that fails is one of the reports. -->
+      <RunPlan tree="{tree}"/>
+      <SubTree ID="GoToInstructionPoint"/>
+      <ForceSuccess>
+        <KeepRunningUntilFailure>
+          <SubTree ID="TellReport"/>
+        </KeepRunningUntilFailure>
+      </ForceSuccess>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- It fails when there is none left. Without template_key, it is a question to answer. -->
+  <BehaviorTree ID="TellReport">
+    <Sequence>
+      <NextReport reports="{@reports}" template_key="{template_key}" content="{content}"/>
+      <ForceSuccess>
+        <Sequence>
+          <Say _skipIf="template_key == ''" template_key="{template_key}" slots="{content}"/>
+          <SubTree ID="Answer" _skipIf="template_key != ''" question="{content}"/>
+        </Sequence>
+      </ForceSuccess>
+    </Sequence>
+  </BehaviorTree>
+</root>

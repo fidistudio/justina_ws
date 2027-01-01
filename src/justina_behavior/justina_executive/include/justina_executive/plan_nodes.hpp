@@ -75,6 +75,33 @@ private:
   const PlanCompiler & m_compiler;
 };
 
+/// Puts an order with those that she already has, to do them together.
+class AddOrder : public BT::SyncActionNode
+{
+public:
+  AddOrder(
+    const std::string & name, const BT::NodeConfig & config, const PlanCompiler & compiler);
+
+  static BT::PortsList providedPorts();
+
+  BT::NodeStatus tick() override;
+
+private:
+  const PlanCompiler & m_compiler;
+};
+
+/// Takes the first of the reports that she keeps for the end, "template_key>content|" each
+/// one. It fails if there is none.
+class NextReport : public BT::SyncActionNode
+{
+public:
+  using BT::SyncActionNode::SyncActionNode;
+
+  static BT::PortsList providedPorts();
+
+  BT::NodeStatus tick() override;
+};
+
 /// Runs the tree of CompilePlan until it ends, and ends like it.
 ///
 ///   <RunPlan tree="{tree}"/>
@@ -97,14 +124,15 @@ private:
   std::optional<BT::Tree> m_tree;  // only while it runs
 };
 
-/// Creates the entries where the Tasks write what AmendPlan needs, for a Task that runs
-/// without a plan:
+/// Creates the entries that the Tasks share, for a mission that does not set them:
 ///
 ///   {@step}         the Task that is running, from 0 (CompilePlan)
 ///   {@taken}        what she took and from where (TakeObject)
 ///   {@guided}       who comes with her (GuidePerson)
 ///   {@is_handling}  the arm is over a table: do not stop now (TakeObject, LeaveObject)
-void setInterruptionEntries(BT::Blackboard & blackboard);
+///   {@is_together}  several orders are one plan (TakeOrdersTogether)
+///   {@reports}      what she says when she comes back from them, for NextReport
+void setPlanEntries(BT::Blackboard & blackboard);
 
 /// Registers them in factory, which keeps references to itself and to compiler.
 void registerPlanNodes(BT::BehaviorTreeFactory & factory, const PlanCompiler & compiler);

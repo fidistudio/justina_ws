@@ -17,12 +17,16 @@
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
+#include <cstdint>
+#include <map>
 #include <numeric>
 #include <optional>
 #include <set>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
+
+#include "justina_executive/plan_narrator.hpp"
 
 namespace justina_executive
 {
@@ -71,6 +75,11 @@ using justina_interfaces::msg::PlannedTask;
   return std::nullopt;
 }
 
+[[nodiscard]] bool isOptionalPlace(const ArgSpec & arg)
+{
+  return arg.kind == "location" && arg.isOptional;
+}
+
 /// Takes the arguments of a FindPerson into the Task that follows, if it is for the same
 /// person at the same place. False, and no changes, if it is not.
 [[nodiscard]] bool takeSearch(
@@ -81,8 +90,7 @@ using justina_interfaces::msg::PlannedTask;
     return false;
   }
   const auto person = std::ranges::find(task->args, "person", &ArgSpec::kind);
-  const auto place = std::ranges::find_if(
-    task->args, [](const ArgSpec & arg) {return arg.kind == "location" && arg.isOptional;});
+  const auto place = std::ranges::find_if(task->args, isOptionalPlace);
   if (person == task->args.end() || place == task->args.end()) {
     return false;
   }
@@ -163,6 +171,12 @@ using justina_interfaces::msg::PlannedTask;
   return "      <Script code=\"@step := " + std::to_string(step) + "\"/>\n";
 }
 
+/// The variable of the plan that is true once a Task of the order has failed.
+[[nodiscard]] std::string lostFlag(std::uint32_t order)
+{
+  return "is_lost_" + std::to_string(order);
+}
+
 [[nodiscard]] std::string treeOf(
   const std::filesystem::path & tasksTree, const std::string & steps)
 {
@@ -183,6 +197,30 @@ Plan withoutRepeatedSearches(Plan plan, const TaskCatalog & catalog)
     }
   }
   return shorter;
+}
+
+void addOrder(Plan & orders, const Plan & order, const TaskCatalog & catalog)
+{
+  const auto id = orders.empty() ? 1U : orders.back().command_id + 1;
+  for (std::size_t i = 0; i < order.size(); ++i) {
+    auto & step = orders.emplace_back(order[i]);
+    step.command_id = id;
+    const auto * task = catalog.find(step.task);
+    if (i > 0 || id == 1 || task == nullptr) {
+      continue;
+    }
+    const auto person = std::ranges::find(task->args, "person", &ArgSpec::kind);
+    const auto place = std::ranges::find_if(task->args, isOptionalPlace);
+    const bool isForOperator =  // she tells it at the end
+      step.task == "GiveInformation" && findArg(step, "person") == nullptr;
+    if (person != task->args.end() && place != task->args.end() && !isForOperator &&
+      findArg(step, place->name) == nullptr)
+    {
+      auto & arg = step.args.emplace_back();
+      arg.key = place->name;
+      arg.value = "instruction_point";
+    }
+  }
 }
 
 PlanCompiler::PlanCompiler(const TaskCatalog & catalog, std::filesystem::path tasksTree)
@@ -226,6 +264,31 @@ std::variant<CompiledPlan, PlanError> PlanCompiler::compile(
     return *std::move(error);
   }
   return CompiledPlan{treeOf(m_tasksTree, checks), treeOf(m_tasksTree, xml)};
+}
+
+std::string PlanCompiler::compileTogether(const Plan & orders) const
+{
+  std::map<std::uint32_t, Plan> byOrder;
+  for (const auto & step : orders) {
+    byOrder[step.command_id].push_back(step);
+  }
+  std::string xml;
+  for (const auto & [id, order] : byOrder) {
+    xml += "      <Script code=\"" + lostFlag(id) + " := false\"/>\n";
+  }
+  for (std::size_t i = 0; i < orders.size(); ++i) {
+    const auto & step = orders[i];
+    const auto flag = lostFlag(step.command_id);
+    if (i > 0 && step.command_id != orders[i - 1].command_id) {
+      xml += "      <Script code=\"@guided := ''\"/>\n";  // somebody of another order
+    }
+    xml += stepMark(i) + "      <Fallback _skipIf=\"" + flag + "\">\n" +
+      toXml(step, *m_catalog.find(step.task)) +
+      "      <SubTree ID=\"LoseOrder\" summary=\"" +
+      narratePlan(byOrder.at(step.command_id), m_catalog) +
+      "\" _onSuccess=\"" + flag + " := true\"/>\n      </Fallback>\n";
+  }
+  return treeOf(m_tasksTree, xml);
 }
 
 }  // namespace justina_executive

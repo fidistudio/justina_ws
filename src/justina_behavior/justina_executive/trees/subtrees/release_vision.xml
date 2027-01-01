@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!--
+  A Task that fails leaves its Skills loaded, and the next order needs the memory:
+
+    <include path="../subtrees/release_vision.xml"/>
+    ...
+    <SubTree ID="ReleaseVision"/>
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="ReleaseVision">
+    <Parallel success_count="-1" failure_count="1">
+      <ReleaseSkill skill="detect_objects"/>
+      <ReleaseSkill skill="perceive_people"/>
+      <ReleaseSkill skill="perceive_placement"/>
+    </Parallel>
+  </BehaviorTree>
+</root>

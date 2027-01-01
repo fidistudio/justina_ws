@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!--
+  As gpsr, but she listens to the three orders first, does them all, and comes back only
+  once to say what she found out.
+
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: gpsr_together}"
+
+  Try "tell me how many drinks are on the white table", then "take the coke to the desk",
+  and then "what time is it". gpsr_together_from_door is the same from outside the arena.
+-->
+<root BTCPP_format="4" main_tree_to_execute="GpsrTogether">
+  <include path="../subtrees/take_orders_together.xml"/>
+
+  <BehaviorTree ID="GpsrTogether">
+    <SubTree ID="TakeOrdersTogether"/>
+  </BehaviorTree>
+</root>

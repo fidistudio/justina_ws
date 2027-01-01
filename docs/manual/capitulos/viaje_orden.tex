@@ -420,6 +420,23 @@ en \cod{test/test_plan_amender.cpp}, se leen como una lista de casos.
   una llamada no dice de dónde viene.
 \end{cuidado}
 
+\section{Tres órdenes en un solo viaje}
+
+\cod{gpsr} hace una orden, regresa y pide la siguiente. \cod{gpsr_together} escucha primero las tres, confirma cada una,
+las hace y regresa una sola vez. Está en
+\archivo{src/justina_behavior/justina_executive/trees/subtrees/take_orders_together.xml}.
+
+\begin{enumerate}
+  \item \textbf{Juntarlas.} \cod{AddOrder} agrega cada plan a los anteriores. El campo \cod{command_id} de cada Task dice de
+    qué orden es.
+  \item \textbf{Si una falla, sigue con las demás.} Se salta sólo lo que queda de esa orden.
+  \item \textbf{Guardar lo que tiene que decir.} Con \cod{@is_together} en verdadero, \cod{Report} no regresa a hablar: lo
+    anota en \cod{@reports}. También anota las órdenes que no pudo hacer.
+  \item \textbf{Decirlo todo al final.} De vuelta en el punto de instrucciones, \cod{NextReport} saca las notas una por una.
+\end{enumerate}
+
+Por ahora las hace en el orden en que las oyó y no atiende cambios en el camino. Si quieres probar un cambio, usa \cod{gpsr}.
+
 \section{Cómo lo veo pasar}
 
 \begin{itemize}

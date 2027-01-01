@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!--
+  The gpsr_together mission as in the competition: she starts outside the arena, as in
+  gpsr_from_door.
+
+    ros2 action send_goal /executive/run_mission \
+        justina_interfaces/action/RunMission "{mission: gpsr_together_from_door}"
+-->
+<root BTCPP_format="4" main_tree_to_execute="GpsrTogetherFromDoor">
+  <include path="../subtrees/take_orders_together.xml"/>
+  <include path="../subtrees/wait_at_door.xml"/>
+
+  <BehaviorTree ID="GpsrTogetherFromDoor">
+    <Sequence>
+      <SubTree ID="WaitAtDoor"/>
+      <SubTree ID="TakeOrdersTogether"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

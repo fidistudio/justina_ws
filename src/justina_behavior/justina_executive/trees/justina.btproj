@@ -1,5 +1,6 @@
 <root BTCPP_format="4" project_name="Justina">
     <include path="missions/gpsr.xml"/>
+    <include path="missions/gpsr_together.xml"/>
     <include path="tasks.xml"/>
     <TreeNodesModel>
         <Action ID="AddObjects">
@@ -7,6 +8,12 @@
             <output_port name="count" type="int">How many there are so far</output_port>
             <output_port name="object_ids" type="std::vector&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, std::allocator&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt; &gt; &gt;">The types so far</output_port>
             <inout_port name="seen" type="std::vector&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::Detection_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">The objects so far</inout_port>
+        </Action>
+        <Action ID="AddOrder">
+            <input_port name="plan" type="std::vector&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">From CompilePlan</input_port>
+            <output_port name="tree" type="std::string">For RunPlan</output_port>
+            <inout_port name="count" type="int">How many orders there are; with 0 it starts again</inout_port>
+            <inout_port name="orders" type="std::vector&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">The Tasks of all of them</inout_port>
         </Action>
         <Action ID="AmendPlan">
             <input_port name="patch" type="justina_interfaces::msg::ParamPatch_&lt;std::allocator&lt;void&gt; &gt;">From Interpret</input_port>
@@ -199,6 +206,11 @@
             <output_port name="position" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">Where that person is</output_port>
             <output_port name="posture" type="std::string">standing, sitting, lying_down or empty</output_port>
             <inout_port name="seen" type="std::vector&lt;geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;geometry_msgs::msg::Point_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">Where the people taken so far were</inout_port>
+        </Action>
+        <Action ID="NextReport">
+            <output_port name="content" type="std::string">The slots for Say, or the question</output_port>
+            <output_port name="template_key" type="std::string">For Say; empty if it is a question</output_port>
+            <inout_port name="reports" type="std::string" default="{@reports}">Those that are left</inout_port>
         </Action>
         <Action ID="PerceivePeople">
             <input_port name="action_name" type="std::string" default="">Action server name</input_port>

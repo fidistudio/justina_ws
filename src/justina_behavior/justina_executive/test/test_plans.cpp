@@ -26,6 +26,7 @@
 #include "justina_executive/plan_narrator.hpp"
 #include "justina_executive/task_catalog.hpp"
 
+using justina_executive::addOrder;
 using justina_executive::CompiledPlan;
 using justina_executive::narratePlan;
 using justina_executive::Plan;
@@ -175,6 +176,45 @@ TEST_F(Plans, KeepTheSearchesOfOtherPeople)
   EXPECT_EQ(sizeWith("GiveInformation", {{"information", "x"}, {"location", "lab"}}), 2U);
   EXPECT_EQ(sizeWith("FindPerson", {{"person", "Jane"}}), 2U);
   EXPECT_EQ(sizeWith("GoTo", {{"location", "fridge"}}), 2U);
+}
+
+TEST_F(Plans, AnOrderThatFailsDoesNotStopTheOthers)
+{
+  Plan orders;
+  addOrder(
+    orders, planOf({{"GoTo", {{"location", "desk"}}}, {"GoTo", {{"location", "shelf"}}}}),
+    m_catalog);
+  addOrder(orders, planOf({{"GoTo", {{"location", "fridge"}}}}), m_catalog);
+  ASSERT_EQ(orders.size(), 3U);
+  EXPECT_EQ(orders[1].command_id, 1U);
+  EXPECT_EQ(orders[2].command_id, 2U);
+
+  const auto xml = m_compiler.compileTogether(orders);
+  const auto shelf = xml.find("location=\"shelf\"");
+  const auto fridge = xml.find("location=\"fridge\"");
+  EXPECT_LT(xml.rfind("_skipIf=\"is_lost_1\"", shelf), shelf);
+  EXPECT_GT(xml.rfind("_skipIf=\"is_lost_2\"", fridge), shelf);
+  EXPECT_NE(
+    xml.find("summary=\"go to the desk, and then go to the shelf\""), std::string::npos);
+}
+
+TEST_F(Plans, TheOperatorOfALaterOrderIsAtTheInstructionPoint)
+{
+  const auto sayAfterAnother = [this](const std::string & task, const Args & args) {
+      Plan orders;
+      addOrder(orders, planOf({{"GoTo", {{"location", "desk"}}}}), m_catalog);
+      addOrder(orders, planOf({{task, args}}), m_catalog);
+      return say({orders.back()});
+    };
+  EXPECT_EQ(
+    sayAfterAnother("GuidePerson", {{"destination", "shelf"}}),
+    "guide the person from the instruction point to the shelf");
+  EXPECT_EQ(
+    sayAfterAnother("GuidePerson", {{"source", "hallway"}, {"destination", "shelf"}}),
+    "guide the person from the hallway to the shelf");
+  EXPECT_EQ(
+    sayAfterAnother("GiveInformation", {{"information", "the time"}}),
+    "tell the person this, the time");
 }
 
 TEST_F(Plans, AreSaidInWords)
