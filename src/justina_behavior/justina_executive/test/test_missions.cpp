@@ -124,12 +124,13 @@ TEST_F(Missions, EveryTaskBuilds)
 TEST_F(Missions, TheGroot2ProjectHasEveryNode)
 {
   auto expected = BT::writeTreeNodesModelXML(m_factory);
-  // The gpsr mission and the Tasks reach every subtree. The other missions are left out:
+  // The gpsr missions and the Tasks reach every subtree. The other missions are left out:
   // some of their trees have the name of a Task.
   expected.replace(
     0, expected.find('>') + 1,
     "<root BTCPP_format=\"4\" project_name=\"Justina\">\n"
     "    <include path=\"missions/gpsr.xml\"/>\n"
+    "    <include path=\"missions/gpsr_together.xml\"/>\n"
     "    <include path=\"tasks.xml\"/>");
 
   const auto project = std::filesystem::path{MISSIONS_DIR} / "../justina.btproj";
@@ -437,8 +438,7 @@ protected:
   PeopleTasks()
   {
     m_blackboard->set("operator", geometry_msgs::msg::PoseStamped{});
-    justina_executive::setInterruptionEntries(*m_blackboard);
-    justina_executive::setInterruptionEntries(*m_blackboard);
+    justina_executive::setPlanEntries(*m_blackboard);
     for (const auto * node :
       {"PrepareSkill", "ReleaseSkill", "MoveToNamedPose", "NavigateTo", "Sleep"})
     {
@@ -1376,6 +1376,141 @@ TEST_F(Gpsr, AsksForAnotherOperatorAndThenSkipsTheOrder)
   EXPECT_EQ(times("ask.other_operator"), 2);
   EXPECT_EQ(times("plan.skipped"), 1);
   EXPECT_EQ(m_plans, 2);
+}
+
+/// The gpsr_together mission with its real plans. The test says the plan of each order; without
+/// one, she does not understand it.
+class GpsrTogether : public PeopleTasks
+{
+protected:
+  using Plan = justina_executive::Plan;
+
+  GpsrTogether()
+  {
+    replace(
+      "Interpret",
+      {BT::InputPort<std::string>("mode"), BT::InputPort<std::string>("text"),
+        BT::InputPort<Plan>("current_plan"), BT::OutputPort<Plan>("plan"),
+        BT::OutputPort<justina_interfaces::msg::ParamPatch>("patch"),
+        BT::OutputPort<std::string>("answer"), BT::OutputPort<std::uint8_t>("code"),
+        BT::OutputPort<std::string>("explanation")},
+      [this](BT::TreeNode & self) {
+        if (self.getInput<std::string>("mode").value_or("") == "answer") {
+          self.setOutput("answer", "answer to " + self.getInput<std::string>("text").value());
+          return BT::NodeStatus::SUCCESS;
+        }
+        const auto plan = m_heard < m_orders.size() ? m_orders[m_heard] : Plan{};
+        ++m_heard;
+        self.setOutput("plan", plan);
+        self.setOutput("code", static_cast<std::uint8_t>(plan.empty() ? 1 : 0));
+        return plan.empty() ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
+      });
+    replace(
+      "Say",
+      {BT::InputPort<std::string>("template_key"), BT::InputPort<std::string>("slots"),
+        BT::InputPort<std::string>("text")},
+      [this](BT::TreeNode & self) {
+        const auto text = self.getInput<std::string>("text").value_or("");
+        m_said.push_back(
+          text.empty() ? self.getInput<std::string>("template_key").value_or("") + '|' +
+          self.getInput<std::string>("slots").value_or("") : text);
+        return BT::NodeStatus::SUCCESS;
+      });
+    BT::TestNodeConfig resolve;
+    resolve.success_script = "display_name := place";
+    m_factory.addSubstitutionRule("*ResolveLocation*", resolve);
+    replace(
+      "Listen",
+      {BT::InputPort<std::string>("mode"), BT::InputPort<std::string>("vocabulary"),
+        BT::InputPort<int>("min_silence_ms"), BT::InputPort<float>("max_utterance_s"),
+        BT::InputPort<float>("timeout_s"), BT::OutputPort<std::string>("text"),
+        BT::OutputPort<std::string>("entity_id"), BT::OutputPort<std::uint8_t>("code")},
+      [](BT::TreeNode & self) {
+        self.setOutput("code", std::uint8_t{0});
+        self.setOutput("text", std::string{"an order"});
+        self.setOutput("entity_id", std::string{"yes"});
+        return BT::NodeStatus::SUCCESS;
+      });
+    m_see = [](int) {return std::vector<Person>{personAt(1.0)};};
+    m_table = [](int) {return std::vector<double>{};};
+  }
+
+  static justina_interfaces::msg::PlannedTask taskOf(
+    const std::string & name, const std::vector<std::pair<std::string, std::string>> & args)
+  {
+    justina_interfaces::msg::PlannedTask task;
+    task.task = name;
+    for (const auto & [key, value] : args) {
+      auto & arg = task.args.emplace_back();
+      arg.key = key;
+      arg.value = value;
+    }
+    return task;
+  }
+
+  /// What she says from the first drive of the orders on.
+  std::vector<std::string> runMission()
+  {
+    EXPECT_EQ(
+      m_factory.createTreeFromFile(
+        std::filesystem::path{MISSIONS_DIR} / "gpsr_together.xml", m_blackboard)
+      .tickWhileRunning(), BT::NodeStatus::SUCCESS);
+    const auto start = std::ranges::find(m_said, "plan.confirmed|");
+    return {start == m_said.end() ? start : start + 1, m_said.end()};
+  }
+
+  std::vector<Plan> m_orders;
+
+private:
+  std::size_t m_heard{0};
+};
+
+TEST_F(GpsrTogether, ComesBackOnceAndThenTellsEverything)
+{
+  m_orders = {
+    {taskOf("CountPeople", {{"location", "hallway"}})},
+    {taskOf("GiveInformation", {{"information", "what's the time"}})},
+    {taskOf("GoTo", {{"location", "desk"}})}};
+  EXPECT_EQ(
+    runMission(), (std::vector<std::string>{
+    "plan.goto|location=hallway", "plan.goto|location=desk", "nav.arrived|location=desk",
+    "plan.goto|location=instruction_point",
+    "count.result|what=people ;location=hallway;count=1", "answer to what's the time",
+    "orders.done|"}));
+}
+
+TEST_F(GpsrTogether, LeavesOnlyTheOrderThatFails)
+{
+  m_orders = {
+    {taskOf("CompareObjects", {{"comparison", "biggest"}, {"location", "shelf"}}),
+      taskOf("GoTo", {{"location", "fridge"}})},
+    {taskOf("GoTo", {{"location", "desk"}})},
+    {taskOf("CountPeople", {{"location", "hallway"}})}};
+  EXPECT_EQ(
+    runMission(), (std::vector<std::string>{
+    "plan.goto|location=shelf", "plan.goto|location=desk", "nav.arrived|location=desk",
+    "plan.goto|location=hallway", "plan.goto|location=instruction_point",
+    "compare.unknown|comparison=biggest;location=shelf",
+    "order.failed|plan=find the biggest one at the shelf and come back to tell you, and then "
+    "go to the fridge",
+    "count.result|what=people ;location=hallway;count=1", "orders.done|"}));
+}
+
+TEST_F(GpsrTogether, DoesTheOrdersThatSheUnderstands)
+{
+  // She tries three times with each of two operators.
+  m_orders = {{}, {}, {}, {}, {}, {}, {taskOf("GoTo", {{"location", "desk"}})}};
+  EXPECT_EQ(
+    runMission(), (std::vector<std::string>{
+    "plan.goto|location=desk", "nav.arrived|location=desk",
+    "plan.goto|location=instruction_point", "orders.done|"}));
+  EXPECT_EQ(std::ranges::count(m_said, "plan.skipped|"), 2);
+}
+
+TEST_F(GpsrTogether, WithoutOrdersSheDoesNotMove)
+{
+  EXPECT_TRUE(runMission().empty());
+  EXPECT_EQ(m_said.back(), "orders.done|");
 }
 
 class Hri : public PeopleTasks

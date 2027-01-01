@@ -8,16 +8,23 @@
 
   The mission keeps where that was in {@operator}. If she cannot get there, she says it
   where she is.
+
+  If {@is_together}, she does several orders before she comes back: then it goes into
+  {@reports}, as "template_key>slots|", and TakeOrdersTogether says it at the end.
 -->
 <root BTCPP_format="4">
   <include path="navigate.xml"/>
 
   <BehaviorTree ID="Report">
     <Sequence>
-      <ForceSuccess>
-        <SubTree ID="Navigate" goal="{@operator}"/>
-      </ForceSuccess>
-      <Say template_key="{template_key}" slots="{slots}"/>
+      <Script _skipIf="!@is_together"
+              code="@reports := @reports .. template_key .. '>' .. slots .. '|'"/>
+      <Sequence _skipIf="@is_together">
+        <ForceSuccess>
+          <SubTree ID="Navigate" goal="{@operator}"/>
+        </ForceSuccess>
+        <Say template_key="{template_key}" slots="{slots}"/>
+      </Sequence>
     </Sequence>
   </BehaviorTree>
 </root>

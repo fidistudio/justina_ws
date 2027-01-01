@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <utility>
 #include <variant>
 
 #include "justina_executive/plan_amender.hpp"
@@ -159,6 +160,61 @@ BT::NodeStatus AmendPlan::tick()
   return BT::NodeStatus::SUCCESS;
 }
 
+AddOrder::AddOrder(
+  const std::string & name, const BT::NodeConfig & config, const PlanCompiler & compiler)
+: BT::SyncActionNode(name, config),
+  m_compiler{compiler}
+{
+}
+
+BT::PortsList AddOrder::providedPorts()
+{
+  return {
+    BT::InputPort<Plan>("plan", "From CompilePlan"),
+    BT::BidirectionalPort<int>("count", "How many orders there are; with 0 it starts again"),
+    BT::BidirectionalPort<Plan>("orders", "The Tasks of all of them"),
+    BT::OutputPort<std::string>("tree", "For RunPlan"),
+  };
+}
+
+BT::NodeStatus AddOrder::tick()
+{
+  const auto plan = getInput<Plan>("plan");
+  const auto count = getInput<int>("count");
+  if (!plan || !count) {
+    throw BT::RuntimeError{"AddOrder: it needs a plan and how many orders there are"};
+  }
+  auto orders = *count == 0 ? Plan{} : getInput<Plan>("orders").value();
+  addOrder(orders, *plan, m_compiler.catalog());
+  setOutput("tree", m_compiler.compileTogether(orders));
+  setOutput("orders", std::move(orders));
+  setOutput("count", *count + 1);
+  return BT::NodeStatus::SUCCESS;
+}
+
+BT::PortsList NextReport::providedPorts()
+{
+  return {
+    BT::BidirectionalPort<std::string>("reports", "{@reports}", "Those that are left"),
+    BT::OutputPort<std::string>("template_key", "For Say; empty if it is a question"),
+    BT::OutputPort<std::string>("content", "The slots for Say, or the question"),
+  };
+}
+
+BT::NodeStatus NextReport::tick()
+{
+  const auto reports = getInput<std::string>("reports").value();
+  const auto key = reports.find('>');
+  const auto end = reports.find('|');
+  if (key == std::string::npos || end == std::string::npos) {
+    return BT::NodeStatus::FAILURE;
+  }
+  setOutput("template_key", reports.substr(0, key));
+  setOutput("content", reports.substr(key + 1, end - key - 1));
+  setOutput("reports", reports.substr(end + 1));
+  return BT::NodeStatus::SUCCESS;
+}
+
 RunPlan::RunPlan(
   const std::string & name, const BT::NodeConfig & config, BT::BehaviorTreeFactory & factory)
 : BT::StatefulActionNode(name, config),
@@ -197,18 +253,22 @@ void RunPlan::onHalted()
   m_tree.reset();
 }
 
-void setInterruptionEntries(BT::Blackboard & blackboard)
+void setPlanEntries(BT::Blackboard & blackboard)
 {
   blackboard.set("step", 0);
   blackboard.set("taken", std::string{});
   blackboard.set("guided", std::string{});
   blackboard.set("is_handling", false);
+  blackboard.set("is_together", false);
+  blackboard.set("reports", std::string{});
 }
 
 void registerPlanNodes(BT::BehaviorTreeFactory & factory, const PlanCompiler & compiler)
 {
   factory.registerNodeType<CompilePlan>("CompilePlan", std::cref(compiler));
   factory.registerNodeType<AmendPlan>("AmendPlan", std::cref(compiler));
+  factory.registerNodeType<AddOrder>("AddOrder", std::cref(compiler));
+  factory.registerNodeType<NextReport>("NextReport");
   factory.registerNodeType<RunPlan>("RunPlan", std::ref(factory));
 }
 

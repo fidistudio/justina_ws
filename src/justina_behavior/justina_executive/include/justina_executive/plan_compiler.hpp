@@ -48,6 +48,10 @@ struct PlanError
 /// who or where, goes to the next Task.
 [[nodiscard]] Plan withoutRepeatedSearches(Plan plan, const TaskCatalog & catalog);
 
+/// Adds to orders the Tasks of another one, with the next command_id. An order that starts
+/// with somebody who is "here" means the instruction point, and she may be far by then.
+void addOrder(Plan & orders, const Plan & order, const TaskCatalog & catalog);
+
 /// The trees of a plan, in XML. checks asks the knowledge base, without moving,
 /// whether the plan can be done, and says why not. plan does it.
 struct CompiledPlan
@@ -74,6 +78,10 @@ public:
   /// the order.
   [[nodiscard]] std::variant<CompiledPlan, PlanError> compile(
     const Plan & plan, const std::vector<std::size_t> & steps, std::size_t orderSize) const;
+
+  /// The plan for RunPlan of several orders joined with addOrder, which have to compile one
+  /// by one. If a Task fails, she leaves only the rest of its order.
+  [[nodiscard]] std::string compileTogether(const Plan & orders) const;
 
   [[nodiscard]] const TaskCatalog & catalog() const noexcept {return m_catalog;}
 

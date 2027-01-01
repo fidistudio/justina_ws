@@ -1099,7 +1099,7 @@ ros2 run moveit_setup_assistant collisions_updater --urdf /tmp/justina.urdf \
 The executive serves `/executive/run_mission` (`justina_interfaces/RunMission`)
 and runs one mission at a time: a behavior tree in
 `justina_executive/trees/missions/<mission>.xml`, ticked every 50 ms. Its
-BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan` and `RunPlan`:
+BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan`, `AddOrder`, `NextReport` and `RunPlan`:
 
 | Node | Does |
 | --- | --- |
@@ -1111,6 +1111,8 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan` and `RunP
 | `Interpret mode text task_schema` | calls the Interpret Skill; `plan` outputs `plan`, `code` and `explanation`, with the TaskCatalog as `task_schema` unless told otherwise, `amend` takes the `current_plan` and outputs the `patch` for `AmendPlan`, and `answer` outputs `answer`, for `Say` |
 | `CompilePlan plan` | checks the plan of `Interpret`; outputs `checks` and `tree`, both for `RunPlan`, and its `summary`, for `Say`, or `code` and `explanation` if it cannot be done |
 | `AmendPlan plan patch` | puts the change of `Interpret` in a plan that somebody interrupted; outputs the same as `CompilePlan`, with only what is left to do in `tree`, and `leftover` and `leftover_place`, what she holds and the order does not want any more |
+| `AddOrder plan count orders` | puts the plan of an order with those that she already has; outputs the `tree` that does them all, for `RunPlan`. If a Task fails, it goes on with the other orders |
+| `NextReport` | takes the first of `{@reports}`, what she says when she comes back; outputs `template_key` and `content`, or fails if there is none |
 | `RunPlan tree` | runs a tree of `CompilePlan` and ends like it; `checks` only asks the knowledge base if the plan can be done. The plan sees the global entries of the mission, such as `{@operator}` |
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `object`, for `Pick`, `position` and `object_id` |
 | `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register`, `match` or `photo`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, `face_embedding` and `photo` |
@@ -1209,8 +1211,14 @@ says "One moment, please" and finishes that first, because the arm is over the t
 nothing changes, she goes on with the same order and listens again, because it may have been a false alarm. After a change, she
 does not listen any more until the next order.
 
+`gpsr_together` listens to the three orders first, and confirms each one (`TakeOrdersTogether`, in
+`trees/subtrees/take_orders_together.xml`). Then she does them in the order she heard them and comes back only once, to
+say what she counted or found out. If one fails she leaves only that one, and says which at the end. It does not take
+changes on the way yet, so `gpsr` is still the mission for that. To try it, ask for "tell me how many drinks are on the white table",
+"take the coke to the desk" and "what time is it".
+
 In the competition she starts outside, facing the closed door. `gpsr_from_door` first waits for the
-laser to see it open, and then does the same. To try it in Gazebo, run it where the robot appears, 60 cm from the
+laser to see it open, and then does the same, and `gpsr_together_from_door` is the same for `gpsr_together`. To try it in Gazebo, run it where the robot appears, 60 cm from the
 side of a table that plays the door: she says that she is waiting. Then right-click that table, Remove, and she starts.
 
 Which lifecycle node is each Skill, and the VRAM its model takes, comes from

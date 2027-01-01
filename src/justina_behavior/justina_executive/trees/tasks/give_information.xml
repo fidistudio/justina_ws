@@ -3,12 +3,22 @@
   Looks for a person and tells that person something. Without person and location it is
   for who gave the order, and she does not move. The language model writes it when she is
   already there, so the time is right.
+
+  With several orders ({@is_together}), who gave them hears it at the end (see report.xml).
 -->
 <root BTCPP_format="4">
   <include path="../subtrees/answer.xml"/>
   <include path="../subtrees/go_to_person.xml"/>
 
   <BehaviorTree ID="GiveInformation">
+    <Sequence>
+      <Script code="is_later := @is_together &amp;&amp; person == '' &amp;&amp; location == ''"/>
+      <Script _skipIf="!is_later" code="@reports := @reports .. '>' .. information .. '|'"/>
+      <SubTree ID="TellNow" _skipIf="is_later" _autoremap="true"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="TellNow">
     <Sequence>
       <Parallel success_count="-1" failure_count="1">
         <PrepareSkill skill="interpret" state="active"/>

@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!--
+  With several orders in one plan, what she does when a Task of one of them fails: keeps for
+  the end that she could not do that order, and leaves the memory free for the others.
+  AddOrder writes it in the plan, and summary is the order in words.
+-->
+<root BTCPP_format="4">
+  <include path="release_vision.xml"/>
+
+  <BehaviorTree ID="LoseOrder">
+    <Sequence>
+      <Script code="@reports := @reports .. 'order.failed>plan=' .. summary .. '|'"/>
+      <SubTree ID="ReleaseVision"/>
+    </Sequence>
+  </BehaviorTree>
+</root>
