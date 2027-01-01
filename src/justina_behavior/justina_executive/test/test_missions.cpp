@@ -18,11 +18,13 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <tuple>
@@ -63,6 +65,7 @@ protected:
     *m_node,
     {{"say", {.lifecycleNode = "/hri/say"}}, {"listen", {.lifecycleNode = "/hri/listen"}},
       {"detect_sound", {.lifecycleNode = "/hri/detect_sound"}},
+      {"detect_call", {.lifecycleNode = "/hri/detect_call"}},
       {"interpret", {.lifecycleNode = "/reasoning/llm_server"}},
       {"gaze", {.lifecycleNode = "/gaze"}},
       {"manipulation", {.lifecycleNode = "/manipulation"}},
@@ -979,9 +982,46 @@ TEST_F(PeopleTasks, DoesNotLookAgainForWhoComesWithHer)
   EXPECT_EQ(trips, 3);
 }
 
+/// Somebody calls so long after each start, in order; after the last one, nobody does.
+class FakeCall : public BT::StatefulActionNode
+{
+public:
+  using Delays = std::deque<std::chrono::milliseconds>;
+
+  FakeCall(const std::string & name, const BT::NodeConfig & config, Delays & delays)
+  : BT::StatefulActionNode{name, config},
+    m_delays{delays}
+  {
+  }
+
+  static BT::PortsList providedPorts() {return {};}
+
+  BT::NodeStatus onStart() override
+  {
+    m_call.reset();
+    if (!m_delays.empty()) {
+      m_call = std::chrono::steady_clock::now() + m_delays.front();
+      m_delays.pop_front();
+    }
+    return BT::NodeStatus::RUNNING;
+  }
+
+  BT::NodeStatus onRunning() override
+  {
+    return m_call && std::chrono::steady_clock::now() >= *m_call ?
+           BT::NodeStatus::SUCCESS : BT::NodeStatus::RUNNING;
+  }
+
+  void onHalted() override {}
+
+private:
+  Delays & m_delays;
+  std::optional<std::chrono::steady_clock::time_point> m_call;
+};
+
 /// DoPlan with the order "take the coke to the desk". She drives for 200 ms to the coke, takes
 /// 200 ms to take it, 200 ms to go to the desk and 200 ms to leave it there, and somebody
-/// calls after m_callAfter.
+/// calls as m_calls says.
 class DoPlan : public PeopleTasks
 {
 protected:
@@ -1066,14 +1106,15 @@ protected:
 
   BT::NodeStatus run()
   {
-    BT::TestNodeConfig call;
-    call.async_delay = m_callAfter;
-    m_factory.addSubstitutionRule("*WaitForCall*", call);
+    m_factory.unregisterBuilder("WaitForCall");
+    m_factory.registerNodeType<FakeCall>("WaitForCall", std::ref(m_calls));
     auto leave = lasting(200);
     leave.return_status = m_canLeave ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
     m_factory.addSubstitutionRule("*PutDown*", leave);
     BT::TestNodeConfig hear;
-    hear.return_status = m_isSilent ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
+    hear.complete_func = [this] {
+        return m_silences-- > 0 ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
+      };
     hear.success_script = "said := 'another thing'";
     m_factory.addSubstitutionRule("*HearOrder*", hear);
 
@@ -1087,8 +1128,8 @@ protected:
       "</BehaviorTree></root>", m_blackboard).tickWhileRunning();
   }
 
-  std::chrono::milliseconds m_callAfter{0};
-  bool m_isSilent{false};
+  FakeCall::Delays m_calls;
+  int m_silences{0};  // how many calls are false alarms, before the real one
   bool m_canLeave{true};
   std::uint8_t m_code{0};
   Patch m_patch;
@@ -1100,14 +1141,13 @@ using Steps = std::vector<std::string>;
 
 TEST_F(DoPlan, NobodyCalls)
 {
-  m_callAfter = std::chrono::seconds{5};
   EXPECT_EQ(run(), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(m_left, (Steps{"coke on desk"}));
 }
 
 TEST_F(DoPlan, AnotherObjectOnTheWayToTheFirst)
 {
-  m_callAfter = std::chrono::milliseconds{50};
+  m_calls = {std::chrono::milliseconds{50}};
   change("object", "coke", "chips");
   EXPECT_EQ(run(), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(takenObjects(), "0,chips,white_table;");
@@ -1117,7 +1157,7 @@ TEST_F(DoPlan, AnotherObjectOnTheWayToTheFirst)
 
 TEST_F(DoPlan, SheFinishesTakingItAndThenPutsItBack)
 {
-  m_callAfter = std::chrono::milliseconds{300};
+  m_calls = {std::chrono::milliseconds{300}};
   change("object", "coke", "chips");
   EXPECT_EQ(run(), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(m_said.front(), "call.wait|");
@@ -1127,7 +1167,7 @@ TEST_F(DoPlan, SheFinishesTakingItAndThenPutsItBack)
 
 TEST_F(DoPlan, WithTheObjectInTheHandSheGoesToTheNewPlace)
 {
-  m_callAfter = std::chrono::milliseconds{500};
+  m_calls = {std::chrono::milliseconds{500}};
   change("destination", "desk", "shelf");
   EXPECT_EQ(run(), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(takenObjects(), "0,coke,white_table;");
@@ -1136,7 +1176,7 @@ TEST_F(DoPlan, WithTheObjectInTheHandSheGoesToTheNewPlace)
 
 TEST_F(DoPlan, ACallWhileSheLeavesItIsNotTooLate)
 {
-  m_callAfter = std::chrono::milliseconds{700};
+  m_calls = {std::chrono::milliseconds{700}};
   change("destination", "desk", "shelf");
   EXPECT_EQ(run(), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(m_left, (Steps{"coke on desk", "coke on shelf"}));
@@ -1144,16 +1184,36 @@ TEST_F(DoPlan, ACallWhileSheLeavesItIsNotTooLate)
 
 TEST_F(DoPlan, GoesOnIfNobodySpeaks)
 {
-  m_callAfter = std::chrono::milliseconds{500};
-  m_isSilent = true;
+  m_calls = {std::chrono::milliseconds{500}};
+  m_silences = 1;
   EXPECT_EQ(run(), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(std::ranges::count(m_said, "change.none|"), 1);
   EXPECT_EQ(m_left, (Steps{"coke on desk"}));
 }
 
+TEST_F(DoPlan, AfterAFalseAlarmSheStillHearsTheReferee)
+{
+  // The coke is in her hand in the first call, and on the way to the desk in the second.
+  m_calls = {std::chrono::milliseconds{500}, std::chrono::milliseconds{100}};
+  m_silences = 1;
+  change("object", "coke", "chips");
+  EXPECT_EQ(run(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(std::ranges::count(m_said, "change.none|"), 1);
+  EXPECT_EQ(takenObjects(), "0,coke,white_table;0,chips,white_table;");
+  EXPECT_EQ(m_left, (Steps{"coke on white_table", "chips on desk"}));
+}
+
+TEST_F(DoPlan, AFalseAlarmDoesNotHideThatThePlanFails)
+{
+  m_calls = {std::chrono::milliseconds{50}};
+  m_silences = 1;
+  m_canLeave = false;
+  EXPECT_EQ(run(), BT::NodeStatus::FAILURE);
+}
+
 TEST_F(DoPlan, GoesOnIfSheDoesNotUnderstand)
 {
-  m_callAfter = std::chrono::milliseconds{50};
+  m_calls = {std::chrono::milliseconds{50}};
   m_code = 3;
   EXPECT_EQ(run(), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(std::ranges::count(m_said, "ask.repeat|"), 3);
@@ -1162,7 +1222,6 @@ TEST_F(DoPlan, GoesOnIfSheDoesNotUnderstand)
 
 TEST_F(DoPlan, FailsLikeThePlan)
 {
-  m_callAfter = std::chrono::seconds{5};
   m_canLeave = false;
   EXPECT_EQ(run(), BT::NodeStatus::FAILURE);
 }

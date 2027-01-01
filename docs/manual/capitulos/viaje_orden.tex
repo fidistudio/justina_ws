@@ -350,7 +350,8 @@ Vale 300 puntos. De eso se encarga \cod{DoPlan}, en
 \archivo{src/justina_behavior/justina_executive/trees/subtrees/do_plan.xml}, que envuelve al paso 6:
 
 \begin{enumerate}
-  \item \textbf{Oír la llamada.} Mientras corre el plan, \cod{WaitForCall} espera un mensaje en \cod{/hri/attention}.
+  \item \textbf{Oír la llamada.} Mientras corre el plan, la Skill DetectCall busca «Justina», «excuse me» o «hey robot» en
+    lo que oye el micrófono y lo publica en \cod{/hri/attention}. \cod{WaitForCall} espera ese mensaje.
   \item \textbf{Detenerse donde se pueda.} Casi siempre es ahí mismo: se detiene el árbol del plan, y con él la base y los
     brazos.
   \item \textbf{Preguntar.} «Yes? How can I help you?», y escucha.
@@ -359,13 +360,12 @@ Vale 300 puntos. De eso se encarga \cod{DoPlan}, en
   \item \textbf{Confirmar y seguir}, igual que con una orden nueva.
 \end{enumerate}
 
-Si nadie habla, si no hay nada que cambiar, o si no entiende en tres intentos, sigue con la misma orden. Una llamada
-en falso no la echa a perder.
+Si nadie habla, si no hay nada que cambiar, o si no entiende en tres intentos, sigue con la misma orden y vuelve a
+escuchar. Así, una falsa alarma no la echa a perder ni le hace perderse la llamada del árbitro.
 
 \subsection{Pruébalo}
 
-La Skill que va a reconocer su nombre todavía no existe: DetectSound sólo conoce el timbre y los toques en la puerta. Mientras, tú la llamas a mano. Corre \cod{gpsr}, pide
-«take the coke to the desk», y cuando vaya en camino:
+Corre \cod{gpsr}, pide «take the coke to the desk», y cuando vaya en camino di «Justina». Sin micrófono, llámala a mano:
 
 \begin{lstlisting}[language=consola]
 ros2 topic pub --once /hri/attention justina_interfaces/msg/Attention \
@@ -415,7 +415,8 @@ Las reglas están en \archivo{src/justina_behavior/justina_executive/src/plan_am
 en \cod{test/test_plan_amender.cpp}, se leen como una lista de casos.
 
 \begin{cuidado}[Lo que todavía no hace]
-  Atiende una llamada por orden; el rulebook sólo permite una en toda la prueba. Tampoco voltea a ver a quien la llamó, porque
+  Atiende un cambio por orden; el rulebook sólo permite uno en toda la prueba. No oye mientras ella misma habla, y con varias
+  personas hablando cerca se le van muchas llamadas. Tampoco voltea a ver a quien la llamó, porque
   una llamada no dice de dónde viene.
 \end{cuidado}
 

@@ -224,3 +224,15 @@ TEST(ParseTaken, OnlyWhatTakeObjectWrites)
     EXPECT_THROW(std::ignore = parseTaken(text), std::invalid_argument) << text;
   }
 }
+
+TEST_F(Amend, WhatIsLeftKeepsItsNumberInTheOrder)
+{
+  const auto plan = planOf(
+    {{"GoTo", {{"location", "fridge"}}},
+      {"BringObject", {{"object", "coke"}, {"destination", "desk"}}},
+      {"GoTo", {{"location", "entrance"}}}});
+  const auto result = amend(plan, 1, "", std::nullopt);
+  EXPECT_EQ(
+    write(result.rest), "BringObject destination=desk object=coke; GoTo location=entrance");
+  EXPECT_EQ(result.steps, (std::vector<std::size_t>{1, 2}));
+}

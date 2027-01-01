@@ -19,6 +19,7 @@ import argparse
 
 from justina_hri.audio_capture import AudioCapture
 from justina_hri.audio_sink import AudioSink
+from justina_hri.detect_call_server import DetectCallServer
 from justina_hri.detect_sound_server import DetectSoundServer
 from justina_hri.listen_server import ListenServer
 from justina_hri.say_server import SayServer
@@ -36,7 +37,7 @@ def main(args: list[str] | None = None) -> None:
 
     sink = AudioSink()  # shared by every Skill of the process that plays sound
     capture = AudioCapture()
-    skills = [SayServer(sink), ListenServer(sink), DetectSoundServer()]
+    skills = [SayServer(sink), ListenServer(sink), DetectSoundServer(), DetectCallServer()]
     capture.start()
     if options.autostart == 'true':
         for skill in skills:

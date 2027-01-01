@@ -28,7 +28,7 @@ _INFO_QOS = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 
 class AudioCapture(Node):
     """
-    The only node that opens the microphone; Listen and DetectSound read it.
+    The only node that opens the microphone; the other Skills read it.
 
     Blocks are 512 samples (32 ms) of mono int16 at 16 kHz, what Silero VAD
     takes, and cost 32 kB/s. Going through a topic lets rosbag record the

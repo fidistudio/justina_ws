@@ -24,6 +24,9 @@
       detect_sound:
         node: /hri/detect_sound
         vram_mb: 0              # YAMNet runs on the CPU
+      detect_call:
+        node: /hri/detect_call
+        vram_mb: 0              # its small Whisper runs on the CPU
       interpret:
         node: /reasoning/llm_server
         vram_mb: 4000           # Qwen3.5-4B Q4_K_M with its eyes: 3856 MiB measured in use
@@ -86,6 +89,7 @@
         manipulation: hot
         say: hot
         listen: warm
+        detect_call: warm       # active only while she does an order
         interpret: hot
         detect_objects: cold
         perceive_people: cold

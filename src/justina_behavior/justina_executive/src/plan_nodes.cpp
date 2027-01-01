@@ -54,11 +54,11 @@ constexpr const char * kNothingToDo{
   };
 }
 
-/// Writes the trees of plan and the summary of order, or why it cannot be done.
+/// Writes the trees of a plan and the summary of its order, or why it cannot be done.
 [[nodiscard]] bool writeTrees(
-  BT::TreeNode & node, const PlanCompiler & compiler, const Plan & plan, const Plan & order)
+  BT::TreeNode & node, const std::variant<CompiledPlan, PlanError> & compiled,
+  const Plan & order, const TaskCatalog & catalog)
 {
-  const auto compiled = compiler.compile(plan);
   if (const auto * error = std::get_if<PlanError>(&compiled)) {
     std::string reason = error->reason;
     std::ranges::replace(reason, '_', ' ');
@@ -69,7 +69,7 @@ constexpr const char * kNothingToDo{
     node.setOutput("explanation", reason);
     return false;
   }
-  const auto summary = narratePlan(order, compiler.catalog());
+  const auto summary = narratePlan(order, catalog);
   RCLCPP_INFO(logger(), "plan: %s", summary.c_str());
   const auto & trees = std::get<CompiledPlan>(compiled);
   node.setOutput("checks", trees.checks);
@@ -101,7 +101,7 @@ BT::NodeStatus CompilePlan::tick()
     throw BT::RuntimeError{"CompilePlan: ", written.error()};
   }
   const auto plan = withoutRepeatedSearches(*written, m_compiler.catalog());
-  if (!writeTrees(*this, m_compiler, plan, plan)) {
+  if (!writeTrees(*this, m_compiler.compile(plan), plan, m_compiler.catalog())) {
     return BT::NodeStatus::FAILURE;
   }
   setOutput("plan", plan);
@@ -146,8 +146,12 @@ BT::NodeStatus AmendPlan::tick()
     setOutput("checks", std::string{kNothingToDo});
     setOutput("tree", std::string{kNothingToDo});
     setOutput("summary", narratePlan(amendment.order, m_compiler.catalog()));
-  } else if (!writeTrees(*this, m_compiler, amendment.rest, amendment.order)) {
-    return BT::NodeStatus::FAILURE;
+  } else {
+    const auto compiled =
+      m_compiler.compile(amendment.rest, amendment.steps, amendment.order.size());
+    if (!writeTrees(*this, compiled, amendment.order, m_compiler.catalog())) {
+      return BT::NodeStatus::FAILURE;
+    }
   }
   const auto leftover = amendment.leftover.value_or(TakenObject{});
   setOutput("leftover", leftover.id);

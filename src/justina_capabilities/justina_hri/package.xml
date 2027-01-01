@@ -3,7 +3,7 @@
 <package format="3">
   <name>justina_hri</name>
   <version>0.1.0</version>
-  <description>Skill level: Listen, Say and DetectSound; the only owner of microphone and speaker</description>
+  <description>Skill level: Listen, Say, DetectSound and DetectCall; the only owner of microphone and speaker</description>
   <maintainer email="jorge.martinezram@ingenieria.unam.edu">Fidel Martinez</maintainer>
   <license>Apache-2.0</license>
 

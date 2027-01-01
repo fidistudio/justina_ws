@@ -1,4 +1,5 @@
-# Parameters of the hri process: the Say, Listen and DetectSound Skills and the microphone.
+# Parameters of the hri process: the microphone and the Say, Listen, DetectSound and DetectCall
+# Skills.
 
 /hri/say:
   ros__parameters:
@@ -40,6 +41,24 @@
     knock: ['Knock', 'Tap', 'Thump, thud', 'Door']
     min_score: 0.2            # from 0 to 1; higher, it misses more bells and invents fewer
     default_timeout_s: 30.0   # when a goal says 0
+
+/hri/detect_call:
+  ros__parameters:
+    phrases: ['justina', 'excuse me', 'hey robot', 'hello robot']
+    match_threshold: 0.8      # from 0 to 1; higher, it misses more calls and invents fewer
+    backend: faster_whisper
+    device: cpu               # the GPU is for Listen and the other models
+    model_cpu: base.en
+    compute_type: int8
+    download_root: /opt/justina/models/whisper
+    language: en
+    beam_size: 1
+    max_new_tokens: 32        # with several voices, Whisper may repeat itself for many seconds
+    vad_threshold: 0.5
+    min_speech_ms: 120
+    min_silence_ms: 400       # a call is short, and she has to answer soon
+    max_utterance_s: 4.0      # if people do not stop talking, it looks at pieces this long
+    post_speech_margin_ms: 300  # ignore the microphone this long after Say talks
 
 /hri/audio_capture:
   ros__parameters:

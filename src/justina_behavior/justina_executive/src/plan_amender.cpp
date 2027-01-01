@@ -211,6 +211,7 @@ Amendment amendPlan(
       continue;
     }
     amendment.rest.push_back(known[i]);
+    amendment.steps.push_back(i);
     if (i < step && known[i].task == "PlaceObject") {
       amendment.rest.back().task = "BringObject";  // she does not hold it any more
     }

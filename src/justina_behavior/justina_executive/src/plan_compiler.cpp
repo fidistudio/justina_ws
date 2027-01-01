@@ -17,8 +17,10 @@
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
+#include <numeric>
 #include <optional>
 #include <set>
+#include <stdexcept>
 #include <string_view>
 #include <utility>
 
@@ -191,12 +193,24 @@ PlanCompiler::PlanCompiler(const TaskCatalog & catalog, std::filesystem::path ta
 
 std::variant<CompiledPlan, PlanError> PlanCompiler::compile(const Plan & plan) const
 {
+  std::vector<std::size_t> steps(plan.size());
+  std::iota(steps.begin(), steps.end(), std::size_t{0});
+  return compile(plan, steps, plan.size());
+}
+
+std::variant<CompiledPlan, PlanError> PlanCompiler::compile(
+  const Plan & plan, const std::vector<std::size_t> & steps, std::size_t orderSize) const
+{
+  if (steps.size() != plan.size()) {
+    throw std::invalid_argument{"compile: a number for each Task"};
+  }
   if (plan.empty()) {
     return PlanError{PlanError::Kind::Malformed, "no Tasks"};
   }
   std::string checks{"      <AlwaysSuccess/>\n"};  // a Sequence cannot be empty
-  std::string steps;
-  for (const auto & step : plan) {
+  std::string xml;
+  for (std::size_t i = 0; i < plan.size(); ++i) {
+    const auto & step = plan[i];
     const auto * task = m_catalog.find(step.task);
     if (task == nullptr) {
       return PlanError{PlanError::Kind::Malformed, "unknown Task " + step.task};
@@ -205,13 +219,13 @@ std::variant<CompiledPlan, PlanError> PlanCompiler::compile(const Plan & plan) c
       return *std::move(error);
     }
     checks += checksOf(step, *task);
-    steps += stepMark(static_cast<std::size_t>(&step - plan.data())) + toXml(step, *task);
+    xml += stepMark(steps[i]) + toXml(step, *task);
   }
-  steps += stepMark(plan.size());
+  xml += stepMark(orderSize);
   if (auto error = checkOrder(plan)) {
     return *std::move(error);
   }
-  return CompiledPlan{treeOf(m_tasksTree, checks), treeOf(m_tasksTree, steps)};
+  return CompiledPlan{treeOf(m_tasksTree, checks), treeOf(m_tasksTree, xml)};
 }
 
 }  // namespace justina_executive

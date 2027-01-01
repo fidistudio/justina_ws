@@ -60,6 +60,7 @@ private:
 ///
 /// summary is the whole order, with the change. leftover is what she holds and the order
 /// does not want any more, and leftover_place where she took it from; empty if nothing.
+/// Without patch, plan is still right for tree, so somebody may interrupt it again.
 class AmendPlan : public BT::SyncActionNode
 {
 public:

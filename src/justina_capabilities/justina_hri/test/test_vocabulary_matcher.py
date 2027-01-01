@@ -16,7 +16,7 @@
 """VocabularyMatcher: names inside sentences, near misses, yes and no."""
 
 from justina_hri.vocabulary_matcher import (
-    match_yes_no, normalize, VocabEntry, VocabularyMatcher)
+    match_phrase, match_yes_no, normalize, VocabEntry, VocabularyMatcher)
 import pytest
 
 LOCATIONS = [
@@ -81,4 +81,18 @@ def test_prompt_lists_every_name_with_the_display_names_last(matcher):
 ])
 def test_yes_or_no(heard, expected):
     match = match_yes_no(heard, ('yes', 'right'), ('no', 'nope', 'not'))
+    assert (match.entity_id if match else None) == expected
+
+
+@pytest.mark.parametrize('heard, expected', [
+    ('Justina!', 'justina'),
+    ('Hey, Gustina, come here.', 'justina'),  # Whisper's near miss
+    ('Excuse me.', 'excuse me'),
+    ('just in a minute', None),
+    ('Dustin and Tina are here.', None),
+    ('Christina is in the kitchen.', None),
+    ('', None),
+])
+def test_phrases_are_whole_words(heard, expected):
+    match = match_phrase(heard, ['justina', 'excuse me'], threshold=0.8)
     assert (match.entity_id if match else None) == expected
