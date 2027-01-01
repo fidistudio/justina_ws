@@ -189,16 +189,14 @@ class PerceivePlacementServer(LifecycleNode):
             spots = self._free_seats(cloud, planes, camera)
         elif goal.mode == goal.INTO_CONTAINER:
             item = self._item(goal)
-            planes = find_surfaces(cloud, *self._param('rim_heights_m'))
+            planes = find_surfaces(cloud, *self._heights(goal, 'rim_heights_m'))
             spots = self._into_container(cloud, planes, item, camera)
         else:
             item = self._item(goal)
-            heights = self._param('surface_heights_m')
+            heights = self._heights(goal, 'surface_heights_m')
             if goal.location_id == FLOOR:
                 heights = _FLOOR_HEIGHTS
                 item = replace(item, height=_REACH_HEIGHT)
-            elif goal.height > 0.0:
-                heights = (goal.height - _SAME_SURFACE, goal.height + _SAME_SURFACE)
             planes = find_surfaces(cloud, *heights)
             spots = []
             if goal.mode == goal.NEXT_TO_CATEGORY:
@@ -277,6 +275,12 @@ class PerceivePlacementServer(LifecycleNode):
         boxes = (lift(segment.mask, frame.depth, frame.intrinsics, map_from_camera)
                  for segment in segments if segment.class_id in wanted)
         return [box for box in boxes if box is not None]
+
+    def _heights(self, goal: PerceivePlacement.Goal, default: str) -> Sequence[float]:
+        """Return between which heights to look: those of the goal, or a parameter."""
+        if goal.height > 0.0:
+            return (goal.height - _SAME_SURFACE, goal.height + _SAME_SURFACE)
+        return self._param(default)
 
     def _item(self, goal: PerceivePlacement.Goal) -> Item:
         size = goal.footprint

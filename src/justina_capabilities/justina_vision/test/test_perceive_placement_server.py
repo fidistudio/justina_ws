@@ -160,6 +160,8 @@ def test_lets_go_over_the_middle_of_a_container(harness):
     assert result.code == Result.OK
     assert positions(result)[0] == pytest.approx((0.0, 0.0), abs=0.05)
     assert result.candidates[0].pose.position.z == pytest.approx(0.70, abs=0.01)
+    assert harness.run(mode=Goal.INTO_CONTAINER, height=0.45).result.code == Result.OK
+    assert harness.run(mode=Goal.INTO_CONTAINER, height=0.8).result.code != Result.OK
 
 
 def test_a_free_seat_needs_a_back(harness):
