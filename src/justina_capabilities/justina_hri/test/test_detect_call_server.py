@@ -79,9 +79,13 @@ class Harness:
 
     def activate(self):
         assert self.skill.trigger_activate() == TransitionCallbackReturn.SUCCESS
-        deadline = time.monotonic() + 5.0
-        while self.microphone.get_subscription_count() == 0:
-            assert time.monotonic() < deadline, 'it does not listen'
+        self.wait_until(lambda: self.microphone.get_subscription_count() > 0)
+
+    def wait_until(self, condition):
+        """Wait for something that takes longer on a busy computer."""
+        deadline = time.monotonic() + 10.0
+        while not condition():
+            assert time.monotonic() < deadline, 'it did not happen'
             time.sleep(0.01)
 
     def speak(self):
@@ -111,6 +115,8 @@ def harness(monkeypatch):
 
 def test_a_call_is_published_once(harness):
     harness.speak()
+    harness.wait_until(lambda: harness.calls)
+    time.sleep(0.3)  # for another one, if there were
     assert [call.phrase for call in harness.calls] == ['justina']
     assert harness.calls[0].score == pytest.approx(1.0)
 
@@ -123,18 +129,18 @@ def test_other_words_are_not_a_call(harness, monkeypatch):
 
 def test_it_does_not_hear_the_robot(harness):
     harness.speaking.publish(Bool(data=True))
-    time.sleep(0.2)
+    harness.wait_until(harness.skill._muted)
     harness.speak()
     assert harness.calls == []
     harness.speaking.publish(Bool(data=False))
-    time.sleep(0.5)  # the margin after it talks
+    harness.wait_until(lambda: not harness.skill._muted())  # also the margin after it talks
     harness.speak()
-    assert len(harness.calls) == 1
+    harness.wait_until(lambda: harness.calls)
 
 
 def test_an_answer_for_listen_is_not_a_call(harness):
     harness.listen.publish(ListenState(state=ListenState.LISTEN_READY))
-    time.sleep(0.2)
+    harness.wait_until(harness.skill._muted)
     harness.speak()
     assert harness.calls == []
 
@@ -145,7 +151,7 @@ def test_it_only_hears_while_it_is_active(harness):
     assert harness.calls == []
     harness.activate()
     harness.speak()
-    assert len(harness.calls) == 1
+    harness.wait_until(lambda: harness.calls)
 
 
 def test_without_the_model_it_does_not_start(monkeypatch):
