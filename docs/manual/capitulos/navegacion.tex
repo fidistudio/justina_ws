@@ -43,6 +43,11 @@ El feedback dice cuántos metros faltan. Mira en RViz el plan, y cómo cambia si
 \bottomrule
 \end{tabularx}
 
+\cod{amcl} prueba muchas poses parecidas a la que da la odometría y se queda con las que mejor explican el láser. Los
+\cod{alpha1} a \cod{alpha5} de \cod{nav2.yaml} dicen cuánto desconfía de la odometría. Con 0.2 cada giro lo movía de 8 a 10~cm
+en Gazebo, y el brazo ya no alcanzaba; con 0.05 son unos 4~cm. En Gazebo la odometría es perfecta: si en el robot real las
+ruedas patinan y Justina se pierde, súbelos.
+
 \subsection{Los costmaps: el mapa de lo que estorba}
 
 La ruta y el movimiento se calculan sobre un \emph{costmap}: una cuadrícula de 5~cm donde cada celda dice qué tan malo es pisarla. Hay

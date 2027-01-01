@@ -516,7 +516,8 @@ To take or leave objects on a piece of furniture it also needs a `surface`: a po
 where it is.
 
 `tidy_to`, of a category, says where it goes when she tidies up, and that is also how a category is
-the trash: `tidy_to: trash_bin`. A cabinet has `shelves`, each one with its own `surface`. If a
+the trash: `tidy_to: trash_bin`. The bin is a place of `class: container`: its `surface` is the
+middle of its mouth, she drops things into it and never looks for an object there. A cabinet has `shelves`, each one with its own `surface`. If a
 category goes to a cabinet, `/knowledge/get_destination` gives the shelf where most of its objects were seen
 and, if there are none, the first empty one of the list:
 
@@ -770,14 +771,16 @@ best first, each at the height of its surface.
 | 0 `FREE_SPACE` | room on the surface with most of it: in front of the robot, or of the shoulder of `arm`, and with 10 cm to the objects for the hand, if there are, and 5 to the edge |
 | 1 `NEXT_TO_CATEGORY` | room beside the objects of `category`; if there are none, or no room there, as `FREE_SPACE`, and the log says so |
 | 2 `FREE_SEAT` | a seat with a back or an arm and nothing on it |
-| 3 to 6 | answer `UNAVAILABLE`: they come with the Tasks that need them |
+| 6 `INTO_CONTAINER` | the middle of the mouth of a bin or a basket, 20 cm over its rim: from there she lets go |
+| 3 to 5 | answer `UNAVAILABLE`: they come with the Tasks that need them |
 
 It uses only geometry: the heights of the depth image in a histogram give the
 surfaces, and each surface becomes a grid of 2 cm seen from above. A place is free
 only if the camera saw it empty, so what an object hides is not. Any `footprint`
 is taken as the circle around it, whatever way the object turns, plus 2 cm.
 Without `footprint` it is that of a can or a bottle. With `location_id: floor_here`
-the surface is the floor.
+the surface is the floor. The mouth of a container is a closed rim with something at least 10 cm
+deeper seen through it.
 
 It shares the detector of DetectObjects (`/perception/detector`), loaded once while
 any of the two Skills needs it. The detector tells the categories apart and marks
@@ -1043,7 +1046,8 @@ the table. Then `PutDown` (`trees/subtrees/put_down.xml`), with the robot
 stopped, looks for room and leaves the object there, with the head turned a little to the
 side of the arm, as in `PickLooking`. If Place answers that the arm cannot get to any of
 the places, the robot moves in front of the best one with `FaceObject`, 59 cm from it so
-that a tall object passes over the edge, looks again and tries up to twice more. If the
+that a tall object passes over the edge (52 cm for a bin: the lower the hand, the less it
+reaches), looks again and tries up to twice more. If the
 robot already touches something (`COLLISION`), no arm can move, so the base first goes
 back 30 cm. The `carry_object` mission uses both, through `LeaveObject`
 (`trees/subtrees/leave_object.xml`).
@@ -1122,10 +1126,10 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan`, `AddOrde
 | `LoopObjects queue` | runs its child with each object of `seen` in `value` |
 | `ReadObject object` | outputs `object_id` and `position` of an object of `LoopObjects` |
 | `NextPerson people wanted near seen` | takes the closest of `people`, from `PerceivePeople`, that fits a description or a name and is not in `seen` yet; outputs `person_id`, `position`, `count`, and `needs_asking` if only the person can tell the name |
-| `PerceivePlacement mode category size location arm_used` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category` or `free_seat`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
+| `PerceivePlacement mode category size location arm_used` | calls the PerceivePlacement Skill in mode `free_space`, `next_to_category`, `free_seat` or `into_container`; outputs the best `pose`, the same as `position`, for `Gaze`, and all the `candidates` |
 | `RememberPerson person_name face_embedding role favorite_drink description` | tells the knowledge base whose face it is |
 | `ForgetPeople` | makes the knowledge base forget everybody: a new test has other people |
-| `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` and, for furniture, `surface`, or, for a cabinet, `shelves`, for `LoopString` |
+| `ResolveLocation spoken kind` | asks the knowledge base where a place is; outputs `pose`, `display_name` its `location_class` and, for furniture, `surface`, or, for a cabinet, `shelves`, for `LoopString` |
 | `GetDestination object` | asks the knowledge base where an object goes when she tidies up; outputs `object_name`, `location`, maybe a shelf, `location_name` and `similar`, what is already there |
 | `GetSearchPlan object room needs_surface` | asks the knowledge base where to look for an object; outputs `locations`, best place first, for `LoopString`. With a `room`, also the rest of its tables |
 | `UpdateObject object state owner` | tells the knowledge base where an object is now: `at_location`, `held_by_robot`, `held_by_person` or `missing`; never fails |
@@ -1153,9 +1157,9 @@ A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`
 along the path, the arms folded and the torso down. To take an object it uses
 `ApproachObject` (`trees/subtrees/approach_object.xml`): with less than 3 m left it
 raises the torso and looks for the object, and when it sees it, it drives to the pose
-`FaceObject` gives. Then `PickLooking` (`trees/subtrees/pick_looking.xml`) takes it. The
-pose of a place only takes the robot there; it keeps its distance to the table, so save it
-as close as the base can stand.
+`FaceObject` gives, 60 cm from the object. If she arrives without seeing it, she looks from side to
+side of the table. Then `PickLooking` (`trees/subtrees/pick_looking.xml`) takes it. The
+pose of a place only takes the robot there: save it close to the table and facing it.
 
 What a person can ask for is a Task. `justina_executive/config/tasks.yaml` describes each
 one for `Interpret`, with the words to say it (`narration`), and `trees/tasks/` has its tree, with
@@ -1335,10 +1339,11 @@ Still missing: the door. Until then somebody has to open it.
 
 ### Pick and Place
 
-`pick_and_place` is the test 5.2 of the rulebook. For now she only looks and tells, without taking anything: she
+`pick_and_place` is the test 5.2 of the rulebook. For now, of all the objects, she only takes the trash: she
 waits for the door, says what each object on the dining table and on the work desk (the extra surface) is while she
 looks at it, looks at the shelves of the pantry (the cabinet) and says where each object goes, "next to the drinks"
-if there are drinks on that shelf. [Export the detector](#detectobjects) first, or she takes one object for another:
+if there are drinks on that shelf. Then she takes what `tidy_to` sends to a `container` and drops it into
+the trash bin. [Export the detector](#detectobjects) first, or she takes one object for another:
 the log says "the detector does not know" if one is missing.
 
 ```bash

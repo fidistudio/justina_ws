@@ -113,8 +113,9 @@ No pongas las repisas a las que no llega el brazo, las de menos de 45~cm. La ala
 (\cod{trash_bin}) y el lavavajillas (\cod{dishwasher}) de este archivo son para simular Pick and Place: en el
 laboratorio no existen.
 
-Puede haber varias \cod{nav_poses}, pero hoy los árboles usan sólo la primera. \cod{class} es informativo: nadie lo lee
-todavía.
+Puede haber varias \cod{nav_poses}, pero hoy los árboles usan sólo la primera. De \cod{class} sólo importa
+\cod{container}, un bote: su \cod{surface} es el centro de la boca, Justina suelta ahí las cosas, y nunca busca un
+objeto adentro.
 
 \subsection{Objetos, categorías y nombres}
 
@@ -144,8 +145,8 @@ drink_names: [milk, green tea, ...] # drinks that are not objects
 reconoce qué objetos hay en la mesa y los compara con estos datos, no con lo que mide la cámara, que sólo ve el
 frente. Un objeto sin ellos nunca gana, así que mídelos todos con una regla y una báscula de cocina.
 
-\cod{tidy_to} es a dónde va cada categoría al recoger. La basura no es un caso especial: es la categoría con
-\cod{tidy_to: trash_bin}.
+\cod{tidy_to} es a dónde va cada categoría al recoger. La basura no es un caso especial: es la categoría que
+va a un lugar de clase \cod{container}, aquí \cod{tidy_to: trash_bin}.
 
 Un objeto usa los \cod{usual_locations} de su categoría, salvo que tenga los suyos. \cod{person_names} son los nombres
 que Listen espera oír, no personas que ya conozca. \cod{guest_names} y \cod{drink_names} son los nombres y las bebidas
@@ -222,7 +223,7 @@ Fue al escritorio y no estaba & mesa blanca \\
 \end{center}
 
 Con un cuarto, como en «find a coke in the kitchen», sólo da lugares de ese cuarto: primero los de la tabla y luego
-todas sus demás mesas, en el orden del archivo. Una mesa es un lugar con \cod{surface}; un librero sin ella sólo sale
+todas sus demás mesas, en el orden del archivo. Una mesa es un lugar con \cod{surface} que no es un bote; un librero sin ella sólo sale
 si ahí vio el objeto o si está en \cod{usual_locations}.
 
 Es una pista, no una certeza. Por eso, si no la encuentra, lo olvida y sigue con el siguiente lugar. Recuerda un

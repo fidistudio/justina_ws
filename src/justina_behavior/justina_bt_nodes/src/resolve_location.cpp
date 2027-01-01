@@ -39,6 +39,7 @@ BT::PortsList ResolveLocation::providedPorts()
       BT::OutputPort<std::string>("entity_id", "Knowledge id of the place"),
       BT::OutputPort<std::string>("display_name", "Name the robot says, e.g. white table"),
       BT::OutputPort<std::vector<std::string>>("shelves", "Ids of its shelves, if a cabinet"),
+      BT::OutputPort<std::string>("location_class", "Such as table or container"),
   });
 }
 
@@ -79,6 +80,7 @@ BT::NodeStatus ResolveLocation::onResponseReceived(const Response::SharedPtr & r
   setOutput("entity_id", response->entity_id);
   setOutput("display_name", response->display_name);
   setOutput("shelves", response->shelf_ids);
+  setOutput("location_class", response->location_class);
   return BT::NodeStatus::SUCCESS;
 }
 

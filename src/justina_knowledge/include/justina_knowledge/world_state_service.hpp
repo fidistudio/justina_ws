@@ -48,6 +48,7 @@ struct Resolution
   std::vector<Pose2D> navPoses;
   std::optional<Point3D> surface;
   std::vector<std::string> shelfIds;  // of a cabinet, in the order of the arena
+  std::string locationClass;
 };
 
 /// Where an object goes when she tidies up.

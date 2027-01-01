@@ -129,6 +129,38 @@ def test_a_full_table_has_no_space():
     assert spots_on_table(things) == []
 
 
+def bin_at(x, y, height=0.4, side=0.28):
+    """Return the bottom and the four walls, of 1 cm, of a bin without a lid."""
+    wall = (side - 0.01) / 2
+    return [box(x, y, 0.0, side, side, 0.01),
+            box(x - wall, y, 0.0, 0.01, side, height), box(x + wall, y, 0.0, 0.01, side, height),
+            box(x, y - wall, 0.0, side, 0.01, height), box(x, y + wall, 0.0, side, 0.01, height)]
+
+
+def spots_in_bin(boxes):
+    cloud = cloud_of([FLOOR, *boxes], camera_at(0.0, 0.0, 1.3, 0.9))
+    areas = [FreeArea(cloud, plane, 0.2, is_container=True)
+             for plane in find_surfaces(cloud, 0.2, 0.9)]
+    return [spot for area in areas for spot in area.spots(RADIUS, (0.0, 0.0), 1.0, 1, comfort=1.0)]
+
+
+def test_the_middle_of_the_mouth_of_a_bin():
+    # The walls inside look like a mouth at any height: the rim is the highest one.
+    spot = max(spots_in_bin(bin_at(0.6, 0.05)), key=lambda spot: spot.z)
+    assert (spot.x, spot.y, spot.z) == pytest.approx((0.6, 0.05, 0.4), abs=0.025)
+
+
+def test_a_box_or_a_full_bin_is_not_a_mouth():
+    assert spots_in_bin([box(0.6, 0.0, 0.0, 0.28, 0.28, 0.4)]) == []
+    assert spots_in_bin([*bin_at(0.6, 0.0), box(0.6, 0.0, 0.0, 0.12, 0.12, 0.5)]) == []
+
+
+def test_what_an_object_hides_on_a_table_is_not_a_mouth():
+    cloud = cloud_of([TABLE, FLOOR, box(1.0, 0.0, 0.75, 0.08, 0.3, 0.3)])
+    plane = find_surfaces(cloud, 0.2, 0.9)[0]
+    assert FreeArea(cloud, plane, 0.2, is_container=True).room(RADIUS) == 0.0
+
+
 def test_a_chair_has_a_back_and_a_low_table_does_not():
     seat = box(1.5, 0.0, 0.0, 0.45, 0.45, 0.45)
     back = box(1.7, 0.0, 0.45, 0.05, 0.45, 0.45)

@@ -658,7 +658,8 @@ protected:
       "ResolveLocation",
       {BT::InputPort<std::string>("spoken"), BT::InputPort<std::string>("kind"),
         BT::OutputPort<std::string>("display_name"), BT::OutputPort<Strings>("shelves"),
-        BT::OutputPort<geometry_msgs::msg::PoseStamped>("pose"), BT::OutputPort<Point>("surface")},
+        BT::OutputPort<geometry_msgs::msg::PoseStamped>("pose"), BT::OutputPort<Point>("surface"),
+        BT::OutputPort<std::string>("location_class")},
       [this](BT::TreeNode & self) {
         m_place = self.getInput<std::string>("spoken").value();
         Point surface;
@@ -666,6 +667,8 @@ protected:
         self.setOutput("surface", surface);
         self.setOutput("display_name", m_place);
         self.setOutput("shelves", Strings{"low", "high"});
+        self.setOutput(
+          "location_class", std::string{m_place == "trash_bin" ? "container" : "cabinet"});
         return BT::NodeStatus::SUCCESS;
       });
     replace(
@@ -706,13 +709,23 @@ protected:
       {BT::InputPort<std::string>("object"), BT::OutputPort<std::string>("object_name"),
         BT::OutputPort<std::string>("location"), BT::OutputPort<std::string>("location_name"),
         BT::OutputPort<std::string>("similar")},
-      [](BT::TreeNode & self) {
+      [this](BT::TreeNode & self) {
         self.setOutput("object_name", self.getInput<std::string>("object").value());
-        self.setOutput("location", std::string{"high"});
+        self.setOutput("location", m_isTrash ? std::string{"trash_bin"} : std::string{"high"});
         self.setOutput("location_name", std::string{"high shelf"});
         self.setOutput("similar", std::string{"drinks"});
         return BT::NodeStatus::SUCCESS;
       });
+    for (const auto & [tree, count] :
+      {std::pair{"*TakeObject*", &m_timesTaken}, std::pair{"*LeaveObject*", &m_timesLeft}})
+    {
+      BT::TestNodeConfig config;
+      config.complete_func = [count] {
+          ++*count;
+          return BT::NodeStatus::SUCCESS;
+        };
+      m_factory.addSubstitutionRule(tree, config);
+    }
   }
 
   BT::NodeStatus runMission()
@@ -723,6 +736,9 @@ protected:
   }
 
   bool m_seesShelves{true};
+  bool m_isTrash{false};  // the coke
+  int m_timesTaken{0};
+  int m_timesLeft{0};
   std::vector<std::string> m_seen;
 
 private:
@@ -737,6 +753,15 @@ TEST_F(PickAndPlace, TellsWhatEachObjectIsAndWhereItGoes)
   EXPECT_EQ(
     std::ranges::count(m_said, "tidy.similar|object=coke;location=high shelf;similar=drinks"), 1);
   EXPECT_EQ(m_said.back(), "plan.done|");
+  EXPECT_EQ(m_timesTaken, 0);  // it is not trash
+}
+
+TEST_F(PickAndPlace, ThrowsTheTrashAway)
+{
+  m_isTrash = true;
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_timesTaken, 1);
+  EXPECT_EQ(m_timesLeft, 1);
 }
 
 TEST_F(PickAndPlace, WithoutSeeingTheShelvesSheDoesNotGuess)
@@ -1034,7 +1059,8 @@ protected:
     m_factory.addSubstitutionRule("*CheckTable*", BT::TestNodeConfig{});
     m_factory.addSubstitutionRule("*ConfirmPlan*", BT::TestNodeConfig{});
     m_factory.addSubstitutionRule("*SearchPlaces*", lasting(0, "places := 'white_table'"));
-    m_factory.addSubstitutionRule("*ResolveTable*", lasting(0, "name := 'it'; to_name := 'it'"));
+    m_factory.addSubstitutionRule(
+      "*ResolveTable*", lasting(0, "name := 'it'; to_name := 'it'; class := 'table'"));
     m_factory.addSubstitutionRule("*GoToObject*", lasting(200));
     m_factory.addSubstitutionRule(
       "*LookAndTake*", lasting(200, "object_id := object; arm_used := 'left_arm'"));

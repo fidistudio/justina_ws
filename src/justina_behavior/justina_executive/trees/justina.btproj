@@ -231,8 +231,9 @@
             <input_port name="arm_used" type="std::string" default="">left_arm or right_arm: look in front of it; empty = of the robot</input_port>
             <input_port name="category" type="std::string" default="">next_to_category: such as drinks</input_port>
             <input_port name="location" type="std::string" default="">floor_here = the floor; empty = any surface</input_port>
-            <input_port name="mode" type="std::string" default="free_space">free_space, next_to_category or free_seat</input_port>
+            <input_port name="mode" type="std::string" default="free_space">free_space, next_to_category, free_seat or into_container</input_port>
             <input_port name="size" type="std::vector&lt;double, std::allocator&lt;double&gt; &gt;" default="json:[]">Of the object, x;y;z in metres; empty = a can or a bottle</input_port>
+            <input_port name="surface" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">Only a surface as high as this point of the map; without it, any</input_port>
             <output_port name="candidates" type="std::vector&lt;geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">Every place found, best first</output_port>
             <output_port name="code" type="unsigned char">PerceivePlacement result code: 0 OK, 1 NO_SURFACE, 2 NO_SPACE, 3 UNAVAILABLE</output_port>
             <output_port name="pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where the base of the object goes, the best place</output_port>
@@ -280,6 +281,7 @@
             <input_port name="spoken" type="std::string">Id, name or alias of the place</input_port>
             <output_port name="display_name" type="std::string">Name the robot says, e.g. white table</output_port>
             <output_port name="entity_id" type="std::string">Knowledge id of the place</output_port>
+            <output_port name="location_class" type="std::string">Such as table or container</output_port>
             <output_port name="pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where to stand to reach it</output_port>
             <output_port name="shelves" type="std::vector&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, std::allocator&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt; &gt; &gt;">Ids of its shelves, if a cabinet</output_port>
             <output_port name="surface" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">On top of the furniture</output_port>

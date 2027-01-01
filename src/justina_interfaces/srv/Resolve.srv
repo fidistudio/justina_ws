@@ -12,3 +12,4 @@ geometry_msgs/PoseStamped[] nav_poses
 bool has_manip_frame
 geometry_msgs/PoseStamped manip_frame
 string[] shelf_ids                   # of a cabinet: each one is also a location
+string location_class                # such as table or container; empty if it is not known

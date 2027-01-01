@@ -56,6 +56,10 @@ object.placed:
   - "I left the {object} on the {location}."
   - "Done. The {object} is on the {location}."
 
+object.put_in:
+  - "I put the {object} in the {location}."
+  - "Done. The {object} is in the {location}."
+
 object.not_placed:
   - "Sorry, I could not leave the {object} on the {location}."
   - "I cannot find a way to leave the {object} here. I still have it."

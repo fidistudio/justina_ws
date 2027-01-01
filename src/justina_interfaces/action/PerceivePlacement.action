@@ -12,6 +12,7 @@ uint8 mode
 string[] items                       # BREAKFAST_LAYOUT: bowl, spoon, cereal, milk
 string category                      # NEXT_TO_CATEGORY
 geometry_msgs/Vector3 footprint      # size of the object to place
+float32 height                       # of the surface in the map, 10 cm more or less; 0: any
 Arm arm                              # FREE_SPACE looks in front of its shoulder; ANY: of the robot
 ---
 uint8 OK=0

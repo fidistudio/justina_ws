@@ -99,7 +99,8 @@ El vidrio y el plástico brillante no dan profundidad. Entonces usa la de aquell
 \cod{FREE_SPACE} (0) & Un lugar libre en la superficie con más espacio, de preferencia enfrente \\
 \cod{NEXT_TO_CATEGORY} (1) & Junto a los objetos de \cod{category}. Si no hay lugar, donde sea \\
 \cod{FREE_SEAT} (2) & Un asiento vacío, con respaldo o brazos \\
-3 a 6 & Falta: desayuno, lavavajillas, apilar y meter en un recipiente \\
+\cod{INTO_CONTAINER} (6) & El centro de la boca de un bote, 20~cm arriba de la orilla. Desde ahí lo suelta \\
+3 a 5 & Falta: desayuno, lavavajillas y apilar \\
 \bottomrule
 \end{tabularx}
 
@@ -131,6 +132,11 @@ Casi todo es geometría, sin redes neuronales:
 \begin{idea}
   Una celda está libre sólo si la cámara la \emph{vio} vacía. Lo que tapa una caja no cuenta como libre, porque nadie sabe qué hay ahí.
 \end{idea}
+
+La boca de un bote se busca igual, pero al revés: la superficie es la orilla, y el lugar libre es el hueco. Para no confundirlo con lo que tapa
+un objeto en la mesa, la orilla tiene que estar cerrada y la cámara tiene que haber visto algo al menos 10~cm más abajo.
+Además sólo cuenta la orilla que esté a la altura que dice el archivo de la arena, 10~cm más o menos: otro mueble detrás del bote puede parecer otra
+boca.
 
 \section{Dónde viven y su ciclo de vida}
 

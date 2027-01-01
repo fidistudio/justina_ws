@@ -266,6 +266,7 @@ void KnowledgeManagerNode::onResolve(
   response->entity_id = found->entityId;
   response->display_name = found->displayName;
   response->shelf_ids = found->shelfIds;
+  response->location_class = found->locationClass;
   for (const auto & pose : found->navPoses) {
     response->nav_poses.push_back(toPoseStamped(pose, m_world->frameId()));
   }

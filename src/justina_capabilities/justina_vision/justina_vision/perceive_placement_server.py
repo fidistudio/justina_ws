@@ -34,9 +34,11 @@ from rclpy.lifecycle import LifecycleNode, LifecycleState, TransitionCallbackRet
 
 FLOOR = 'floor_here'
 _FLOOR_HEIGHTS = (-0.1, 0.1)
+_SAME_SURFACE = 0.10  # metres between the height of a surface in the arena and the one seen
 _REACH_HEIGHT = 1.5  # metres free over a place on the floor, not to choose one under a table
 _SHOULDER = 0.2  # metres from the middle of the robot to each arm
 _ON_SURFACE = 0.05  # metres that the bottom of an object may seem to sink in its surface
+_CENTERED = 1.0  # metres of room: more than any container has, so its middle is the best place
 _MAX_HIDDEN = 0.3  # and to float over it, if something hides its lower part
 
 
@@ -68,6 +70,8 @@ class PerceivePlacementServer(LifecycleNode):
         self.declare_parameter('default_footprint_m', [0.08, 0.08, 0.20])
         self.declare_parameter('hand_room_m', 0.10)
         self.declare_parameter('surface_heights_m', [0.15, 1.8])
+        self.declare_parameter('rim_heights_m', [0.2, 0.9])
+        self.declare_parameter('over_rim_m', 0.20)
         self.declare_parameter('seat_heights_m', [0.25, 0.6])
         self.declare_parameter('seat_spacing_m', 0.5)
         self.declare_parameter('max_range_m', 4.0)
@@ -134,7 +138,8 @@ class PerceivePlacementServer(LifecycleNode):
     def _execute(self, goal_handle: ServerGoalHandle) -> PerceivePlacement.Result:
         goal = goal_handle.request
         result = PerceivePlacement.Result(code=PerceivePlacement.Result.UNAVAILABLE)
-        if goal.mode not in (goal.FREE_SPACE, goal.NEXT_TO_CATEGORY, goal.FREE_SEAT):
+        if goal.mode not in (goal.FREE_SPACE, goal.NEXT_TO_CATEGORY, goal.FREE_SEAT,
+                             goal.INTO_CONTAINER):
             self.get_logger().error(f'mode {goal.mode} is not supported yet')
             goal_handle.abort()
             return result
@@ -182,9 +187,13 @@ class PerceivePlacementServer(LifecycleNode):
             item = _SEAT
             planes = find_surfaces(cloud, *self._param('seat_heights_m'))
             spots = self._free_seats(cloud, planes, camera)
+        elif goal.mode == goal.INTO_CONTAINER:
+            item = self._item(goal)
+            planes = find_surfaces(cloud, *self._heights(goal, 'rim_heights_m'))
+            spots = self._into_container(cloud, planes, item, camera)
         else:
             item = self._item(goal)
-            heights = self._param('surface_heights_m')
+            heights = self._heights(goal, 'surface_heights_m')
             if goal.location_id == FLOOR:
                 heights = _FLOOR_HEIGHTS
                 item = replace(item, height=_REACH_HEIGHT)
@@ -221,6 +230,16 @@ class PerceivePlacementServer(LifecycleNode):
         return largest.spots(item.radius, target, 2 * item.radius, self._param('max_candidates'),
                              comfort=self._param('hand_room_m'))
 
+    def _into_container(self, cloud: Cloud, planes: Sequence[Plane], item: Item,
+                        camera: np.ndarray) -> list[Spot]:
+        """Return where to let go of the item for it to fall in, the middle first."""
+        mouths = [FreeArea(cloud, plane, item.height, is_container=True).spots(
+                      item.radius, camera, 2 * item.radius, self._param('max_candidates'),
+                      comfort=_CENTERED) for plane in planes]
+        # The walls inside look like a mouth at any height: the rim is the highest one.
+        rim = max(filter(None, mouths), key=lambda spots: spots[0].z, default=[])
+        return [replace(spot, z=spot.z + self._param('over_rim_m')) for spot in rim]
+
     def _beside(self, cloud: Cloud, planes: Sequence[Plane], item: Item,
                 neighbors: Sequence[Box3D]) -> list[Spot]:
         """Return the places closest to any of the neighbors, each on its own surface."""
@@ -256,6 +275,12 @@ class PerceivePlacementServer(LifecycleNode):
         boxes = (lift(segment.mask, frame.depth, frame.intrinsics, map_from_camera)
                  for segment in segments if segment.class_id in wanted)
         return [box for box in boxes if box is not None]
+
+    def _heights(self, goal: PerceivePlacement.Goal, default: str) -> Sequence[float]:
+        """Return between which heights to look: those of the goal, or a parameter."""
+        if goal.height > 0.0:
+            return (goal.height - _SAME_SURFACE, goal.height + _SAME_SURFACE)
+        return self._param(default)
 
     def _item(self, goal: PerceivePlacement.Goal) -> Item:
         size = goal.footprint

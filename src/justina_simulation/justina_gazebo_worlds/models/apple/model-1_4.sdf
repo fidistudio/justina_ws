@@ -25,9 +25,11 @@
         <collision name='apple'>
           <pose>0.0 0.0 0.0 0 0 0</pose>
           <geometry>
-            <sphere>
+            <!-- A sphere touches each finger at one point, and slides off slowly. -->
+            <cylinder>
               <radius>0.045</radius>
-            </sphere>
+              <length>0.09</length>
+            </cylinder>
           </geometry>
           <max_contacts>10</max_contacts>
           <surface>
