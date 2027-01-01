@@ -12,8 +12,17 @@
       <visual name="visual">
         <geometry><mesh><uri>model://sugar_box/meshes/sugar_box.obj</uri></mesh></geometry>
       </visual>
-      <collision name="collision">
-        <geometry><box><size>0.0495 0.0942 0.1760</size></box></geometry>
+      <collision name="collision_0">
+        <pose>0.0000 -0.0223 0 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.0247</radius><length>0.1760</length></cylinder>
+        </geometry>
+      </collision>
+      <collision name="collision_1">
+        <pose>0.0000 0.0223 0 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.0247</radius><length>0.1760</length></cylinder>
+        </geometry>
       </collision>
     </link>
   </model>

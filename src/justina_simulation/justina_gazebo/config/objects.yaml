@@ -23,16 +23,18 @@ biorobotics_lab:
   # The Pick and Place test (rulebook 5.2), without the breakfast and the dishwasher tab.
   pick_and_place:
     # The dining table after a meal: tableware, cutlery, trash (an empty bottle) and two more.
-    - {name: apple, model: apple, x: 1.45, y: 0.48, z: 0.797}
+    # The mug is the one next to the screen, where a hand does not fit: she does not take it yet.
+    - {name: apple, model: apple, x: 1.80, y: 0.48, z: 0.797}
     - {name: bleach, model: bleach, x: 1.62, y: 0.46, z: 0.877}
-    - {name: mug, model: mug, x: 1.80, y: 0.50, z: 0.792}
+    - {name: mug, model: mug, x: 1.45, y: 0.50, z: 0.792}
     - {name: plate, model: plate, x: 2.05, y: 0.46, z: 0.765}
     - {name: fork, model: fork, x: 2.27, y: 0.47, z: 0.760, yaw: 1.5708}
     - {name: coke, model: hsr_coke, x: 2.45, y: 0.50, z: 0.814}
     # The extra surface: the work desk.
     - {name: chips, model: hsr_pringles, x: 4.45, y: 0.12, z: 0.865}
     - {name: sugar_box, model: sugar_box, x: 4.45, y: 0.42, z: 0.840, yaw: 1.5708}
-    # The pantry, by category. The shelf at 0.44 is empty.
+    # The pantry, by category. The shelf at 0.44 is empty, and in the middle of the one at 0.76,
+    # the one that the arm reaches, there is room for the objects of the tables.
     - {name: pantry_coke, model: hsr_coke, x: 2.80, y: -1.66, z: 1.143}
-    - {name: cracker_box, model: cracker_box, x: 2.75, y: -1.68, z: 0.868, yaw: 1.5708}
-    - {name: mustard, model: mustard, x: 3.15, y: -1.66, z: 0.857}
+    - {name: cracker_box, model: cracker_box, x: 2.67, y: -1.68, z: 0.868, yaw: 1.5708}
+    - {name: mustard, model: mustard, x: 3.26, y: -1.66, z: 0.857}

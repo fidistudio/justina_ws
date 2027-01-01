@@ -12,8 +12,17 @@
       <visual name="visual">
         <geometry><mesh><uri>model://mug/meshes/mug.obj</uri></mesh></geometry>
       </visual>
-      <collision name="collision">
-        <geometry><box><size>0.1170 0.0931 0.0813</size></box></geometry>
+      <collision name="collision_0">
+        <pose>-0.0119 0.0000 0 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.0466</radius><length>0.0813</length></cylinder>
+        </geometry>
+      </collision>
+      <collision name="collision_1">
+        <pose>0.0119 0.0000 0 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.0466</radius><length>0.0813</length></cylinder>
+        </geometry>
       </collision>
     </link>
   </model>

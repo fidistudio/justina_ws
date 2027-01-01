@@ -111,6 +111,7 @@
             <output_port name="location_name" type="std::string">Name the robot says</output_port>
             <output_port name="object_name" type="std::string">Name the robot says, also if it fails</output_port>
             <output_port name="similar" type="std::string">What is already there; empty if nothing</output_port>
+            <output_port name="within_reach" type="std::string">Where she can leave it: location or, if the arm does not reach that shelf, another one</output_port>
         </Action>
         <Action ID="GetRobotPose">
             <output_port name="pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where it is, in the map</output_port>

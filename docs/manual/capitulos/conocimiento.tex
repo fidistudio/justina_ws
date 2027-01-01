@@ -94,7 +94,9 @@ Hay tres preguntas distintas sobre un lugar, y cada una tiene su campo:
 \end{tabularx}
 
 Un mueble con repisas lleva además \cod{shelves}, de la que se llena primero a la última. Cada repisa tiene su propia
-\cod{surface}, y hereda lo demás del mueble:
+\cod{surface}, y hereda lo demás del mueble. Las \cod{nav_poses} del mueble son para verlo completo, a un metro; una repisa
+puede tener las suyas, más cerca, para que el brazo alcance: aquí el centro de la base queda a unos 38~cm de la
+orilla:
 
 \begin{lstlisting}[language=yaml]
   - id: pantry
@@ -106,10 +108,17 @@ Un mueble con repisas lleva además \cod{shelves}, de la que se llena primero a 
     shelves:
       - id: pantry_middle
         display_name: middle shelf of the pantry
+        nav_poses:
+          - [2.95, -1.15, -1.5708]
         surface: [2.95, -1.66, 0.76]
+      - id: pantry_top
+        display_name: top shelf of the pantry
+        surface: [2.95, -1.66, 1.08]
+        within_reach: false
 \end{lstlisting}
 
-No pongas las repisas a las que no llega el brazo, las de menos de 45~cm. La alacena (\cod{pantry}), el bote
+El brazo llega a las repisas de entre 60 y 90~cm. A las demás ponles \cod{within_reach: false}: Justina las mira y dice
+qué va ahí, que también da puntos, pero lo deja en otra que sí alcance. La alacena (\cod{pantry}), el bote
 (\cod{trash_bin}) y el lavavajillas (\cod{dishwasher}) de este archivo son para simular Pick and Place: en el
 laboratorio no existen.
 
@@ -236,10 +245,11 @@ solo lugar por objeto, así que dos cocas cuentan como una.
 
 \begin{enumerate}
   \item La repisa donde vio más objetos de su categoría.
-  \item Si no vio ninguno, la primera vacía de la lista. Así lo pide el reglamento: lo que no se parece a nada va en una parte
+  \item Si no vio ninguno, la que tenga menos cosas. Así lo pide el reglamento: lo que no se parece a nada va en una parte
     vacía.
-  \item Si no queda ninguna vacía, contesta que no sabe.
 \end{enumerate}
+
+Si el brazo no llega a esa repisa, contesta también en cuál dejarlo: la que tenga menos cosas de las que sí alcanza.
 
 Por eso primero hay que mirar el mueble: sin haberlo visto, todas las repisas le parecen vacías. Eso lo hace el
 subárbol \cod{SurveyShelves}.

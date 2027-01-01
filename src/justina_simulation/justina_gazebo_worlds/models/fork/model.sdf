@@ -12,8 +12,53 @@
       <visual name="visual">
         <geometry><mesh><uri>model://fork/meshes/fork.obj</uri></mesh></geometry>
       </visual>
-      <collision name="collision">
-        <geometry><box><size>0.1976 0.0271 0.0159</size></box></geometry>
+      <collision name="collision_0">
+        <pose>-0.0852 0.0000 0 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.0136</radius><length>0.0159</length></cylinder>
+        </geometry>
+      </collision>
+      <collision name="collision_1">
+        <pose>-0.0609 0.0000 0 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.0136</radius><length>0.0159</length></cylinder>
+        </geometry>
+      </collision>
+      <collision name="collision_2">
+        <pose>-0.0365 0.0000 0 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.0136</radius><length>0.0159</length></cylinder>
+        </geometry>
+      </collision>
+      <collision name="collision_3">
+        <pose>-0.0122 0.0000 0 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.0136</radius><length>0.0159</length></cylinder>
+        </geometry>
+      </collision>
+      <collision name="collision_4">
+        <pose>0.0122 0.0000 0 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.0136</radius><length>0.0159</length></cylinder>
+        </geometry>
+      </collision>
+      <collision name="collision_5">
+        <pose>0.0365 0.0000 0 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.0136</radius><length>0.0159</length></cylinder>
+        </geometry>
+      </collision>
+      <collision name="collision_6">
+        <pose>0.0609 0.0000 0 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.0136</radius><length>0.0159</length></cylinder>
+        </geometry>
+      </collision>
+      <collision name="collision_7">
+        <pose>0.0852 0.0000 0 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.0136</radius><length>0.0159</length></cylinder>
+        </geometry>
       </collision>
     </link>
   </model>

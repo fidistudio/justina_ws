@@ -11,9 +11,11 @@
 # place without it is only a place to go. With class container it is the middle of the
 # mouth: she drops objects there, and never looks for one in it.
 #
-# shelves are the ones of a cabinet, each with its own surface. She looks at them to know
-# where to put an object away; among empty ones, the first of the list. Leave out those that
-# the arm does not reach (below 0.45 m).
+# shelves are the ones of a cabinet, each with its own surface, and with nav_poses from where
+# the arm reaches it; those of the cabinet are to see all of it. She looks at them to know
+# where to put an object away: with similar ones or, if there are none, where there are
+# fewest. With within_reach: false (below 0.6 m or over 0.9 m) she only looks at the shelf
+# and says what goes there, but leaves it on another one.
 #
 # The lab is one open room. To rehearse the tests of RoboCup@Home it plays a home
 # with the four rooms that the rulebook asks for (3.2.1), and its furniture the
@@ -96,13 +98,17 @@ locations:
     shelves:
       - id: pantry_middle
         display_name: middle shelf of the pantry
+        nav_poses:
+          - [2.95, -1.15, -1.5708] # 38 cm to the edge: any farther, the arm does not reach
         surface: [2.95, -1.66, 0.76]
       - id: pantry_low
         display_name: low shelf of the pantry
         surface: [2.95, -1.66, 0.44]
+        within_reach: false
       - id: pantry_top
         display_name: top shelf of the pantry
         surface: [2.95, -1.66, 1.08]
+        within_reach: false
   - id: trash_bin # only in Gazebo, too
     display_name: trash bin
     aliases: [trash can, garbage bin, bin]

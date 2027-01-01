@@ -55,6 +55,7 @@ struct Resolution
 struct Destination
 {
   Resolution place;
+  std::string withinReachId;  // place or, if the arm does not reach it, another shelf; maybe none
   std::string similarName;  // category of what is already on that shelf; empty if none
 };
 
@@ -108,9 +109,8 @@ public:
     std::string_view objectOrCategory, std::string_view location) const;
 
   /// Where an object goes: the place of its category or, if that is a cabinet, the shelf
-  /// where most objects of its category were seen; if there are none, an empty shelf.
-  /// std::nullopt if the object is unknown, if the arena does not say, or if every shelf has
-  /// other things.
+  /// where most objects of its category were seen; if there are none, the one with fewest objects.
+  /// std::nullopt if the object is unknown or if the arena does not say.
   [[nodiscard]] std::optional<Destination> destinationOf(std::string_view object) const;
 
   /// Which of those objects is the "biggest", "smallest", "thinnest", "heaviest" or

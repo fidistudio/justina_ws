@@ -81,6 +81,17 @@ def test_the_smeared_edge_of_the_depth_does_not_stretch_the_box():
     assert box.size[:2] == pytest.approx((0.07, 0.07), abs=0.02)  # 0.19 with the edge
 
 
+def test_the_shadow_in_the_mask_does_not_stretch_the_box():
+    center, size = (0.8, 0.1, 0.85), (0.08, 0.05, 0.20)
+    pose = camera_looking_down(40)
+    depth, mask = render_box(pose, center, size)
+    rows, columns = np.nonzero(mask)
+    mask[rows.max() - 20:rows.max() + 40, columns.min() - 40:columns.max()] = True
+    box = lift(mask, depth, INTRINSICS, pose)
+    assert box.center == pytest.approx(center, abs=0.01)
+    assert sorted(box.size[:2]) == pytest.approx([0.05, 0.08], abs=0.01)
+
+
 def test_a_thin_object_is_not_lost_as_an_edge():
     depth = np.full(SHAPE, 1.0, np.float32)
     mask = np.zeros(SHAPE, bool)

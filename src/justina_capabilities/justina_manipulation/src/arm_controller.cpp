@@ -40,8 +40,39 @@ constexpr int kPlanAttempts{5};
 constexpr double kLineStep{0.01};          // m between the points of a straight motion
 constexpr double kMaxJointJump{0.5};       // rad between two of them
 constexpr double kWholeLine{0.99};         // of its length
-constexpr double kArmsClearBase{0.10};     // m of the torso, for the arms to begin to come in
 constexpr std::size_t kPointsToCheck{20};   // of a motion along with the torso
+constexpr double kTorsoSpeed{0.025};        // m/s, and m/s^2: those of joint_limits.yaml
+constexpr double kTorsoAcceleration{0.1};
+constexpr double kTorsoStep{0.1};           // s between the points of its motion
+
+/// The torso from one height to another, as fast as it goes.
+[[nodiscard]] RobotTrajectory torsoMotion(double from, double to)
+{
+  const double distance = std::abs(to - from);
+  const double ramp =
+    std::min(kTorsoSpeed / kTorsoAcceleration, std::sqrt(distance / kTorsoAcceleration));
+  const double speed = kTorsoAcceleration * ramp;
+  const double total = distance / speed + ramp;
+  const int steps = static_cast<int>(std::ceil(total / kTorsoStep));
+
+  RobotTrajectory trajectory;
+  for (int i = 0; i <= steps; ++i) {
+    const double time = total * i / steps;
+    const double left = total - time;
+    double way = speed * (time - 0.5 * ramp);
+    if (time < ramp) {
+      way = 0.5 * kTorsoAcceleration * time * time;
+    } else if (left < ramp) {
+      way = distance - 0.5 * kTorsoAcceleration * left * left;
+    }
+    auto & point = trajectory.joint_trajectory.points.emplace_back();
+    point.time_from_start = rclcpp::Duration::from_seconds(time);
+    point.positions = {std::lerp(from, to, way / distance)};
+    point.velocities = {
+      std::copysign(std::min(kTorsoAcceleration * std::min(time, left), speed), to - from)};
+  }
+  return trajectory;
+}
 
 /// The robot as it is now, but with those joints there.
 [[nodiscard]] moveit_msgs::msg::RobotState makeState(const JointPositions & joints)
@@ -137,7 +168,8 @@ RobotTrajectory reversed(RobotTrajectory trajectory)
 }
 
 RobotTrajectory alongTorso(
-  const RobotTrajectory & torso, const JointPositions & start, const JointPositions & end)
+  const RobotTrajectory & torso, const JointPositions & start, const JointPositions & end,
+  double armsFrom)
 {
   RobotTrajectory trajectory;
   trajectory.joint_trajectory.header = torso.joint_trajectory.header;
@@ -146,7 +178,7 @@ RobotTrajectory alongTorso(
   }
   const double low = torso.joint_trajectory.points.front().positions.front();
   const double high = torso.joint_trajectory.points.back().positions.front();
-  const double first = std::max(low, kArmsClearBase);
+  const double first = std::max(low, armsFrom);
   for (const auto & from : torso.joint_trajectory.points) {
     auto & point = trajectory.joint_trajectory.points.emplace_back();
     point.time_from_start = from.time_from_start;
@@ -205,34 +237,42 @@ ManipulationOutcome ArmController::moveDirectly(
 }
 
 ManipulationOutcome ArmController::moveWithTorso(
-  const JointPositions & start, const JointTarget & target, const ShouldStop & shouldStop)
+  const JointPositions & start, const JointTarget & target, const ShouldStop & shouldStop,
+  double armsFrom)
 {
   // Pilz gives every joint of a group the limits of the slowest one, so with the torso
-  // the arms would take a minute. MoveIt times the torso and the arms follow it.
-  auto goal = makeGoal(
-    {.group = "torso", .positions = {{kTorsoJoint, target.positions.at(kTorsoJoint)}}}, 1.0);
-  goal.planning_options.plan_only = true;
-  const auto plan =
-    callAction(*m_moveGroup, goal, *m_clock, m_config.motionTimeout, shouldStop);
-  const auto outcome = outcomeOf(plan);
-  if (outcome.code != ManipulationOutcome::SUCCEEDED) {
-    return outcome;
-  }
-  const auto & torso = plan.result->planned_trajectory;
-  if (torso.joint_trajectory.points.size() < 2) {
-    return makeOutcome(ManipulationOutcome::PLAN_FAILED, "the torso is already there");
-  }
-
-  const auto trajectory = alongTorso(torso, start, target.positions);
-  const auto last = trajectory.joint_trajectory.points.size() - 1;
-  for (std::size_t i = 0; i <= kPointsToCheck; ++i) {
-    const auto contact =
-      findContact({target.group, jointsOf(trajectory, i * last / kPointsToCheck)});
-    if (contact) {
-      return makeOutcome(ManipulationOutcome::PLAN_FAILED, *contact);
-    }
+  // the arms would take a minute. Here they follow it.
+  const auto trajectory = alongTorso(
+    torsoMotion(start.at(kTorsoJoint), target.positions.at(kTorsoJoint)), start,
+    target.positions, armsFrom);
+  if (const auto contact = findContact(target.group, trajectory)) {
+    return makeOutcome(ManipulationOutcome::PLAN_FAILED, *contact);
   }
   return execute(trajectory, shouldStop);
+}
+
+bool ArmController::canMoveWithTorso(const JointPositions & start, const JointTarget & target)
+{
+  const auto torso = torsoMotion(start.at(kTorsoJoint), target.positions.at(kTorsoJoint));
+  const auto contact = findContact(target.group, alongTorso(torso, start, target.positions, 0.0));
+  if (contact) {
+    RCLCPP_INFO(rclcpp::get_logger("manipulation"), "with the torso moving, %s", contact->c_str());
+  }
+  return !contact;
+}
+
+std::optional<std::string> ArmController::findContact(
+  const std::string & group, const RobotTrajectory & trajectory)
+{
+  const auto last = trajectory.joint_trajectory.points.size() - 1;
+  for (std::size_t i = 0; i <= kPointsToCheck; ++i) {
+    if (const auto contact =
+      findContact({group, jointsOf(trajectory, i * last / kPointsToCheck)}))
+    {
+      return contact;
+    }
+  }
+  return std::nullopt;
 }
 
 std::optional<std::string> ArmController::findContact(const JointTarget & target)

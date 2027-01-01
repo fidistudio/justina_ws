@@ -1,8 +1,9 @@
 <?xml version="1.0"?>
 <!--
   Pick and Place (rulebook 5.2), so far: she looks at the dining table and at the extra
-  surface, says what each object is, looks at the cabinet, tells where each object goes and
-  throws away the trash, which is what tidy_to sends to a container.
+  surface, says what each object is, looks at the cabinet, tells where each object goes,
+  throws away the trash, which is what tidy_to sends to a container, and puts away in the
+  cabinet what goes there. The tableware stays: the dishwasher comes later.
 
     ros2 launch justina_executive demo.launch.py scene:=pick_and_place \
         profile:=pick_and_place
@@ -44,8 +45,16 @@
           <SubTree ID="TellDestinations" objects="{on_counter}"/>
         </Sequence>
       </ForceSuccess>
-      <SubTree ID="ThrowTrash" objects="{on_table}"/>
-      <SubTree ID="ThrowTrash" objects="{on_counter}"/>
+      <LoopString queue="container;shelf" value="{class}">
+        <Sequence>
+          <Script code="@held := ''"/>
+          <SubTree ID="PutAway" objects="{on_table}" from="dining_table"
+                   to_class="{class}"/>
+          <SubTree ID="PutAway" objects="{on_counter}" from="work_desk"
+                   to_class="{class}"/>
+          <SubTree ID="LeaveHeld"/>
+        </Sequence>
+      </LoopString>
       <Say template_key="plan.done"/>
       <ReleaseSkill skill="detect_objects"/>
       <ReleaseSkill skill="say"/>
@@ -59,22 +68,43 @@
     </LoopObjects>
   </BehaviorTree>
 
-  <!-- Only the objects that go in a container. -->
-  <BehaviorTree ID="ThrowTrash">
+  <!-- Only the objects that go to a place of that class of the arena. She takes two in each
+       trip, one in each hand: {@held} is the first one, {@held_arm} its arm and {@held_to}
+       where it goes. from is the table: there may be another coke in the cabinet. -->
+  <BehaviorTree ID="PutAway">
     <LoopObjects queue="{objects}" value="{object}">
       <ForceSuccess>
         <Sequence>
           <ReadObject object="{object}" object_id="{id}"/>
-          <GetDestination object="{id}" location="{to}"/>
+          <GetDestination object="{id}" within_reach="{to}"/>
           <ResolveLocation spoken="{to}" location_class="{class}"/>
-          <ScriptCondition code="class == 'container'"/>
+          <ScriptCondition code="class == to_class"/>
           <HasTime deadline="{@deadline}" seconds="120"/>
-          <SubTree ID="TakeObject" object="{id}" from="" arm_used="{arm_used}"
-                   object_id="{taken}"/>
-          <SubTree ID="LeaveObject" object="{taken}" to="{to}" arm_used="{arm_used}"/>
+          <Script code="arm := @held == '' ? '' :
+                               @held_arm == 'left_arm' ? 'right_arm' : 'left_arm'"/>
+          <SubTree ID="TakeObject" object="{id}" from="{from}" arm="{arm}"
+                   arm_used="{arm_used}" object_id="{taken}"/>
+          <IfThenElse>
+            <ScriptCondition code="@held == ''"/>
+            <Script code="@held := taken; @held_arm := arm_used; @held_to := to"/>
+            <Sequence>
+              <SubTree ID="LeaveHeld"/>
+              <SubTree ID="LeaveObject" object="{taken}" to="{to}" arm_used="{arm_used}"/>
+            </Sequence>
+          </IfThenElse>
         </Sequence>
       </ForceSuccess>
     </LoopObjects>
+  </BehaviorTree>
+
+  <!-- If she holds one. It never fails: the next one may still find its place. -->
+  <BehaviorTree ID="LeaveHeld">
+    <ForceSuccess>
+      <Sequence _post="@held := ''">
+        <ScriptCondition code="@held != ''"/>
+        <SubTree ID="LeaveObject" object="{@held}" to="{@held_to}" arm_used="{@held_arm}"/>
+      </Sequence>
+    </ForceSuccess>
   </BehaviorTree>
 
   <BehaviorTree ID="TellDestination">

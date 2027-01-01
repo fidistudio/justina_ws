@@ -329,10 +329,13 @@ TEST_F(Missions, PutDownStepsBackIfTheRobotTouchesSomething)
   m_factory.addSubstitutionRule("*BackUp*", step("back", BT::NodeStatus::SUCCESS));
   m_factory.addSubstitutionRule("*MoveToNamedPose*", step("carry", BT::NodeStatus::SUCCESS));
   auto place = step("place", BT::NodeStatus::FAILURE);
-  place.failure_script = "code := 5";
+  place.failure_script = "code := side == 'right' ? 5 : 1";  // with the arm that it was told
   m_factory.addSubstitutionRule("*/Place::*", place);
 
-  EXPECT_EQ(m_factory.createTree("PutDown").tickWhileRunning(), BT::NodeStatus::FAILURE);
+  auto blackboard = BT::Blackboard::create();
+  blackboard->set("arm_used", std::string{"right_arm"});
+  EXPECT_EQ(
+    m_factory.createTree("PutDown", blackboard).tickWhileRunning(), BT::NodeStatus::FAILURE);
   EXPECT_EQ(
     steps, (std::vector<std::string>{
     "place", "back", "carry", "place", "back", "carry", "place"}));
@@ -668,7 +671,8 @@ protected:
         self.setOutput("display_name", m_place);
         self.setOutput("shelves", Strings{"low", "high"});
         self.setOutput(
-          "location_class", std::string{m_place == "trash_bin" ? "container" : "cabinet"});
+          "location_class", std::string{m_place == "trash_bin" ? "container" :
+            m_place == "dishwasher" ? "appliance" : "shelf"});
         return BT::NodeStatus::SUCCESS;
       });
     replace(
@@ -691,6 +695,12 @@ protected:
         // In the shade of the high shelf it looks like something else.
         type.class_id = m_place == "high" ? "crackers" : "coke";
         type.score = m_place == "high" ? 0.4 : 0.8;
+        for (const auto & id : m_place == "dining_table" ? m_more : Strings{}) {
+          auto other = detections.back();
+          other.detection.bbox.center.position.x += 0.2;
+          other.detection.results.front().hypothesis.class_id = id;
+          detections.push_back(other);
+        }
         self.setOutput("detections", detections);
         return BT::NodeStatus::SUCCESS;
       });
@@ -708,24 +718,30 @@ protected:
       "GetDestination",
       {BT::InputPort<std::string>("object"), BT::OutputPort<std::string>("object_name"),
         BT::OutputPort<std::string>("location"), BT::OutputPort<std::string>("location_name"),
-        BT::OutputPort<std::string>("similar")},
+        BT::OutputPort<std::string>("within_reach"), BT::OutputPort<std::string>("similar")},
       [this](BT::TreeNode & self) {
         self.setOutput("object_name", self.getInput<std::string>("object").value());
-        self.setOutput("location", m_isTrash ? std::string{"trash_bin"} : std::string{"high"});
+        self.setOutput("location", m_destination);
+        self.setOutput("within_reach", m_destination);
         self.setOutput("location_name", std::string{"high shelf"});
         self.setOutput("similar", std::string{"drinks"});
         return BT::NodeStatus::SUCCESS;
       });
-    for (const auto & [tree, count] :
-      {std::pair{"*TakeObject*", &m_timesTaken}, std::pair{"*LeaveObject*", &m_timesLeft}})
-    {
-      BT::TestNodeConfig config;
-      config.complete_func = [count] {
-          ++*count;
-          return BT::NodeStatus::SUCCESS;
-        };
-      m_factory.addSubstitutionRule(tree, config);
-    }
+    const auto moves = [this](char letter, const std::string & script) {
+        BT::TestNodeConfig config;
+        config.success_script = script;
+        config.complete_func = [this, letter] {
+            m_moves += letter;
+            return BT::NodeStatus::SUCCESS;
+          };
+        return config;
+      };
+    // She only finds it on the table where she saw it.
+    m_factory.addSubstitutionRule(
+      "*TakeObject*", moves(
+        'T', "taken := from == 'dining_table' ? id : ''; "
+        "arm_used := arm == '' ? 'left_arm' : arm"));
+    m_factory.addSubstitutionRule("*LeaveObject*", moves('L', ""));
   }
 
   BT::NodeStatus runMission()
@@ -736,9 +752,9 @@ protected:
   }
 
   bool m_seesShelves{true};
-  bool m_isTrash{false};  // the coke
-  int m_timesTaken{0};
-  int m_timesLeft{0};
+  std::string m_destination{"high"};  // of the coke
+  std::vector<std::string> m_more;  // objects on the dining table, besides the coke
+  std::string m_moves;  // T for each object that she takes and L for each one that she leaves
   std::vector<std::string> m_seen;
 
 private:
@@ -753,15 +769,25 @@ TEST_F(PickAndPlace, TellsWhatEachObjectIsAndWhereItGoes)
   EXPECT_EQ(
     std::ranges::count(m_said, "tidy.similar|object=coke;location=high shelf;similar=drinks"), 1);
   EXPECT_EQ(m_said.back(), "plan.done|");
-  EXPECT_EQ(m_timesTaken, 0);  // it is not trash
+  EXPECT_EQ(m_moves, "TL");
 }
 
-TEST_F(PickAndPlace, ThrowsTheTrashAway)
+TEST_F(PickAndPlace, TakesTwoObjectsInEachTrip)
 {
-  m_isTrash = true;
+  m_more = {"sugar", "chips"};
   EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
-  EXPECT_EQ(m_timesTaken, 1);
-  EXPECT_EQ(m_timesLeft, 1);
+  EXPECT_EQ(m_moves, "TTLLTL");
+}
+
+TEST_F(PickAndPlace, PutsAwayWhatGoesInTheCabinetOrInTheTrash)
+{
+  m_destination = "trash_bin";
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_moves, "TL");
+
+  m_destination = "dishwasher";  // not yet
+  EXPECT_EQ(runMission(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_moves, "TL");
 }
 
 TEST_F(PickAndPlace, WithoutSeeingTheShelvesSheDoesNotGuess)

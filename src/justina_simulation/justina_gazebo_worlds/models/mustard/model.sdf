@@ -12,8 +12,17 @@
       <visual name="visual">
         <geometry><mesh><uri>model://mustard/meshes/mustard.obj</uri></mesh></geometry>
       </visual>
-      <collision name="collision">
-        <geometry><box><size>0.0972 0.0666 0.1913</size></box></geometry>
+      <collision name="collision_0">
+        <pose>-0.0153 0.0000 0 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.0333</radius><length>0.1913</length></cylinder>
+        </geometry>
+      </collision>
+      <collision name="collision_1">
+        <pose>0.0153 0.0000 0 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.0333</radius><length>0.1913</length></cylinder>
+        </geometry>
       </collision>
     </link>
   </model>

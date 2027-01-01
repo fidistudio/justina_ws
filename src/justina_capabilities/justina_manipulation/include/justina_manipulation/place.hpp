@@ -35,8 +35,9 @@ namespace justina_manipulation
 {
 
 /// Leaves upright on a surface what a gripper holds, with the way back of Pick in
-/// reverse: over the edge of the table and above the place. Then the torso goes
-/// down, which is a vertical line, the gripper opens and the arm leaves.
+/// reverse: over the edge of the table and above the place, with the torso going down on
+/// the way, because on a shelf there is another one above. Then the torso goes down the
+/// rest, which is a vertical line, the gripper opens and the arm leaves.
 class Place
 {
 public:
@@ -65,9 +66,10 @@ private:
   /// A way to leave the object that the arm can do from beginning to end.
   struct Plan
   {
-    double torsoAbove;     // m, for the object to pass over the surface
-    double torso;          // m, to leave it
-    JointPositions joints;  // of the arm, for both
+    double torso;           // m, to leave it
+    JointPositions edge;    // of the arm and the torso, for the object to pass over the edge
+    JointPositions above;   // the same, just over the place
+    JointPositions behind;  // the same, once the empty hand is out of the object
     moveit_msgs::msg::RobotTrajectory back;  // of the empty hand
   };
 
@@ -81,6 +83,13 @@ private:
   /// To the surface, with the object still in the gripper.
   [[nodiscard]] Outcome lower(
     const Plan & plan, Side side, const OnStep & onStep, const ShouldStop & shouldStop);
+  /// Between the edge and the place, the torso too if it is not at the same height.
+  [[nodiscard]] Outcome reach(
+    const JointPositions & start, const JointPositions & end, Side side,
+    const ShouldStop & shouldStop, double speed);
+  /// Whether nothing is in the way of reach.
+  [[nodiscard]] bool canReach(
+    const JointPositions & start, const JointPositions & end, Side side);
   /// The empty hand backwards, the torso up and the arm against the body, folded if
   /// there is room.
   /// If something is in the way it stops there: the other ways open the arm to

@@ -115,9 +115,6 @@ protected:
         if (goal.planning_options.plan_only && m_firstStart.empty()) {
           m_firstStart = goal.request.start_state.joint_state.name;
         }
-        if (goal.planning_options.plan_only && goal.request.group_name == "torso") {
-          result.planned_trajectory.joint_trajectory = torsoPlan();
-        }
         const bool isMotion = !isBlocked && !goal.planning_options.plan_only;
         m_hasMoved = m_hasMoved || isMotion;
         if (isMotion && goal.request.group_name == "torso") {
@@ -175,19 +172,6 @@ protected:
   }
 
   /// Up 30 cm in 12 s.
-  static trajectory_msgs::msg::JointTrajectory torsoPlan()
-  {
-    trajectory_msgs::msg::JointTrajectory plan;
-    plan.joint_names = {"torso_joint"};
-    plan.points.resize(3);
-    for (std::size_t i = 0; i < plan.points.size(); ++i) {
-      plan.points[i].positions = {0.15 * static_cast<double>(i)};
-      plan.points[i].velocities = {i == 1 ? 0.025 : 0.0};
-      plan.points[i].time_from_start.sec = static_cast<std::int32_t>(6 * i);
-    }
-    return plan;
-  }
-
   void publishPosture()
   {
     std::vector<geometry_msgs::msg::TransformStamped> transforms;
@@ -495,7 +479,7 @@ TEST(AlongTorso, TheArmsWaitForTheTorsoAndGoStraight)
 
   const auto points = justina_manipulation::alongTorso(
     torso, {{"arm_left_1_joint", 0.0}, {"arm_left_4_joint", 1.0}, {"torso_joint", 0.0}},
-    {{"arm_left_1_joint", -1.0}, {"arm_left_4_joint", 2.0}, {"torso_joint", 0.3}})
+    {{"arm_left_1_joint", -1.0}, {"arm_left_4_joint", 2.0}, {"torso_joint", 0.3}}, 0.1)
     .joint_trajectory.points;
 
   ASSERT_EQ(points.size(), 4U);
@@ -508,6 +492,26 @@ TEST(AlongTorso, TheArmsWaitForTheTorsoAndGoStraight)
   EXPECT_NEAR(points[2].velocities[2], 0.02, 1e-9);
   EXPECT_NEAR(points[3].positions[0], -1.0, 1e-9);
   EXPECT_NEAR(points[3].velocities[0], 0.0, 1e-9);
+}
+
+TEST(AlongTorso, TheArmsGoInWhileTheTorsoGoesDown)
+{
+  moveit_msgs::msg::RobotTrajectory torso;
+  for (const double height : {0.3, 0.25, 0.2}) {
+    auto & point = torso.joint_trajectory.points.emplace_back();
+    point.positions = {height};
+    point.velocities = {-0.02};
+  }
+
+  const auto points = justina_manipulation::alongTorso(
+    torso, {{"arm_left_1_joint", 0.0}, {"torso_joint", 0.3}},
+    {{"arm_left_1_joint", 1.0}, {"torso_joint", 0.2}}, 0.0).joint_trajectory.points;
+
+  ASSERT_EQ(points.size(), 3U);
+  EXPECT_NEAR(points[0].positions[0], 0.0, 1e-9);
+  EXPECT_NEAR(points[1].positions[0], 0.5, 1e-9);
+  EXPECT_GT(points[1].velocities[0], 0.0);
+  EXPECT_NEAR(points[2].positions[0], 1.0, 1e-9);
 }
 
 TEST_F(PickTest, EndsWithTheObjectAgainstTheBody)

@@ -106,6 +106,7 @@ void readLocation(const YAML::Node & yaml, Location & location)
 }
 
 // The shelves of a cabinet go after it, and share everything but their name and surface.
+// The cabinet is seen whole from its nav_poses; a shelf may have closer ones, to reach it.
 std::vector<Location> readLocations(const YAML::Node & yaml)
 {
   std::vector<Location> locations;
@@ -120,6 +121,10 @@ std::vector<Location> readLocations(const YAML::Node & yaml)
       shelf.partOfId = location.id;
       readEntity(shelfItem, shelf);
       shelf.surface = readPoint(shelfItem["surface"]);
+      shelf.isWithinReach = shelfItem["within_reach"].as<bool>(true);
+      if (shelfItem["nav_poses"]) {
+        shelf.navPoses = readPoses(shelfItem["nav_poses"]);
+      }
       if (!shelf.surface) {
         throw std::runtime_error{"shelf '" + shelf.id + "' has no surface"};
       }

@@ -28,7 +28,21 @@ namespace
 
 using justina_interfaces::msg::ManipulationOutcome;
 
+// m; for less, the torso only goes down once the hand is over the place.
+constexpr double kDownOnTheWay{0.07};
+
 const Route kToFold{.poses = {kFoldedPose}, .isDirect = true};
+
+[[nodiscard]] bool movesTorso(const JointPositions & start, const JointPositions & end)
+{
+  return start.at(kTorsoJoint) != end.at(kTorsoJoint);
+}
+
+[[nodiscard]] JointPositions withoutTorso(JointPositions joints)
+{
+  joints.erase(kTorsoJoint);
+  return joints;
+}
 
 }  // namespace
 
@@ -64,17 +78,15 @@ ManipulationOutcome Place::run(
   }
   RCLCPP_INFO(
     rclcpp::get_logger("place"), "%s arm, torso at %.2f m and then down to %.2f m",
-    toString(side).c_str(), plan->torsoAbove, plan->torso);
+    toString(side).c_str(), plan->edge.at(kTorsoJoint), plan->torso);
 
   outcome = lower(*plan, side, onStep, shouldStop);
   if (!isDone(outcome)) {
     if (outcome.code != ManipulationOutcome::PREEMPTED) {
       std::ignore = m_scene.allowContact(side, false);
-      // With the torso down the arm would meet the edge of the table.
-      if (isDone(m_motions.moveTorso(plan->torsoAbove, shouldStop))) {
-        std::ignore =
-          m_motions.goAlong(reversed(m_toSurface), side, shouldStop, m_config.carrySpeed);
-      }
+      std::ignore = reach(plan->above, plan->edge, side, shouldStop, m_config.carrySpeed);
+      std::ignore =
+        m_motions.goAlong(reversed(m_toSurface), side, shouldStop, m_config.carrySpeed);
     }
     return outcome;
   }
@@ -150,42 +162,46 @@ std::optional<Place::Plan> Place::check(
   if (!back) {
     return std::nullopt;
   }
+  double torsoOver = torso + m_config.lift;
+  if (torsoAbove - torsoOver < kDownOnTheWay) {
+    torsoOver = torsoAbove;
+  }
   auto above = *joints;
-  above[kTorsoJoint] = torsoAbove;
+  above[kTorsoJoint] = torsoOver;
   const JointTarget down{.group = "torso", .positions = {{kTorsoJoint, torso}}};
   // The way back too, before moving anything: with the object still in the hand
   // there is even less room.
   auto behind = lastPoint(*back);
   behind[fingerJoint(side)] = placement.opening;
   behind[kTorsoJoint] = torso;
-  const JointTarget up{.group = "torso", .positions = {{kTorsoJoint, torsoAbove}}};
+  const JointTarget up{.group = "torso", .positions = {{kTorsoJoint, torsoOver}}};
   bool isFree = m_arms.canMove(above, down, false) && m_arms.canMove(behind, up, false);
   std::ignore = m_scene.allowContact(side, false);
   const Route fromBody{.poses = {poses.begin() + 1, poses.end()}, .isDirect = true};
-  auto overEdge = m_motions.jointsAt(poses.back(), side, torsoAbove);
+  const auto edge = m_motions.jointsAt(poses.back(), side, torsoAbove);
   isFree = isFree && m_motions.isFree(
     m_motions.jointsAt(poses.front(), side, torsoAbove), fromBody, side, torsoAbove) &&
-    m_arms.canMove(overEdge, targetOf(side, *joints), true);
-  overEdge[fingerJoint(side)] = placement.opening;
-  isFree = isFree && m_arms.canMove(overEdge, targetOf(side, lastPoint(*back)), true);
+    canReach(edge, above, side);
+  behind[kTorsoJoint] = torsoOver;
+  isFree = isFree && canReach(behind, edge, side);
   if (!isFree) {
     outcome = makeOutcome(
       ManipulationOutcome::PLAN_FAILED, "something is in the way of every place");
     return std::nullopt;
   }
-  return Plan{torsoAbove, torso, *joints, *back};
+  return Plan{torso, edge, above, behind, *back};
 }
 
 ManipulationOutcome Place::lower(
   const Plan & plan, Side side, const OnStep & onStep, const ShouldStop & shouldStop)
 {
   // The torso first: with it down, the arm touches the base in carry.
-  auto outcome = m_motions.moveTorso(plan.torsoAbove, shouldStop);
+  auto outcome = m_motions.moveTorso(plan.edge.at(kTorsoJoint), shouldStop);
   if (isDone(outcome)) {
     outcome = m_motions.goAlong(m_toSurface, side, shouldStop, m_config.carrySpeed);
   }
   if (isDone(outcome)) {
-    outcome = m_arms.moveDirectly(targetOf(side, plan.joints), shouldStop, m_config.carrySpeed);
+    outcome = reach(plan.edge, plan.above, side, shouldStop, m_config.carrySpeed);
   }
   if (isDone(outcome)) {
     onStep("lower");
@@ -195,13 +211,31 @@ ManipulationOutcome Place::lower(
   return outcome;
 }
 
+ManipulationOutcome Place::reach(
+  const JointPositions & start, const JointPositions & end, Side side,
+  const ShouldStop & shouldStop, double speed)
+{
+  return movesTorso(start, end) ?
+         m_arms.moveWithTorso(start, {.group = kUpperBody, .positions = end}, shouldStop) :
+         m_arms.moveDirectly(targetOf(side, withoutTorso(end)), shouldStop, speed);
+}
+
+bool Place::canReach(const JointPositions & start, const JointPositions & end, Side side)
+{
+  return movesTorso(start, end) ?
+         m_arms.canMoveWithTorso(start, {.group = kUpperBody, .positions = end}) :
+         m_arms.canMove(start, targetOf(side, withoutTorso(end)), true);
+}
+
 ManipulationOutcome Place::retreat(
   const Plan & plan, Side side, const ShouldStop & shouldStop)
 {
   auto outcome = m_arms.execute(plan.back, shouldStop);
   if (isDone(outcome)) {
-    // With the torso down the arm would meet the edge of the table.
-    outcome = m_motions.moveTorso(plan.torsoAbove, shouldStop);
+    outcome = m_motions.moveTorso(plan.above.at(kTorsoJoint), shouldStop);
+  }
+  if (isDone(outcome)) {
+    outcome = reach(plan.behind, plan.edge, side, shouldStop, 1.0);
   }
   if (isDone(outcome)) {
     outcome = m_motions.goAlong(reversed(m_toSurface), side, shouldStop);

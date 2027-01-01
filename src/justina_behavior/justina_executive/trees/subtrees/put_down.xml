@@ -106,7 +106,8 @@
 
   <BehaviorTree ID="LookAndPlace">
     <Sequence>
-      <Script code="is_seen := false; code := 0"/>
+      <Script code="is_seen := false; code := 0;
+                    side := arm_used == 'left_arm' ? 'left' : 'right'"/>
       <RetryUntilSuccessful num_attempts="2">
         <Sequence>
           <!-- From so close the head may not tilt enough, but the camera still sees it. -->
@@ -122,7 +123,7 @@
       <Fallback>
         <!-- MoveIt only avoids what the camera sees: the place and the side of the arm. -->
         <Parallel success_count="1" failure_count="1">
-          <Place placements="{places}" arm_used="{arm_used}" code="{code}"/>
+          <Place placements="{places}" arm="{side}" code="{code}"/>
           <SubTree ID="KeepLookingAt" point="{beside}"/>
         </Parallel>
         <Sequence>

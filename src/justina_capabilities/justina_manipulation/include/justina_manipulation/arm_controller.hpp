@@ -77,11 +77,16 @@ public:
   [[nodiscard]] justina_interfaces::msg::ManipulationOutcome moveDirectly(
     const JointTarget & target, const ShouldStop & shouldStop, double speed = 1.0);
 
-  /// Takes the torso up to its place in `target` and meanwhile the arms, straight from
+  /// Takes the torso to its place in `target` and meanwhile the arms, straight from
   /// `start`, where they are now. They end with the torso, so it has to have a long way
-  /// to go. If something is in the way it fails without moving.
+  /// to go, and never be there already. If it goes up, the arms wait until it is at
+  /// `armsFrom` (m). If something is in the way it fails without moving.
   [[nodiscard]] justina_interfaces::msg::ManipulationOutcome moveWithTorso(
-    const JointPositions & start, const JointTarget & target, const ShouldStop & shouldStop);
+    const JointPositions & start, const JointTarget & target, const ShouldStop & shouldStop,
+    double armsFrom = 0.0);
+
+  /// Whether nothing is in the way of moveWithTorso. Nothing moves.
+  [[nodiscard]] bool canMoveWithTorso(const JointPositions & start, const JointTarget & target);
 
   /// Whether there is a way with the robot at `start` (joints that it does not
   /// name are where they are now): the direct one, or any. Nothing moves.
@@ -118,6 +123,9 @@ private:
     const MoveGroup::Goal & goal, const ShouldStop & shouldStop);
   /// What would touch with those joints there, or std::nullopt if nothing does.
   [[nodiscard]] std::optional<std::string> findContact(const JointTarget & target);
+  /// The first one along a trajectory.
+  [[nodiscard]] std::optional<std::string> findContact(
+    const std::string & group, const moveit_msgs::msg::RobotTrajectory & trajectory);
 
   ArmConfig m_config;
   rclcpp::Clock::SharedPtr m_clock;  // that of the simulation in Gazebo
@@ -134,12 +142,12 @@ private:
 [[nodiscard]] moveit_msgs::msg::RobotTrajectory reversed(
   moveit_msgs::msg::RobotTrajectory trajectory);
 
-/// A motion of the torso up with the rest of the joints of `end`, which go straight from
-/// `start`, all at the same fraction of their way: so what is level stays level. They
-/// wait until the torso is at 10 cm, because below that the arms touch the base.
+/// A motion of the torso with the rest of the joints of `end`, which go straight from
+/// `start`, all at the same fraction of their way: so what is level stays level. Going
+/// up, they wait until the torso is at `armsFrom` (m).
 [[nodiscard]] moveit_msgs::msg::RobotTrajectory alongTorso(
   const moveit_msgs::msg::RobotTrajectory & torso, const JointPositions & start,
-  const JointPositions & end);
+  const JointPositions & end, double armsFrom);
 
 /// The joints at the end of a trajectory.
 [[nodiscard]] JointPositions lastPoint(const moveit_msgs::msg::RobotTrajectory & trajectory);
