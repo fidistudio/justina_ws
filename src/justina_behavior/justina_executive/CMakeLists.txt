@@ -19,6 +19,7 @@ add_library(executive_core STATIC
   src/plan_amender.cpp
   src/plan_compiler.cpp
   src/plan_narrator.cpp
+  src/plan_scheduler.cpp
   src/task_catalog.cpp
 )
 target_compile_features(executive_core PUBLIC cxx_std_20)
@@ -85,6 +86,9 @@ if(BUILD_TESTING)
   target_compile_definitions(test_plan_amender PRIVATE
     TASKS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/config/tasks.yaml"
   )
+
+  ament_add_gtest(test_plan_scheduler test/test_plan_scheduler.cpp)
+  target_link_libraries(test_plan_scheduler executive_core)
 
   ament_add_gtest(test_plans test/test_plans.cpp)
   target_link_libraries(test_plans executive_core)

@@ -80,6 +80,48 @@ class AddOrder : public BT::SyncActionNode
 {
 public:
   AddOrder(
+    const std::string & name, const BT::NodeConfig & config, const TaskCatalog & catalog);
+
+  static BT::PortsList providedPorts();
+
+  BT::NodeStatus tick() override;
+
+private:
+  const TaskCatalog & m_catalog;
+};
+
+/// Says where a Task goes, to ask the knowledge base: from and to are empty if nobody said
+/// it, and object is then what she has to look for. It fails after the last Task.
+class ReadTask : public BT::SyncActionNode
+{
+public:
+  ReadTask(
+    const std::string & name, const BT::NodeConfig & config, const TaskCatalog & catalog);
+
+  static BT::PortsList providedPorts();
+
+  BT::NodeStatus tick() override;
+
+private:
+  const TaskCatalog & m_catalog;
+};
+
+/// Keeps the two ends of the Task index, for ScheduleOrders.
+class AddRoute : public BT::SyncActionNode
+{
+public:
+  using BT::SyncActionNode::SyncActionNode;
+
+  static BT::PortsList providedPorts();
+
+  BT::NodeStatus tick() override;
+};
+
+/// Chooses in which order she does the Tasks of several orders (schedule).
+class ScheduleOrders : public BT::SyncActionNode
+{
+public:
+  ScheduleOrders(
     const std::string & name, const BT::NodeConfig & config, const PlanCompiler & compiler);
 
   static BT::PortsList providedPorts();

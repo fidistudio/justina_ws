@@ -23,6 +23,7 @@
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -664,7 +665,7 @@ protected:
       {BT::InputPort<std::string>("spoken"), BT::InputPort<std::string>("kind"),
         BT::OutputPort<std::string>("display_name"), BT::OutputPort<Strings>("shelves"),
         BT::OutputPort<geometry_msgs::msg::PoseStamped>("pose"), BT::OutputPort<Point>("surface"),
-        BT::OutputPort<std::string>("location_class")},
+        BT::OutputPort<std::string>("location_class"), BT::OutputPort<std::string>("entity_id")},
       [this](BT::TreeNode & self) {
         m_place = self.getInput<std::string>("spoken").value();
         Point surface;
@@ -1095,12 +1096,18 @@ protected:
     m_factory.addSubstitutionRule("*CarryTo*", lasting(200));
     replace(
       "IsHolding",
-      {BT::InputPort<std::string>("object"), BT::OutputPort<std::string>("arm_used")},
+      {BT::InputPort<std::string>("object", "", "empty = any"),
+        BT::OutputPort<std::string>("arm_used")},
       [this](BT::TreeNode & self) {
         const auto object = self.getInput<std::string>("object").value();
-        const auto taken = std::ranges::count(split(takenObjects(), ','), object);
+        const auto taken = std::ranges::count_if(
+          split(takenObjects(), ','), [&object](const auto & id) {
+            return !id.empty() && (object.empty() || id == object);
+          });
         const auto left = std::ranges::count_if(
-          m_left, [&object](const auto & what) {return what.starts_with(object + ' ');});
+          m_left, [&object](const auto & what) {
+            return object.empty() || what.starts_with(object + ' ');
+          });
         self.setOutput("arm_used", std::string{"left_arm"});
         return taken > left ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
       });
@@ -1472,9 +1479,24 @@ protected:
           return BT::NodeStatus::SUCCESS;
         });
     }
-    BT::TestNodeConfig resolve;
-    resolve.success_script = "display_name := place";
-    m_factory.addSubstitutionRule("*ResolveLocation*", resolve);
+    replace(
+      "PlaceOnALine",
+      {BT::InputPort<std::string>("spoken"), BT::InputPort<std::string>("kind"),
+        BT::OutputPort<geometry_msgs::msg::PoseStamped>("pose"),
+        BT::OutputPort<geometry_msgs::msg::PointStamped>("surface"),
+        BT::OutputPort<std::string>("entity_id"), BT::OutputPort<std::string>("display_name"),
+        BT::OutputPort<std::vector<std::string>>("shelves"),
+        BT::OutputPort<std::string>("location_class")},
+      [this](BT::TreeNode & self) {
+        const auto place = self.getInput<std::string>("spoken").value();
+        geometry_msgs::msg::PoseStamped pose;
+        pose.pose.position.x = m_places[place];
+        self.setOutput("pose", pose);
+        self.setOutput("entity_id", place);
+        self.setOutput("display_name", place);
+        return BT::NodeStatus::SUCCESS;
+      });
+    m_factory.addSubstitutionRule("*ResolveLocation*", std::string{"PlaceOnALine"});
     replace(
       "Listen",
       {BT::InputPort<std::string>("mode"), BT::InputPort<std::string>("vocabulary"),
@@ -1516,6 +1538,7 @@ protected:
   }
 
   std::vector<Plan> m_orders;
+  std::map<std::string, double> m_places;  // x; the others are at 0, like the operator
 
 private:
   std::size_t m_heard{0};
@@ -1533,6 +1556,22 @@ TEST_F(GpsrTogether, ComesBackOnceAndThenTellsEverything)
     "plan.goto|location=instruction_point",
     "count.result|what=people ;location=hallway;count=1", "answer to what's the time",
     "orders.done|"}));
+}
+
+TEST_F(GpsrTogether, InterleavesTheOrdersOnTheWay)
+{
+  // On a line, and she starts at 0.
+  m_places = {{"hallway", 1.0}, {"desk", 2.0}, {"shelf", 3.0}, {"fridge", 4.0}};
+  m_orders = {
+    {taskOf("GoTo", {{"location", "hallway"}}), taskOf("GoTo", {{"location", "shelf"}})},
+    {taskOf("GoTo", {{"location", "desk"}}), taskOf("GoTo", {{"location", "fridge"}})}};
+  std::vector<std::string> places;
+  for (const auto & text : runMission()) {
+    if (text.starts_with("nav.arrived|location=")) {
+      places.push_back(text.substr(text.find('=') + 1));
+    }
+  }
+  EXPECT_EQ(places, (std::vector<std::string>{"hallway", "desk", "shelf", "fridge"}));
 }
 
 TEST_F(GpsrTogether, LeavesOnlyTheOrderThatFails)

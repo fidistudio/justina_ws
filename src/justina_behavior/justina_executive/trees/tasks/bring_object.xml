@@ -11,6 +11,7 @@
   does not go for an object that she already holds.
 -->
 <root BTCPP_format="4">
+  <include path="../subtrees/free_arm.xml"/>
   <include path="../subtrees/leave_object.xml"/>
   <include path="../subtrees/resolve_table.xml"/>
   <include path="../subtrees/take_object.xml"/>
@@ -21,8 +22,11 @@
                display_name="{name}"/>
       <Fallback>
         <IsHolding object="{object}" arm_used="{arm_used}" _onSuccess="object_id := object"/>
-        <SubTree ID="TakeObject" object="{object}" from="{source}" arm_used="{arm_used}"
-                 object_id="{object_id}"/>
+        <Sequence>
+          <SubTree ID="FreeArm" arm="{arm}"/>
+          <SubTree ID="TakeObject" object="{object}" from="{source}" arm="{arm}"
+                   arm_used="{arm_used}" object_id="{object_id}"/>
+        </Sequence>
       </Fallback>
       <SubTree ID="LeaveObject" object="{object_id}" to="{destination}" arm_used="{arm_used}"/>
     </Sequence>

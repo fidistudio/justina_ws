@@ -2,15 +2,19 @@
 <!--
   Takes an object and keeps it in the hand, against the body. source="" is
   where she last saw it, or its usual places. If she already holds it, there is nothing to do.
+  object_id is what she took: the coke, if object was the drinks.
 -->
 <root BTCPP_format="4">
+  <include path="../subtrees/free_arm.xml"/>
   <include path="../subtrees/take_object.xml"/>
 
   <BehaviorTree ID="PickObject">
     <Fallback>
-      <IsHolding object="{object}" arm_used="{arm_used}"/>
+      <IsHolding object="{object}" arm_used="{arm_used}" _onSuccess="object_id := object"/>
       <Sequence>
-        <SubTree ID="TakeObject" object="{object}" from="{source}" arm_used="{arm_used}"/>
+        <SubTree ID="FreeArm" arm="{arm}"/>
+        <SubTree ID="TakeObject" object="{object}" from="{source}" arm="{arm}"
+                 arm_used="{arm_used}" object_id="{object_id}"/>
         <MoveToNamedPose pose="carry"/>
       </Sequence>
     </Fallback>

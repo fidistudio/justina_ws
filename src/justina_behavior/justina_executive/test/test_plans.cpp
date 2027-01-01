@@ -189,13 +189,32 @@ TEST_F(Plans, AnOrderThatFailsDoesNotStopTheOthers)
   EXPECT_EQ(orders[1].command_id, 1U);
   EXPECT_EQ(orders[2].command_id, 2U);
 
-  const auto xml = m_compiler.compileTogether(orders);
+  const auto xml = m_compiler.compileTogether(orders, orders);
   const auto shelf = xml.find("location=\"shelf\"");
   const auto fridge = xml.find("location=\"fridge\"");
   EXPECT_LT(xml.rfind("_skipIf=\"is_lost_1\"", shelf), shelf);
   EXPECT_GT(xml.rfind("_skipIf=\"is_lost_2\"", fridge), shelf);
   EXPECT_NE(
     xml.find("summary=\"go to the desk, and then go to the shelf\""), std::string::npos);
+}
+
+TEST_F(Plans, WhatSheTookIsWhatSheLeavesLater)
+{
+  Plan orders;
+  addOrder(
+    orders, planOf({{"BringObject", {{"object", "drinks"}, {"destination", "desk"}}}}), m_catalog);
+  const auto scheduled = planOf(
+    {{"PickObject", {{"object", "drinks"}}},
+      {"PlaceObject", {{"object", "drinks"}, {"destination", "desk"}}}});
+  Plan withIds = scheduled;
+  for (auto & step : withIds) {
+    step.command_id = 1;
+  }
+  const auto xml = m_compiler.compileTogether(orders, withIds);
+  EXPECT_NE(xml.find("object_id=\"{taken_1_drinks}\""), std::string::npos);
+  EXPECT_NE(
+    xml.find("<SubTree ID=\"PlaceObject\" object=\"{taken_1_drinks}\""), std::string::npos);
+  EXPECT_NE(xml.find("summary=\"take the drinks to the desk\""), std::string::npos);
 }
 
 TEST_F(Plans, TheOperatorOfALaterOrderIsAtTheInstructionPoint)

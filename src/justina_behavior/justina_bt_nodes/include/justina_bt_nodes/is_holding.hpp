@@ -31,8 +31,8 @@ namespace justina_bt_nodes
 ///
 ///   <IsHolding object="coke" arm_used="{arm}"/>
 ///
-/// object is an id of the knowledge base, not a category. FAILURE if no
-/// gripper holds it, or if Manipulation says nothing in a second.
+/// object is an id of the knowledge base, not a category; without it, any object will do.
+/// FAILURE if no gripper holds it, or if Manipulation says nothing in a second.
 class IsHolding : public BT::StatefulActionNode
 {
 public:
