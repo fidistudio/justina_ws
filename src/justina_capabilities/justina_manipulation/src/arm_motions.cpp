@@ -81,6 +81,14 @@ std::vector<double> torsoHeights(const RobotPosture & posture, double height)
   return heights;
 }
 
+std::vector<double> heightsNear(double torso)
+{
+  std::vector<double> heights{kTorsoHeights.begin(), kTorsoHeights.end()};
+  std::ranges::stable_sort(
+    heights, {}, [torso](double height) {return std::abs(height - torso);});
+  return heights;
+}
+
 Route closeRoute(const ManipulationConfig & config)
 {
   return {.poses = config.closeRoute, .isDirect = true};

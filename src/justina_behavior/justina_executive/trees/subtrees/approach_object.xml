@@ -75,8 +75,9 @@
   <BehaviorTree ID="StandInFront">
     <Sequence>
       <!-- At a distance from the object and not from the furniture: her place on the map may be
-           10 cm off, and then the arm does not reach. -->
-      <FaceObject place="{place}" position="{position}" arm_used="{arm}" distance="0.58"
+           10 cm off, and then the arm does not reach. Closer than it reaches, because every 5 cm
+           that the torso goes down to the object take 4 s, and she stops some 7 to 11 cm before. -->
+      <FaceObject place="{place}" position="{position}" arm_used="{arm}" distance="0.50"
                   pose="{goal}"/>
       <Parallel success_count="1" failure_count="1">
         <Parallel success_count="-1" failure_count="1">

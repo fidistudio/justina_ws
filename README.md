@@ -967,7 +967,7 @@ moved. With `may_open_arm` it goes through `raised` instead, which takes the elb
 seen counts as free. The `PickLooking` subtree does both things, and while Pick works it
 keeps the head turned a little to the side of the arm, with the object in sight.
 
-The way back is the same in reverse: up 5 cm with the arm and then with the torso, over the
+The way back is the same in reverse: up 5 cm with the arm while the torso goes up, over the
 edge of the table with the elbow closed (pose `over_edge`), and against the body (pose
 `carry`). Pilz (PTP) moves all the joints straight to each pose, so from the same place it
 is the same motion. If something is in the way, OMPL looks for another way to the same
@@ -981,11 +981,14 @@ that side before looking for another way.
 The base does not move until the arm is folded, because Nav2 does not know where the hand is. Only if there is
 no way to fold it in front of the table, `PickLooking` takes the base 40 cm straight back first.
 
-The arm moves best with the shoulder about 25 cm above the object: for a table, with the
-torso at about 20 cm. The farther the object, the lower the shoulder has to be, so Pick
-tries heights in steps of 5 cm until one arm reaches. The hand always passes over the edge
-with the torso up, and only in front of the object the torso goes down to that height; the
-log says both. The torso stays up at the end, and the `Navigate` subtree lowers it.
+The hand passes over the edge with the torso up, and only then the torso goes down to the
+object, while the arm goes in front of it; if something is in the way of both at once, first
+the arm and then the torso. Every 5 cm take 2 s down and 2 s up again, so Pick tries heights
+in steps of 5 cm, the highest first, until one arm reaches; the log says both heights. The
+farther the object, the lower the shoulder has to be, so `StandInFront`
+asks for 50 cm. She really stops 57 to 61 cm from it, because she never goes more than 8 cm
+closer to the furniture than its place, and there the torso goes down to 15 or 20 cm for
+what is on a table. The torso stays up at the end, and the `Navigate` subtree lowers it.
 Canceling leaves the arm where it is: fold it (`navigate`) before driving.
 The `pick_object` mission of the [executive](#executive) uses it.
 
@@ -1161,7 +1164,7 @@ A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`
 along the path, the arms folded and the torso down. To take an object it uses
 `ApproachObject` (`trees/subtrees/approach_object.xml`): with less than 3 m left it
 raises the torso and looks for the object, and when it sees it, it drives to the pose
-`FaceObject` gives, 58 cm from the object. If she arrives without seeing it, she looks from side to
+`FaceObject` gives, 50 cm from the object. If she arrives without seeing it, she looks from side to
 side of the table. Then `PickLooking` (`trees/subtrees/pick_looking.xml`) takes it. The
 pose of a place only takes the robot there: save it close to the table and facing it.
 
