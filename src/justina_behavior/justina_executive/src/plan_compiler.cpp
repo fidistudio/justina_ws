@@ -146,7 +146,36 @@ using justina_interfaces::msg::PlannedTask;
     const auto * value = findArg(step, arg.name);
     xml += ' ' + arg.name + "=\"" + (value == nullptr ? "" : *value) + '"';
   }
+  if (const auto * taken = findArg(step, "object_id")) {
+    xml += " object_id=\"" + *taken + '"';  // an output: see withTakenObject
+  }
   return xml + "/>\n";
+}
+
+/// The Task i, but a PlaceObject leaves what the PickObject of its order took: the coke, if
+/// somebody said the drinks. PickObject writes it in {taken_<order>_<object>}.
+[[nodiscard]] PlannedTask withTakenObject(const Plan & plan, std::size_t i)
+{
+  PlannedTask step = plan[i];
+  const bool isTaken = step.task == "PlaceObject" && std::any_of(
+    plan.begin(), plan.begin() + static_cast<Plan::difference_type>(i),
+    [&step](const PlannedTask & other) {
+      return other.task == "PickObject" && other.command_id == step.command_id &&
+             *findArg(other, "object") == *findArg(step, "object");
+    });
+  if (step.task == "PickObject" || isTaken) {
+    const auto entry =
+      "{taken_" + std::to_string(step.command_id) + '_' + *findArg(step, "object") + '}';
+    if (isTaken) {
+      std::ranges::find(step.args, "object", &PlannedTask::_args_type::value_type::key)->value =
+        entry;
+    } else {
+      auto & arg = step.args.emplace_back();
+      arg.key = "object_id";
+      arg.value = entry;
+    }
+  }
+  return step;
 }
 
 /// One check per place where the Task takes or leaves its object. She takes it from an
@@ -266,7 +295,7 @@ std::variant<CompiledPlan, PlanError> PlanCompiler::compile(
   return CompiledPlan{treeOf(m_tasksTree, checks), treeOf(m_tasksTree, xml)};
 }
 
-std::string PlanCompiler::compileTogether(const Plan & orders) const
+std::string PlanCompiler::compileTogether(const Plan & orders, const Plan & scheduled) const
 {
   std::map<std::uint32_t, Plan> byOrder;
   for (const auto & step : orders) {
@@ -276,14 +305,14 @@ std::string PlanCompiler::compileTogether(const Plan & orders) const
   for (const auto & [id, order] : byOrder) {
     xml += "      <Script code=\"" + lostFlag(id) + " := false\"/>\n";
   }
-  for (std::size_t i = 0; i < orders.size(); ++i) {
-    const auto & step = orders[i];
+  for (std::size_t i = 0; i < scheduled.size(); ++i) {
+    const auto & step = scheduled[i];
     const auto flag = lostFlag(step.command_id);
-    if (i > 0 && step.command_id != orders[i - 1].command_id) {
+    if (i > 0 && step.command_id != scheduled[i - 1].command_id) {
       xml += "      <Script code=\"@guided := ''\"/>\n";  // somebody of another order
     }
     xml += stepMark(i) + "      <Fallback _skipIf=\"" + flag + "\">\n" +
-      toXml(step, *m_catalog.find(step.task)) +
+      toXml(withTakenObject(scheduled, i), *m_catalog.find(step.task)) +
       "      <SubTree ID=\"LoseOrder\" summary=\"" +
       narratePlan(byOrder.at(step.command_id), m_catalog) +
       "\" _onSuccess=\"" + flag + " := true\"/>\n      </Fallback>\n";

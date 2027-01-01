@@ -1113,7 +1113,7 @@ ros2 run moveit_setup_assistant collisions_updater --urdf /tmp/justina.urdf \
 The executive serves `/executive/run_mission` (`justina_interfaces/RunMission`)
 and runs one mission at a time: a behavior tree in
 `justina_executive/trees/missions/<mission>.xml`, ticked every 50 ms. Its
-BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan`, `AddOrder`, `NextReport` and `RunPlan`:
+BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan`, `AddOrder`, `ReadTask`, `AddRoute`, `ScheduleOrders`, `NextReport` and `RunPlan`:
 
 | Node | Does |
 | --- | --- |
@@ -1125,7 +1125,10 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan`, `AddOrde
 | `Interpret mode text task_schema` | calls the Interpret Skill; `plan` outputs `plan`, `code` and `explanation`, with the TaskCatalog as `task_schema` unless told otherwise, `amend` takes the `current_plan` and outputs the `patch` for `AmendPlan`, and `answer` outputs `answer`, for `Say` |
 | `CompilePlan plan` | checks the plan of `Interpret`; outputs `checks` and `tree`, both for `RunPlan`, and its `summary`, for `Say`, or `code` and `explanation` if it cannot be done |
 | `AmendPlan plan patch` | puts the change of `Interpret` in a plan that somebody interrupted; outputs the same as `CompilePlan`, with only what is left to do in `tree`, and `leftover` and `leftover_place`, what she holds and the order does not want any more |
-| `AddOrder plan count orders` | puts the plan of an order with those that she already has; outputs the `tree` that does them all, for `RunPlan`. If a Task fails, it goes on with the other orders |
+| `AddOrder plan count orders` | puts the plan of an order with those that she already has |
+| `ReadTask orders index` | outputs where a Task of those orders starts and ends, `from` and `to`, and its `object`; fails after the last one |
+| `AddRoute index from start to end routes` | keeps the places of that Task and their poses |
+| `ScheduleOrders orders routes` | puts the Tasks in the order of the shortest way; outputs the `tree` that does them all, for `RunPlan`. If a Task fails, it goes on with the other orders |
 | `NextReport` | takes the first of `{@reports}`, what she says when she comes back; outputs `template_key` and `content`, or fails if there is none |
 | `RunPlan tree` | runs a tree of `CompilePlan` and ends like it; `checks` only asks the knowledge base if the plan can be done. The plan sees the global entries of the mission, such as `{@operator}` |
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `object`, for `Pick`, `position` and `object_id` |
@@ -1148,7 +1151,7 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan`, `AddOrde
 | `Pick object arm may_open_arm` | takes what `DetectObjects` found with the Manipulation Skill; outputs `arm_used`, `code` |
 | `Handover direction arm` | `receive`: opens the hand and waits for a person to hang a bag there; `drop`: leaves it on the floor. With the Manipulation Skill; outputs `step`, to know when to speak, and `code` |
 | `Place placements arm` | leaves what a gripper holds in one of the `candidates` of `PerceivePlacement`, with the Manipulation Skill; outputs `arm_used`, `code` |
-| `IsHolding object` | succeeds if a gripper holds the object; outputs `arm_used` |
+| `IsHolding object` | succeeds if a gripper holds the object, or any without `object`; outputs `arm_used` |
 | `FaceObject place position` | moves the pose of a place sideways until the object is in front of the nearest arm, or of `arm_used`, and with `distance` (m) until the object is that far ahead; outputs `pose`, and `beside`, a point next to the object on the side of that arm, for `Gaze` |
 | `FollowBehind person_id follow_distance` | calls the FollowPerson Skill, until it is halted; outputs `following`, who it follows now, and `is_in_sight`; fails if it loses the person |
 | `IsNear pose place distance` | succeeds if the two poses are less than `distance` (m) apart |
@@ -1226,10 +1229,16 @@ nothing changes, she goes on with the same order and listens again, because it m
 does not listen any more until the next order.
 
 `gpsr_together` listens to the three orders first, and confirms each one (`TakeOrdersTogether`, in
-`trees/subtrees/take_orders_together.xml`). Then she does them in the order she heard them and comes back only once, to
-say what she counted or found out. If one fails she leaves only that one, and says which at the end. It does not take
-changes on the way yet, so `gpsr` is still the mission for that. To try it, ask for "tell me how many drinks are on the white table",
-"take the coke to the desk" and "what time is it".
+`trees/subtrees/take_orders_together.xml`). Then she does them all and comes back only once, to say what she counted or found out. If one fails she leaves only
+that one, and says which at the end.
+
+She mixes the three orders to walk less (`PlanTheWay`, in `trees/subtrees/schedule_orders.xml`): she may take the coke,
+count the people of the hallway on the way, and then leave the coke, or carry one object in each hand. She keeps the
+order of what depends on each other, such as to count the drinks of a table and then take one, and never guides or
+follows somebody with an object in the hand. The log says what she chose: `orders together: pick up the coke...`.
+
+It does not take changes on the way yet, so `gpsr` is still the mission for that. To try it, ask for "take the coke from the
+white table to the dining table", "tell me how many people are in the hallway" and "what time is it".
 
 In the competition she starts outside, facing the closed door. `gpsr_from_door` first waits for the
 laser to see it open, and then does the same, and `gpsr_together_from_door` is the same for `gpsr_together`. To try it in Gazebo, run it where the robot appears, 60 cm from the

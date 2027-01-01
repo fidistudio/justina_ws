@@ -11,9 +11,16 @@
         </Action>
         <Action ID="AddOrder">
             <input_port name="plan" type="std::vector&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">From CompilePlan</input_port>
-            <output_port name="tree" type="std::string">For RunPlan</output_port>
             <inout_port name="count" type="int">How many orders there are; with 0 it starts again</inout_port>
             <inout_port name="orders" type="std::vector&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">The Tasks of all of them</inout_port>
+        </Action>
+        <Action ID="AddRoute">
+            <input_port name="end" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where she stands there</input_port>
+            <input_port name="from" type="std::string">Where it starts; empty if nobody knows</input_port>
+            <input_port name="index" type="int">Which Task, from 0; with 0 it starts again</input_port>
+            <input_port name="start" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where she stands there</input_port>
+            <input_port name="to" type="std::string">Where it ends; empty if it is the same place</input_port>
+            <inout_port name="routes" type="std::vector&lt;justina_executive::Route, std::allocator&lt;justina_executive::Route&gt; &gt;">One for each Task</inout_port>
         </Action>
         <Action ID="AmendPlan">
             <input_port name="patch" type="justina_interfaces::msg::ParamPatch_&lt;std::allocator&lt;void&gt; &gt;">From Interpret</input_port>
@@ -156,7 +163,7 @@
             <output_port name="plan" type="std::vector&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">The Tasks to do, in order</output_port>
         </Action>
         <Action ID="IsHolding">
-            <input_port name="object" type="std::string">Knowledge id of the object</input_port>
+            <input_port name="object" type="std::string" default="">Knowledge id of the object; empty = any</input_port>
             <output_port name="arm_used" type="std::string">The arm that holds it: left_arm or right_arm</output_port>
         </Action>
         <Condition ID="IsNear">
@@ -269,6 +276,13 @@
             <output_port name="object_id" type="std::string">Its knowledge id</output_port>
             <output_port name="position" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">Its center</output_port>
         </Action>
+        <Action ID="ReadTask">
+            <input_port name="index" type="int">Which Task, from 0</input_port>
+            <input_port name="orders" type="std::vector&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">From AddOrder</input_port>
+            <output_port name="from" type="std::string">Where it starts</output_port>
+            <output_port name="object" type="std::string">What it takes or looks for</output_port>
+            <output_port name="to" type="std::string">Where it ends, if it is another place</output_port>
+        </Action>
         <Action ID="ReleaseSkill">
             <input_port name="skill" type="std::string">Skill name, as in the executive's skills parameter</input_port>
         </Action>
@@ -302,6 +316,12 @@
             <input_port name="template_key" type="std::string" default="">PhraseBank key, e.g. plan.goto</input_port>
             <input_port name="text" type="std::string" default="">Free text, said when template_key is empty</input_port>
             <output_port name="spoken" type="std::string">The sentence that was said</output_port>
+        </Action>
+        <Action ID="ScheduleOrders">
+            <input_port name="home" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Where she starts and comes back to; without it, they stay as they were said</input_port>
+            <input_port name="orders" type="std::vector&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">From AddOrder</input_port>
+            <input_port name="routes" type="std::vector&lt;justina_executive::Route, std::allocator&lt;justina_executive::Route&gt; &gt;">From AddRoute</input_port>
+            <output_port name="tree" type="std::string">For RunPlan</output_port>
         </Action>
         <Action ID="StartClock">
             <input_port name="minutes" type="double">What the test takes</input_port>

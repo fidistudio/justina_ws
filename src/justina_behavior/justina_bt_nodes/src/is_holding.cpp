@@ -40,7 +40,7 @@ IsHolding::IsHolding(
 BT::PortsList IsHolding::providedPorts()
 {
   return {
-    BT::InputPort<std::string>("object", "Knowledge id of the object"),
+    BT::InputPort<std::string>("object", "", "Knowledge id of the object; empty = any"),
     BT::OutputPort<std::string>("arm_used", "The arm that holds it: left_arm or right_arm"),
   };
 }
@@ -57,12 +57,11 @@ BT::NodeStatus IsHolding::onRunning()
     return std::chrono::steady_clock::now() < m_deadline ?
            BT::NodeStatus::RUNNING : BT::NodeStatus::FAILURE;
   }
-  const auto object = getInput<std::string>("object");
-  if (!object || object->empty()) {
-    throw BT::RuntimeError{"IsHolding: no object"};
-  }
-  const auto arm =
-    std::ranges::find(m_status->arms, *object, &justina_interfaces::msg::ArmStatus::holding);
+  const auto object = getInput<std::string>("object").value_or("");
+  const auto arm = std::ranges::find_if(
+    m_status->arms, [&object](const justina_interfaces::msg::ArmStatus & candidate) {
+      return object.empty() ? !candidate.holding.empty() : candidate.holding == object;
+    });
   if (arm == m_status->arms.end()) {
     return BT::NodeStatus::FAILURE;
   }

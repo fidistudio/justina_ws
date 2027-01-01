@@ -429,13 +429,28 @@ las hace y regresa una sola vez. Está en
 \begin{enumerate}
   \item \textbf{Juntarlas.} \cod{AddOrder} agrega cada plan a los anteriores. El campo \cod{command_id} de cada Task dice de
     qué orden es.
+  \item \textbf{Buscar el camino más corto.} El subárbol \cod{PlanTheWay} pregunta al conocimiento dónde empieza y dónde
+    termina cada Task, y \cod{ScheduleOrders} prueba los órdenes posibles y se queda con el de menos metros. La regla
+    completa está en \archivo{src/justina_behavior/justina_executive/include/justina_executive/plan_scheduler.hpp}.
   \item \textbf{Si una falla, sigue con las demás.} Se salta sólo lo que queda de esa orden.
   \item \textbf{Guardar lo que tiene que decir.} Con \cod{@is_together} en verdadero, \cod{Report} no regresa a hablar: lo
     anota en \cod{@reports}. También anota las órdenes que no pudo hacer.
   \item \textbf{Decirlo todo al final.} De vuelta en el punto de instrucciones, \cod{NextReport} saca las notas una por una.
 \end{enumerate}
 
-Por ahora las hace en el orden en que las oyó y no atiende cambios en el camino. Si quieres probar un cambio, usa \cod{gpsr}.
+Así las órdenes se intercalan: toma la coca, cuenta a las personas del pasillo porque le queda de paso, y luego deja la
+coca. Para eso, \cod{BringObject} se puede partir en \cod{PickObject} y \cod{PlaceObject}. Sigue cuatro reglas:
+
+\begin{itemize}
+  \item Las Tasks de una misma orden nunca cambian de orden entre sí.
+  \item Tampoco las de órdenes distintas que dependen una de otra. Contar las bebidas de una mesa no da lo mismo antes que
+    después de llevarse una.
+  \item Lleva dos objetos como máximo, uno en cada mano, y no guía ni sigue a nadie con algo en la mano.
+  \item Si intercalar sale a lo mucho medio metro más largo que no hacerlo, intercala.
+\end{itemize}
+
+Las distancias son en línea recta: no cuenta la vuelta que da para rodear un mueble. El log dice lo que eligió, en
+\cod{orders together}. En esta misión no atiende cambios en el camino. Si quieres probar un cambio, usa \cod{gpsr}.
 
 \section{Cómo lo veo pasar}
 

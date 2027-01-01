@@ -8,13 +8,15 @@
     <SubTree ID="TakeOrdersTogether"/>
 
   She confirms each order before the next one, does those that she understood, and fewer if
-  the person needs nothing else. They are one plan (AddOrder), in the order she heard them.
-  If a Task fails she leaves only that order, and says so at the end.
+  the person needs nothing else. They are one plan (AddOrder), in the order of the shortest
+  way: see schedule_orders.xml. If a Task fails she leaves only that order, and says so at
+  the end.
 
   Nobody can change an order on the way; for that, see take_orders.xml.
 -->
 <root BTCPP_format="4">
   <include path="answer.xml"/>
+  <include path="schedule_orders.xml"/>
   <include path="take_orders.xml"/>
 
   <BehaviorTree ID="TakeOrdersTogether">
@@ -27,12 +29,11 @@
         <ForceSuccess _successIf="finished">
           <Sequence>
             <SubTree ID="AskOperator" plan="{plan}" tree="{tree}" finished="{finished}"/>
-            <AddOrder _skipIf="finished" plan="{plan}" count="{count}" orders="{orders}"
-                      tree="{together}"/>
+            <AddOrder _skipIf="finished" plan="{plan}" count="{count}" orders="{orders}"/>
           </Sequence>
         </ForceSuccess>
       </Repeat>
-      <SubTree ID="DoTogether" _skipIf="count == 0" tree="{together}"/>
+      <SubTree ID="DoTogether" _skipIf="count == 0" orders="{orders}"/>
       <Say template_key="orders.done"/>
       <Parallel success_count="-1" failure_count="1">
         <ReleaseSkill skill="interpret"/>
@@ -49,7 +50,7 @@
         <ReleaseSkill skill="interpret"/>
         <ReleaseSkill skill="listen"/>
       </Parallel>
-      <!-- It does not fail: an order that fails is one of the reports. -->
+      <SubTree ID="PlanTheWay" orders="{orders}" tree="{tree}"/>
       <RunPlan tree="{tree}"/>
       <SubTree ID="GoToInstructionPoint"/>
       <ForceSuccess>

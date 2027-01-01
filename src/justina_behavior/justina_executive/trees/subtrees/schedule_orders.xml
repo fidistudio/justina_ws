@@ -1,0 +1,58 @@
+<?xml version="1.0"?>
+<!--
+  Puts the Tasks of several orders in the order of the shortest way, interleaved if it is not
+  longer (ScheduleOrders):
+
+    <include path="../subtrees/schedule_orders.xml"/>
+    ...
+    <SubTree ID="PlanTheWay" orders="{orders}" tree="{tree}"/>
+    <RunPlan tree="{tree}"/>
+
+  She starts at the instruction point and comes back to it. It asks the knowledge base where
+  each Task starts and ends. For an object of which nobody said the place, that is where she
+  would look for it first. A place that it does not know does not count for the distance.
+-->
+<root BTCPP_format="4">
+  <include path="go_to_place.xml"/>
+
+  <BehaviorTree ID="PlanTheWay">
+    <Sequence>
+      <Script code="index := 0"/>
+      <ForceSuccess>
+        <KeepRunningUntilFailure>
+          <Sequence>
+            <ReadTask orders="{orders}" index="{index}" object="{object}" from="{from}" to="{to}"/>
+            <UnsetBlackboard key="start"/>
+            <UnsetBlackboard key="end"/>
+            <ForceSuccess _skipIf="from != '' || object == ''">
+              <SubTree ID="FirstPlaceOf" object="{object}" place="{from}"/>
+            </ForceSuccess>
+            <ForceSuccess _skipIf="from == ''">
+              <SubTree ID="ResolvePlace" place="{from}" pose="{start}" entity_id="{from}"/>
+            </ForceSuccess>
+            <ForceSuccess _skipIf="to == ''">
+              <SubTree ID="ResolvePlace" place="{to}" pose="{end}" entity_id="{to}"/>
+            </ForceSuccess>
+            <AddRoute index="{index}" from="{from}" start="{start}" to="{to}" end="{end}"
+                      routes="{routes}"/>
+            <Script code="index += 1"/>
+          </Sequence>
+        </KeepRunningUntilFailure>
+      </ForceSuccess>
+      <ForceSuccess>
+        <SubTree ID="ResolvePlace" place="instruction_point" pose="{home}"/>
+      </ForceSuccess>
+      <ScheduleOrders orders="{orders}" routes="{routes}" home="{home}" tree="{tree}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- LoopString stops at the first one, because its child fails. -->
+  <BehaviorTree ID="FirstPlaceOf">
+    <Sequence>
+      <GetSearchPlan object="{object}" needs_surface="true" locations="{places}"/>
+      <LoopString queue="{places}" value="{place}">
+        <AlwaysFailure/>
+      </LoopString>
+    </Sequence>
+  </BehaviorTree>
+</root>

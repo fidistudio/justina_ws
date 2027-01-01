@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!--
+  The arm to take an object with: empty if both are free, and then any will do.
+
+    <include path="../subtrees/free_arm.xml"/>
+    ...
+    <SubTree ID="FreeArm" arm="{arm}"/>
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="FreeArm">
+    <Sequence>
+      <Script code="arm := ''"/>
+      <ForceSuccess>
+        <IsHolding arm_used="{busy}"
+                   _onSuccess="arm := busy == 'left_arm' ? 'right_arm' : 'left_arm'"/>
+      </ForceSuccess>
+    </Sequence>
+  </BehaviorTree>
+</root>

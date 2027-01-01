@@ -15,14 +15,20 @@
 #include "justina_executive/plan_nodes.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
+#include "geometry_msgs/msg/pose_stamped.hpp"
 #include "justina_executive/plan_amender.hpp"
 #include "justina_executive/plan_narrator.hpp"
+#include "justina_executive/plan_scheduler.hpp"
 #include "justina_interfaces/action/interpret.hpp"
 #include "justina_interfaces/msg/param_patch.hpp"
 #include "rclcpp/logging.hpp"
@@ -161,9 +167,9 @@ BT::NodeStatus AmendPlan::tick()
 }
 
 AddOrder::AddOrder(
-  const std::string & name, const BT::NodeConfig & config, const PlanCompiler & compiler)
+  const std::string & name, const BT::NodeConfig & config, const TaskCatalog & catalog)
 : BT::SyncActionNode(name, config),
-  m_compiler{compiler}
+  m_catalog{catalog}
 {
 }
 
@@ -173,7 +179,6 @@ BT::PortsList AddOrder::providedPorts()
     BT::InputPort<Plan>("plan", "From CompilePlan"),
     BT::BidirectionalPort<int>("count", "How many orders there are; with 0 it starts again"),
     BT::BidirectionalPort<Plan>("orders", "The Tasks of all of them"),
-    BT::OutputPort<std::string>("tree", "For RunPlan"),
   };
 }
 
@@ -185,10 +190,125 @@ BT::NodeStatus AddOrder::tick()
     throw BT::RuntimeError{"AddOrder: it needs a plan and how many orders there are"};
   }
   auto orders = *count == 0 ? Plan{} : getInput<Plan>("orders").value();
-  addOrder(orders, *plan, m_compiler.catalog());
-  setOutput("tree", m_compiler.compileTogether(orders));
+  addOrder(orders, *plan, m_catalog);
   setOutput("orders", std::move(orders));
   setOutput("count", *count + 1);
+  return BT::NodeStatus::SUCCESS;
+}
+
+ReadTask::ReadTask(
+  const std::string & name, const BT::NodeConfig & config, const TaskCatalog & catalog)
+: BT::SyncActionNode(name, config),
+  m_catalog{catalog}
+{
+}
+
+BT::PortsList ReadTask::providedPorts()
+{
+  return {
+    BT::InputPort<Plan>("orders", "From AddOrder"),
+    BT::InputPort<int>("index", "Which Task, from 0"),
+    BT::OutputPort<std::string>("object", "What it takes or looks for"),
+    BT::OutputPort<std::string>("from", "Where it starts"),
+    BT::OutputPort<std::string>("to", "Where it ends, if it is another place"),
+  };
+}
+
+BT::NodeStatus ReadTask::tick()
+{
+  const auto orders = getInput<Plan>("orders");
+  const auto index = getInput<std::size_t>("index");
+  if (!orders || !index) {
+    throw BT::RuntimeError{"ReadTask: it needs the orders and an index"};
+  }
+  if (*index >= orders->size()) {
+    return BT::NodeStatus::FAILURE;
+  }
+  const auto & task = (*orders)[*index];
+  const auto valueOf = [&task](std::string_view name) {
+      const auto arg = std::ranges::find_if(
+        task.args, [name](const auto & candidate) {return candidate.key == name;});
+      return arg == task.args.end() ? std::string{} : arg->value;
+    };
+  // The first place of the catalog is where a Task starts, and the last one, where it ends.
+  std::vector<std::string> places;
+  for (const auto & arg : m_catalog.find(task.task)->args) {
+    if (arg.kind == "location") {
+      places.push_back(valueOf(arg.name));
+    }
+  }
+  setOutput("object", valueOf("object"));
+  setOutput("from", places.empty() ? "" : places.front());
+  setOutput("to", places.size() < 2 ? "" : places.back());
+  return BT::NodeStatus::SUCCESS;
+}
+
+BT::PortsList AddRoute::providedPorts()
+{
+  return {
+    BT::InputPort<int>("index", "Which Task, from 0; with 0 it starts again"),
+    BT::InputPort<std::string>("from", "Where it starts; empty if nobody knows"),
+    BT::InputPort<geometry_msgs::msg::PoseStamped>("start", "Where she stands there"),
+    BT::InputPort<std::string>("to", "Where it ends; empty if it is the same place"),
+    BT::InputPort<geometry_msgs::msg::PoseStamped>("end", "Where she stands there"),
+    BT::BidirectionalPort<std::vector<Route>>("routes", "One for each Task"),
+  };
+}
+
+BT::NodeStatus AddRoute::tick()
+{
+  const auto index = getInput<int>("index");
+  if (!index) {
+    throw BT::RuntimeError{"AddRoute: ", index.error()};
+  }
+  const auto stopAt = [this](const std::string & place, const std::string & pose) {
+      Stop stop{getInput<std::string>(place).value_or(""), std::nullopt};
+      // Without a pose the port has nothing: ResolveLocation failed.
+      if (const auto there = getInput<geometry_msgs::msg::PoseStamped>(pose)) {
+        stop.position = Point{there->pose.position.x, there->pose.position.y};
+      }
+      return stop;
+    };
+  auto routes = *index == 0 ?
+    std::vector<Route>{} : getInput<std::vector<Route>>("routes").value();
+  const auto start = stopAt("from", "start");
+  const auto end = stopAt("to", "end");
+  routes.push_back({start, end.place.empty() ? start : end});
+  setOutput("routes", std::move(routes));
+  return BT::NodeStatus::SUCCESS;
+}
+
+ScheduleOrders::ScheduleOrders(
+  const std::string & name, const BT::NodeConfig & config, const PlanCompiler & compiler)
+: BT::SyncActionNode(name, config),
+  m_compiler{compiler}
+{
+}
+
+BT::PortsList ScheduleOrders::providedPorts()
+{
+  return {
+    BT::InputPort<Plan>("orders", "From AddOrder"),
+    BT::InputPort<std::vector<Route>>("routes", "From AddRoute"),
+    BT::InputPort<geometry_msgs::msg::PoseStamped>(
+      "home", "Where she starts and comes back to; without it, they stay as they were said"),
+    BT::OutputPort<std::string>("tree", "For RunPlan"),
+  };
+}
+
+BT::NodeStatus ScheduleOrders::tick()
+{
+  const auto orders = getInput<Plan>("orders");
+  const auto routes = getInput<std::vector<Route>>("routes");
+  if (!orders || !routes) {
+    throw BT::RuntimeError{"ScheduleOrders: it needs the orders and their routes"};
+  }
+  const auto home = getInput<geometry_msgs::msg::PoseStamped>("home");
+  const auto plan = home ?
+    schedule(*orders, *routes, {home->pose.position.x, home->pose.position.y}) : *orders;
+  RCLCPP_INFO(
+    logger(), "orders together: %s", narratePlan(plan, m_compiler.catalog()).c_str());
+  setOutput("tree", m_compiler.compileTogether(*orders, plan));
   return BT::NodeStatus::SUCCESS;
 }
 
@@ -267,7 +387,10 @@ void registerPlanNodes(BT::BehaviorTreeFactory & factory, const PlanCompiler & c
 {
   factory.registerNodeType<CompilePlan>("CompilePlan", std::cref(compiler));
   factory.registerNodeType<AmendPlan>("AmendPlan", std::cref(compiler));
-  factory.registerNodeType<AddOrder>("AddOrder", std::cref(compiler));
+  factory.registerNodeType<AddOrder>("AddOrder", std::cref(compiler.catalog()));
+  factory.registerNodeType<ReadTask>("ReadTask", std::cref(compiler.catalog()));
+  factory.registerNodeType<AddRoute>("AddRoute");
+  factory.registerNodeType<ScheduleOrders>("ScheduleOrders", std::cref(compiler));
   factory.registerNodeType<NextReport>("NextReport");
   factory.registerNodeType<RunPlan>("RunPlan", std::ref(factory));
 }
