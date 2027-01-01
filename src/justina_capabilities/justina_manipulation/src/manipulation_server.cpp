@@ -443,7 +443,7 @@ ManipulationOutcome ManipulationServer::carryTo(
       motions.goAlong(
       {.poses = {pose}, .isDirect = true}, side, shouldStop, m_config.carrySpeed);
     if (outcome.code == ManipulationOutcome::PLAN_FAILED) {
-      // Over a table, after a Pick that left the arm out.
+      // Over a table, after a Pick that could not fold the arm.
       outcome = motions.goAlong(
         {.poses = {m_config.closeRoute.back(), pose}, .isDirect = true}, side, shouldStop,
         m_config.carrySpeed);
@@ -479,7 +479,7 @@ ManipulationOutcome ManipulationServer::pick(
   const auto sides =
     m_allocator.freeArms(toSide(request.arm), object->pose.translation().y());
   const auto outcome = m_pick->run(
-    *object, sides, *posture, request.may_open_arm, request.leave_arm_out, onStep, onHeld,
+    *object, sides, *posture, request.may_open_arm, onStep, onHeld,
     shouldStop);
   if (taken && outcome.code == ManipulationOutcome::GRASP_FAILED) {
     m_allocator.release(*taken);  // it slipped on the way

@@ -47,7 +47,7 @@ Pick::Pick(
 
 ManipulationOutcome Pick::run(
   const Box & object, const std::vector<Side> & sides, const RobotPosture & posture,
-  bool mayOpenArm, bool leaveArmOut, const OnStep & onStep, const OnHeld & onHeld,
+  bool mayOpenArm, const OnStep & onStep, const OnHeld & onHeld,
   const ShouldStop & shouldStop)
 {
   if (sides.empty()) {
@@ -94,7 +94,7 @@ ManipulationOutcome Pick::run(
     onStep("approach", plan.side);
     bool isHeld = false;
     outcome = grasp(
-      plan, leaveArmOut, onStep, [&](Side side, const HeldObject & held) {
+      plan, onStep, [&](Side side, const HeldObject & held) {
         isHeld = true;
         onHeld(side, held);
       }, shouldStop);
@@ -173,7 +173,7 @@ bool Pick::canGoInFront(
 }
 
 ManipulationOutcome Pick::grasp(
-  const Plan & plan, bool leaveArmOut, const OnStep & onStep, const OnHeld & onHeld,
+  const Plan & plan, const OnStep & onStep, const OnHeld & onHeld,
   const ShouldStop & shouldStop)
 {
   auto outcome = goInFront(plan, shouldStop);
@@ -198,7 +198,7 @@ ManipulationOutcome Pick::grasp(
         plan.side, {
           .fingerAngle = *angle, .opening = plan.grasp.opening,
           .box = {plan.grasp.frame.inverse() * plan.object.pose, plan.object.size}});
-      outcome = carry(plan, leaveArmOut, onStep, shouldStop);
+      outcome = carry(plan, onStep, shouldStop);
       if (outcome.code == ManipulationOutcome::GRASP_FAILED) {
         m_scene.remove(plan.side);
       }
@@ -246,35 +246,25 @@ ManipulationOutcome Pick::goInFront(const Plan & plan, const ShouldStop & should
 }
 
 ManipulationOutcome Pick::carry(
-  const Plan & plan, bool leaveArmOut, const OnStep & onStep, const ShouldStop & shouldStop)
+  const Plan & plan, const OnStep & onStep, const ShouldStop & shouldStop)
 {
   onStep("lift", plan.side);
   std::ignore = m_scene.attach(plan.side, plan.object);
   // First with the arm, which is fast, and then with the torso, which gives the
-  // arm room to fold. If one of them cannot, the other may be enough. When the base goes
-  // back first, the arm folds away from the table, and the torso can go up meanwhile.
+  // arm room to fold. If one of them cannot, the other may be enough.
   const auto lifted = movedBy(plan.grasp.frame, m_config.lift * Eigen::Vector3d::UnitZ());
   auto outcome = m_motions.moveLine(plan.side, lifted, shouldStop);
-  const bool isEnough = leaveArmOut && isDone(outcome);
-  if (!isEnough && outcome.code != ManipulationOutcome::PREEMPTED) {
+  if (outcome.code != ManipulationOutcome::PREEMPTED) {
     outcome = m_motions.moveTorso(plan.torsoAbove, shouldStop);
   }
   std::ignore = m_scene.allowContact(plan.side, false);
   if (outcome.code == ManipulationOutcome::PREEMPTED) {
     return outcome;
   }
-  const bool staysOut = leaveArmOut && isDone(outcome);
   // The camera does not see behind the hand, where the object was, and there it
   // would still be an obstacle.
-  if (staysOut) {
-    m_scene.forgetView();
-  } else {
-    m_scene.lookAgain(plan.object);
-  }
+  m_scene.lookAgain(plan.object);
   const bool isLifted = checkGrasp(plan.side, shouldStop);
-  if (isLifted && staysOut) {
-    return outcome;
-  }
   onStep("retreat", plan.side);
   if (!isLifted) {
     m_scene.remove(plan.side);

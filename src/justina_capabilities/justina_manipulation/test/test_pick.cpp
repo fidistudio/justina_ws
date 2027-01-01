@@ -250,7 +250,7 @@ protected:
 
   /// Picks a can on the left of the robot.
   ManipulationOutcome pick(
-    std::uint8_t arm = Arm::ANY, bool mayOpenArm = false, bool leaveArmOut = false)
+    std::uint8_t arm = Arm::ANY, bool mayOpenArm = false)
   {
     std::this_thread::sleep_for(100ms);  // the posture arrives
     Pick::Goal goal;
@@ -263,7 +263,6 @@ protected:
     goal.object_size.z = 0.12;
     goal.arm.value = arm;
     goal.may_open_arm = mayOpenArm;
-    goal.leave_arm_out = leaveArmOut;
     const auto handle = get(m_client->async_send_goal(goal));
     if (!handle) {
       throw std::runtime_error{"rejected"};
@@ -511,15 +510,14 @@ TEST(AlongTorso, TheArmsWaitForTheTorsoAndGoStraight)
   EXPECT_NEAR(points[3].velocities[0], 0.0, 1e-9);
 }
 
-TEST_F(PickTest, LeavesTheArmOutUntilTheBaseGoesBack)
+TEST_F(PickTest, EndsWithTheObjectAgainstTheBody)
 {
-  setStops({kAroundACan, kAroundACan, 0.0});  // it would notice that it slipped folding
-  EXPECT_EQ(pick(Arm::ANY, false, true).code, ManipulationOutcome::SUCCEEDED);
-  // Up, to pass over the edge, and down to the object: the base does not wait for more.
-  EXPECT_EQ(m_torsoMotions, 2);
+  ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
 
-  EXPECT_EQ(goTo("carry").code, ManipulationOutcome::SUCCEEDED);
-  EXPECT_FALSE(m_hasMovedAllAtOnce);
+  // Up, to pass over the edge, down to the object, and up again to bring it back.
+  EXPECT_EQ(m_torsoMotions, 3);
+  const std::scoped_lock lock{m_mutex};
+  EXPECT_EQ(m_shoulders.back(), -1.1);  // carry
 }
 
 TEST_F(PickTest, KeepsTheObjectWhenThereIsNoWayToThePlace)

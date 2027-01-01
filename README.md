@@ -942,11 +942,8 @@ poses: held with the hand tilted, it turned on the way and fell when Place left 
 arm cannot bring the object back, Pick answers `NOT_FOLDED` and `PickLooking` looks at
 that side before looking for another way.
 
-To go somewhere else, the base can do it faster. With `leave_arm_out` Pick ends with the
-object lifted 5 cm with the arm. Then the `StepBack` subtree takes the base 40 cm straight
-back with the arm still, and there is room to fold it while the torso goes up and the
-robot drives: it leaves the table 3 s earlier than if it waited for the torso. What is
-between the object and the edge has to be lower than those 5 cm. If there is something behind, it folds the arm in front of the table. The missions do it this way.
+The base does not move until the arm is folded, because Nav2 does not know where the hand is. Only if there is
+no way to fold it in front of the table, `PickLooking` takes the base 40 cm straight back first.
 
 The arm moves best with the shoulder about 25 cm above the object: for a table, with the
 torso at about 20 cm. The farther the object, the lower the shoulder has to be, so Pick
@@ -1101,7 +1098,7 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan` and `RunP
 | `UpdateObject object state owner` | tells the knowledge base where an object is now: `at_location`, `held_by_robot`, `held_by_person` or `missing`; never fails |
 | `Gaze mode ...` | points the head with the Gaze Skill: `look_along_path`, `look_at_point`, `track_person`... |
 | `MoveToNamedPose pose arm` | takes the arms and the torso to a pose with the Manipulation Skill; outputs `code` |
-| `Pick object arm may_open_arm leave_arm_out` | takes what `DetectObjects` found with the Manipulation Skill; outputs `arm_used`, `code` |
+| `Pick object arm may_open_arm` | takes what `DetectObjects` found with the Manipulation Skill; outputs `arm_used`, `code` |
 | `Handover direction arm` | `receive`: opens the hand and waits for a person to hang a bag there; `drop`: leaves it on the floor. With the Manipulation Skill; outputs `step`, to know when to speak, and `code` |
 | `Place placements arm` | leaves what a gripper holds in one of the `candidates` of `PerceivePlacement`, with the Manipulation Skill; outputs `arm_used`, `code` |
 | `IsHolding object` | succeeds if a gripper holds the object; outputs `arm_used` |

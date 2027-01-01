@@ -57,11 +57,10 @@ public:
   /// kBaseFrame. The arm goes close to the body; if it cannot, the outcome is
   /// PLAN_FAILED with the first arm that it tried, and nothing moved. With
   /// mayOpenArm it opens to the side instead, where MoveIt only knows what the
-  /// camera saw. With leaveArmOut it ends with the object lifted just over the surface,
-  /// for the base to go back before the torso goes up and the arm folds.
+  /// camera saw. It ends with the object against the body.
   [[nodiscard]] Outcome run(
     const Box & object, const std::vector<Side> & sides, const RobotPosture & posture,
-    bool mayOpenArm, bool leaveArmOut, const OnStep & onStep, const OnHeld & onHeld,
+    bool mayOpenArm, const OnStep & onStep, const OnHeld & onHeld,
     const ShouldStop & shouldStop);
 
 private:
@@ -98,14 +97,13 @@ private:
     const Route & route, const Candidate & candidate, double torsoAbove,
     const JointPositions & before);
   [[nodiscard]] Outcome grasp(
-    const Plan & plan, bool leaveArmOut, const OnStep & onStep, const OnHeld & onHeld,
+    const Plan & plan, const OnStep & onStep, const OnHeld & onHeld,
     const ShouldStop & shouldStop);
   /// From the folded arm to where the straight line begins, with the gripper open.
   [[nodiscard]] Outcome goInFront(const Plan & plan, const ShouldStop & shouldStop);
-  /// Lifts what the gripper holds, also with the torso, and brings it back unless
-  /// the arm stays out.
+  /// Lifts what the gripper holds, also with the torso, and brings it back.
   [[nodiscard]] Outcome carry(
-    const Plan & plan, bool leaveArmOut, const OnStep & onStep, const ShouldStop & shouldStop);
+    const Plan & plan, const OnStep & onStep, const ShouldStop & shouldStop);
   /// Whether the object is still between the fingers, as far as the gripper tells.
   [[nodiscard]] bool checkGrasp(Side side, const ShouldStop & shouldStop);
   /// After a failure: opens the gripper and leaves, back and up.
