@@ -893,19 +893,22 @@ DetectCall tells when somebody calls Justina, by her name or with "excuse me" or
 lifecycle node `/hri/detect_call`, and it has no action: while it is active, it publishes each call on
 `/hri/attention`. Silero cuts the phrases, as in Listen, and a small Whisper (`base.en`, on the
 CPU) says what each one is. It does not hear while she talks or while Listen waits for an answer. The
-phrases are in `hri.yaml`, with `match_threshold`.
+phrases are in `hri.yaml`, with `match_threshold` and the `hint` for Whisper. The log says what it heard, also if it was not a call.
 
 ```bash
 ros2 topic echo /hri/attention        # and call her
 ```
 
-Measured with 20 calls and 45 other phrases of two synthetic voices:
+Measured with synthetic voices, two in English and five in Spanish that only say "Justina" or "hey Justina", and 45
+other phrases:
 
-| Recording | Calls heard | False alarms |
-| --- | --- | --- |
-| no noise | 20 of 20 | 0 in 3 minutes |
-| steady noise, 5 dB below the voice | 20 of 20 | 0 in 3 minutes |
-| four people talking, 5 dB below the voice | 7 of 20 | not measured |
+| Recording | Calls in English | "Justina" with a Spanish accent | False alarms |
+| --- | --- | --- | --- |
+| no noise | 20 of 20 | 48 of 60 | 0 in 3 minutes |
+| steady noise, 5 dB below the voice | 20 of 20 | 47 of 60 | 0 in 3 minutes |
+| four people talking, 5 dB below the voice | 9 of 20 | not measured | not measured |
+
+A name that rhymes, such as Cristina or Martina, often sounds like a call; if nobody answers her, she goes on.
 
 Real voices and the noise of the motors are not measured yet. With the microphone of the robot, record some calls
 with the base moving, and then some minutes of talking without a call:

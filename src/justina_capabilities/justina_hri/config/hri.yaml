@@ -44,7 +44,11 @@
 
 /hri/detect_call:
   ros__parameters:
-    phrases: ['justina', 'excuse me', 'hey robot', 'hello robot']
+    phrases: ['justina', 'excuse me', 'hey robot', 'hello robot',
+              "who's tina"]   # what it hears in "Justina" with a Spanish accent
+    # What it expects to hear. The name goes several times: with one it misses most of the
+    # calls with a Spanish accent.
+    hint: 'Justina, hey Justina, excuse me, hey robot, hello robot, Justina.'
     match_threshold: 0.8      # from 0 to 1; higher, it misses more calls and invents fewer
     backend: faster_whisper
     device: cpu               # the GPU is for Listen and the other models

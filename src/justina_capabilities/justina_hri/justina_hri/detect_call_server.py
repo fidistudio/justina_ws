@@ -50,6 +50,7 @@ class DetectCallServer(LifecycleNode):
     def __init__(self, **kwargs) -> None:
         super().__init__('detect_call', **kwargs)
         self.declare_parameter('phrases', ['justina', 'excuse me', 'hey robot', 'hello robot'])
+        self.declare_parameter('hint', 'Justina, excuse me, hey robot, Justina.')
         self.declare_parameter('match_threshold', 0.8)
         self.declare_parameter('backend', 'faster_whisper')
         self.declare_parameter('device', 'cpu')
@@ -158,8 +159,7 @@ class DetectCallServer(LifecycleNode):
         segmenter = UtteranceSegmenter(
             self._vad, SAMPLE_RATE, self._param('vad_threshold'), self._param('min_silence_ms'),
             self._param('max_utterance_s'), self._param('min_speech_ms'))
-        # Without the hint, 'Justina' easily becomes 'just dinner'.
-        hint = ', '.join(self._param('phrases'))
+        hint = self._param('hint')  # without it, 'Justina' easily becomes 'just dinner'
         while (block := blocks.get()) is not None:
             utterance = segmenter.push(block)
             if utterance is not None:
@@ -169,8 +169,8 @@ class DetectCallServer(LifecycleNode):
 
     def _look_for_call(self, text: str) -> None:
         match = match_phrase(text, self._param('phrases'), self._param('match_threshold'))
-        self.get_logger().debug(f'heard {text!r}')
         if match is None:
+            self.get_logger().info(f'heard {text!r}: not a call')
             return
         self.get_logger().info(f'somebody calls: {text!r} ({match.confidence:.2f})')
         self._attention_pub.publish(Attention(

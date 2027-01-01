@@ -63,14 +63,13 @@ def measure(path: Path, asr: FasterWhisperBackend, vad: SileroVad, params: dict)
         vad, SAMPLE_RATE, params['vad_threshold'], params['min_silence_ms'],
         params['max_utterance_s'], params['min_speech_ms'])
     samples = read(path)
-    hint = ', '.join(params['phrases'])
     calls, slowest = 0, 0.0
     for start in range(0, len(samples) - WINDOW_SAMPLES + 1, WINDOW_SAMPLES):
         utterance = segmenter.push(samples[start:start + WINDOW_SAMPLES])
         if utterance is None:
             continue
         begin = time.perf_counter()
-        text = asr.transcribe(to_audio(utterance, 0.0), hint).text
+        text = asr.transcribe(to_audio(utterance, 0.0), params['hint']).text
         slowest = max(slowest, time.perf_counter() - begin)
         match = match_phrase(text, params['phrases'], params['match_threshold'])
         calls += match is not None
