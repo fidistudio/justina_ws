@@ -59,7 +59,7 @@
         </ForceFailure>
       </Fallback>
       <Script code="@taken := @taken .. @step .. ',' .. object_id .. ',' .. next .. ';'"/>
-      <Say template_key="object.picked" slots="{object_slots}"/>
+      <Announce template_key="object.picked" slots="{object_slots}"/>
       <ReleaseSkill skill="detect_objects"/>
       <ReleaseSkill skill="say"/>
     </Sequence>

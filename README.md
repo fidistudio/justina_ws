@@ -290,6 +290,12 @@ ros2 action send_goal /hri/say justina_interfaces/action/Say "{text: 'Hello.'}"
 ros2 topic echo /hri/said
 ```
 
+In a tree, `Say` waits until she finishes the sentence. `Announce` has the same ports for what to
+say but goes on as soon as the sentence is in the queue of Say, so she drives while she tells that
+she took the coke. It is only for notices. Use `Say` for questions, for what she tells a person in
+front of her, and to ask for help or warn of a movement. A question never talks over a notice: it
+waits for its turn in the queue.
+
 Phrases live in `justina_hri/config/phrases_en.yaml`, parameters in
 `hri.yaml`. With `backend: silent` and `audio_device: null` it runs without
 Piper or a sound card, which is how CI tests it.

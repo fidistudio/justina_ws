@@ -28,6 +28,11 @@
             <output_port name="summary" type="std::string">The plan in words, for Say</output_port>
             <output_port name="tree" type="std::string">For RunPlan</output_port>
         </Action>
+        <Action ID="Announce">
+            <input_port name="slots" type="std::string" default="">Template slots: key=value;key=value</input_port>
+            <input_port name="template_key" type="std::string" default="">PhraseBank key, e.g. object.picked</input_port>
+            <input_port name="text" type="std::string" default="">Free text, said when template_key is empty</input_port>
+        </Action>
         <Action ID="AskImage">
             <input_port name="action_name" type="std::string" default="">Action server name</input_port>
             <input_port name="image" type="sensor_msgs::msg::Image_&lt;std::allocator&lt;void&gt; &gt;">Such as the photo of PerceivePeople</input_port>

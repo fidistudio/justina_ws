@@ -43,7 +43,7 @@
         </ForceFailure>
       </Fallback>
       <UpdateObject object="{object}" state="at_location" owner="{to}"/>
-      <Say template_key="{placed_key}" slots="{placed_slots}"/>
+      <Announce template_key="{placed_key}" slots="{placed_slots}"/>
       <ReleaseSkill skill="perceive_placement"/>
       <ReleaseSkill skill="say"/>
     </Sequence>

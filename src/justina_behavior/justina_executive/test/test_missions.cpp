@@ -497,15 +497,17 @@ protected:
         }
         return detections.empty() ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
       });
-    replace(
-      "Say",
-      {BT::InputPort<std::string>("template_key"), BT::InputPort<std::string>("slots"),
-        BT::InputPort<std::string>("text")},
-      [this](BT::TreeNode & self) {
-        const auto key = self.getInput<std::string>("template_key").value_or("");
-        m_said.push_back(key + '|' + self.getInput<std::string>("slots").value_or(""));
-        return BT::NodeStatus::SUCCESS;
-      });
+    for (const auto * node : {"Say", "Announce"}) {
+      replace(
+        node,
+        {BT::InputPort<std::string>("template_key"), BT::InputPort<std::string>("slots"),
+          BT::InputPort<std::string>("text")},
+        [this](BT::TreeNode & self) {
+          const auto key = self.getInput<std::string>("template_key").value_or("");
+          m_said.push_back(key + '|' + self.getInput<std::string>("slots").value_or(""));
+          return BT::NodeStatus::SUCCESS;
+        });
+    }
     replace(
       "Listen",
       {BT::InputPort<std::string>("mode"), BT::InputPort<std::string>("vocabulary"),
@@ -1431,17 +1433,19 @@ protected:
         self.setOutput("code", static_cast<std::uint8_t>(plan.empty() ? 1 : 0));
         return plan.empty() ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
       });
-    replace(
-      "Say",
-      {BT::InputPort<std::string>("template_key"), BT::InputPort<std::string>("slots"),
-        BT::InputPort<std::string>("text")},
-      [this](BT::TreeNode & self) {
-        const auto text = self.getInput<std::string>("text").value_or("");
-        m_said.push_back(
-          text.empty() ? self.getInput<std::string>("template_key").value_or("") + '|' +
-          self.getInput<std::string>("slots").value_or("") : text);
-        return BT::NodeStatus::SUCCESS;
-      });
+    for (const auto * node : {"Say", "Announce"}) {
+      replace(
+        node,
+        {BT::InputPort<std::string>("template_key"), BT::InputPort<std::string>("slots"),
+          BT::InputPort<std::string>("text")},
+        [this](BT::TreeNode & self) {
+          const auto text = self.getInput<std::string>("text").value_or("");
+          m_said.push_back(
+            text.empty() ? self.getInput<std::string>("template_key").value_or("") + '|' +
+            self.getInput<std::string>("slots").value_or("") : text);
+          return BT::NodeStatus::SUCCESS;
+        });
+    }
     BT::TestNodeConfig resolve;
     resolve.success_script = "display_name := place";
     m_factory.addSubstitutionRule("*ResolveLocation*", resolve);

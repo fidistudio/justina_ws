@@ -67,6 +67,20 @@ Listen rechaza un segundo goal. Say no: lo \textbf{forma en una fila}. Así un �
 hablar al mismo tiempo sin encimarse ni perder nada. \cod{interrupt} se salta la fila, y es para avisos urgentes. Las
 frases que tira terminan en \cod{ABORTED}.
 
+\section{Hablar sin esperar: \texttt{Announce}}
+
+En un árbol, \cod{Say} espera a que termine la frase. \cod{Announce} sólo la forma en la fila y sigue, así que Justina
+maneja mientras dice «I took the coke»:
+
+\begin{lstlisting}[language=XML]
+<Announce template_key="object.picked" slots="object=coke"/>
+\end{lstlisting}
+
+Úsalo sólo en los \textbf{avisos}. Las preguntas, lo que le dice a alguien que tiene enfrente, y cuando pide ayuda o
+avisa que va a tocar algo, van con \cod{Say}. Una pregunta nunca se encima con un aviso, porque espera su turno en la fila.
+
+Si Say no pudo decir el aviso, el log lo dice y la Task sigue: lo que avisaba ya está hecho.
+
 \section{Dónde vive y su ciclo de vida}
 
 Vive en el proceso \cod{hri}, junto con Listen y el micrófono (capítulo~\ref{cap:listen}). Usa el procesador, no la
@@ -230,4 +244,5 @@ Dice la misma cosa varias veces & Un \cod{Retry} en el árbol la repite. No es S
 \archivo{src/justina_capabilities/justina_hri/justina_hri/tts.py} & Los sintetizadores \\
 \archivo{src/justina_capabilities/justina_hri/justina_hri/audio_sink.py} & La bocina \\
 \archivo{src/justina_behavior/justina_bt_nodes/src/say_action.cpp} & El nodo del árbol \\
+\archivo{src/justina_behavior/justina_bt_nodes/src/announce.cpp} & El que no espera \\
 \end{longtable}

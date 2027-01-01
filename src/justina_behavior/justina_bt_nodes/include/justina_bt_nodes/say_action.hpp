@@ -33,13 +33,18 @@ namespace justina_bt_nodes
 [[nodiscard]] std::optional<std::vector<diagnostic_msgs::msg::KeyValue>> parseSlots(
   std::string_view text);
 
+/// The Goal in the ports template_key, slots, text and interrupt of a node; std::nullopt, and an
+/// error in the log, if slots is malformed.
+[[nodiscard]] std::optional<justina_interfaces::action::Say::Goal> readSayGoal(
+  const BT::TreeNode & node);
+
 /// Says a PhraseBank template, or free text, with the Say Skill (/hri/say).
 ///
 ///   <Say template_key="plan.goto" slots="location=kitchen"/>
 ///   <Say text="Hello."/>
 ///
-/// SUCCESS once the sentence was played. A template the Skill cannot render
-/// still succeeds (the Skill says its fallback) but is logged.
+/// SUCCESS once the sentence was played; to go on while she talks, use Announce. A
+/// template the Skill cannot render still succeeds (the Skill says its fallback) but is logged.
 class SayAction : public SkillActionNode<justina_interfaces::action::Say>
 {
 public:

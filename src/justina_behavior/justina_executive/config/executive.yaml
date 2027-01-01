@@ -78,7 +78,7 @@
       low_vram:                 # frees Whisper between uses
         gaze: hot
         manipulation: hot
-        say: warm
+        say: hot                # no VRAM, and releasing it would cut an Announce
         listen: cold
         interpret: cold
         detect_objects: cold
@@ -91,7 +91,7 @@
         listen: warm
         detect_call: warm       # active only while she does an order
         interpret: hot
-        detect_objects: cold
+        detect_objects: warm    # an order often needs it again at the same table
         perceive_people: cold
         perceive_placement: cold
       hri:                      # she meets and seats the guests; nobody gives orders

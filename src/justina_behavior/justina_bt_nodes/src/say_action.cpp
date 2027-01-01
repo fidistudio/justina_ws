@@ -27,6 +27,8 @@ namespace
 
 using Say = justina_interfaces::action::Say;
 
+const rclcpp::Logger kLogger = rclcpp::get_logger("justina_bt_nodes.Say");
+
 }  // namespace
 
 std::optional<std::vector<diagnostic_msgs::msg::KeyValue>> parseSlots(std::string_view text)
@@ -49,6 +51,22 @@ std::optional<std::vector<diagnostic_msgs::msg::KeyValue>> parseSlots(std::strin
   return slots;
 }
 
+std::optional<Say::Goal> readSayGoal(const BT::TreeNode & node)
+{
+  const auto slots = parseSlots(node.getInput<std::string>("slots").value_or(""));
+  if (!slots) {
+    RCLCPP_ERROR(
+      kLogger, "%s: slots must look like key=value;key=value", node.name().c_str());
+    return std::nullopt;
+  }
+  Say::Goal goal;
+  goal.template_key = node.getInput<std::string>("template_key").value_or("");
+  goal.text = node.getInput<std::string>("text").value_or("");
+  goal.slots = *slots;
+  goal.interrupt = node.getInput<bool>("interrupt").value_or(false);
+  return goal;
+}
+
 SayAction::SayAction(
   const std::string & name, const BT::NodeConfig & config, const BT::RosNodeParams & params,
   SkillRegistry & registry)
@@ -69,15 +87,11 @@ BT::PortsList SayAction::providedPorts()
 
 bool SayAction::setGoal(Goal & goal)
 {
-  const auto slots = parseSlots(getInput<std::string>("slots").value_or(""));
-  if (!slots) {
-    RCLCPP_ERROR(logger(), "%s: slots must look like key=value;key=value", name().c_str());
+  auto read = readSayGoal(*this);
+  if (!read) {
     return false;
   }
-  goal.template_key = getInput<std::string>("template_key").value_or("");
-  goal.text = getInput<std::string>("text").value_or("");
-  goal.slots = *slots;
-  goal.interrupt = getInput<bool>("interrupt").value_or(false);
+  goal = *std::move(read);
   return true;
 }
 

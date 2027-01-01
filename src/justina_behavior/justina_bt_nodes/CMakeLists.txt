@@ -20,6 +20,7 @@ set(warnings $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
 # executive links it and calls registerNodes(); no plugin loading at run time.
 add_library(${PROJECT_NAME} SHARED
   src/add_objects.cpp
+  src/announce.cpp
   src/ask_image_action.cpp
   src/back_up_action.cpp
   src/choose_object.cpp
@@ -112,6 +113,9 @@ if(BUILD_TESTING)
 
   ament_add_gtest(test_add_objects test/test_add_objects.cpp)
   target_link_libraries(test_add_objects ${PROJECT_NAME})
+
+  ament_add_gtest(test_announce test/test_announce.cpp)
+  target_link_libraries(test_announce ${PROJECT_NAME} rclcpp_lifecycle::rclcpp_lifecycle)
 
   ament_add_gtest(test_conversions test/test_conversions.cpp)
   target_link_libraries(test_conversions ${PROJECT_NAME})

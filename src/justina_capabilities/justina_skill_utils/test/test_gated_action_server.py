@@ -156,9 +156,11 @@ def test_cancel_running_and_queued_goals(make_harness):
     queued = harness.send(40)
     time.sleep(STEP_S)
     wait_for(queued.cancel_goal_async())
+    # It ends without waiting for its turn, maybe before it is marked as canceled.
+    assert harness.status(queued) in (GoalStatus.STATUS_CANCELED, GoalStatus.STATUS_ABORTED)
+    assert running.status == GoalStatus.STATUS_EXECUTING
     wait_for(running.cancel_goal_async())
     assert harness.status(running) == GoalStatus.STATUS_CANCELED
-    assert harness.status(queued) == GoalStatus.STATUS_CANCELED
     assert harness.started == [40]
 
 

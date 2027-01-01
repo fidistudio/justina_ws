@@ -88,7 +88,7 @@
       <Fallback>
         <Sequence>
           <SubTree ID="DoPlan" plan="{plan}" tree="{tree}"/>
-          <Say template_key="plan.done"/>
+          <Announce template_key="plan.done"/>
         </Sequence>
         <Sequence>
           <Say template_key="plan.failed"/>
