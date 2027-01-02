@@ -21,6 +21,7 @@
 #include "behaviortree_cpp/decorators/loop_node.h"
 #include "behaviortree_ros2/ros_node_params.hpp"
 #include "justina_bt_nodes/add_objects.hpp"
+#include "justina_bt_nodes/adjust_base_action.hpp"
 #include "justina_bt_nodes/announce.hpp"
 #include "justina_bt_nodes/ask_image_action.hpp"
 #include "justina_bt_nodes/back_up_action.hpp"
@@ -145,6 +146,8 @@ void registerNodes(
     "NavigateTo", BT::RosNodeParams{node, "/navigate_to_pose"});
   factory.registerNodeType<FollowBehindAction>(
     "FollowBehind", BT::RosNodeParams{node, "/navigation/follow_person"});
+  factory.registerNodeType<AdjustBaseAction>(
+    "AdjustBase", BT::RosNodeParams{node, "/adjust_base"});
   factory.registerNodeType<BackUpAction>("BackUp", BT::RosNodeParams{node, "/backup"});
   factory.registerNodeType<ResolveLocation>(
     "ResolveLocation", BT::RosNodeParams{node, "/knowledge/resolve"});

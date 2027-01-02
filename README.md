@@ -1134,7 +1134,7 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan`, `AddOrde
 | `ScheduleOrders orders routes` | puts the Tasks in the order of the shortest way; outputs the `tree` that does them all, for `RunPlan`. If a Task fails, it goes on with the other orders |
 | `NextReport` | takes the first of `{@reports}`, what she says when she comes back; outputs `template_key` and `content`, or fails if there is none |
 | `RunPlan tree` | runs a tree of `CompilePlan` and ends like it; `checks` only asks the knowledge base if the plan can be done. The plan sees the global entries of the mission, such as `{@operator}` |
-| `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `object`, for `Pick`, `position` and `object_id` |
+| `DetectObjects queries surface want_attributes max_results` | calls the DetectObjects Skill; with `surface`, from `ResolveLocation`, leaves out what is on other furniture; outputs `detections`, `count` and the best one's `object`, for `Pick`, `position` and `object_id` |
 | `PerceivePeople mode who track_id timeout_s want_attributes` | calls the PerceivePeople Skill in mode `find`, `register`, `match` or `photo`; outputs `people`, `count`, the closest one's `person_id`, for `Gaze`, `face_embedding` and `photo` |
 | `AskImage image question` | calls the AskImage Skill about an image, such as the `photo` of `PerceivePeople`; outputs `answer`, for `Say` |
 | `AddObjects detections` | adds to `seen` the objects of a view that are not there yet, and outputs `count`: to count the objects of several views. An object seen twice is what the view with the best score says |
@@ -1166,6 +1166,7 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan`, `AddOrde
 | `HasTime deadline seconds` | succeeds if there are `seconds` left before the `deadline` |
 | `FacePoint robot point distance` | outputs in `pose` where to stand to look at a point from `distance` (m); without it, the robot only turns |
 | `BackUp distance` | takes the base straight back with Nav2; fails if there is something behind |
+| `AdjustBase goal` | moves the base up to 30 cm in a straight line, sideways too, without turning first; fails if the goal is farther, Nav2 has a goal or there is something in the way: then it is for `NavigateTo` |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
 
 A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`
