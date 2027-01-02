@@ -180,6 +180,9 @@ plan.skipped:
 order.failed:
   - "Sorry, I could not do this: {plan}."
 
+order.no_time:
+  - "Sorry, I had no time left for this: {plan}."
+
 orders.done:
   - "I have finished. Thank you."
   - "That is all. Thank you for your help."

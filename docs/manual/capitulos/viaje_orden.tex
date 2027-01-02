@@ -450,7 +450,30 @@ coca. Para eso, \cod{BringObject} se puede partir en \cod{PickObject} y \cod{Pla
 \end{itemize}
 
 Las distancias son en línea recta: no cuenta la vuelta que da para rodear un mueble. El log dice lo que eligió, en
-\cod{orders together}. En esta misión no atiende cambios en el camino. Si quieres probar un cambio, usa \cod{gpsr}.
+\cod{orders together}.
+
+\subsection{Un cambio con las tres en marcha}
+
+La llamada y las preguntas son las mismas de \cod{gpsr}. Cambia lo que pasa después, en
+\archivo{src/justina_behavior/justina_executive/trees/subtrees/do_together.xml}:
+
+\begin{enumerate}
+  \item \textbf{A qué orden le toca.} \cod{AmendOrders} cambia sólo una. Si la que está haciendo tiene el dato que cambia,
+    es esa. Si no, la siguiente que lo tenga.
+  \item \textbf{Qué le falta.} \cod{@done} dice qué Tasks terminó, \cod{@taken} qué tomó y \cod{@lost} qué órdenes dejó. Lo
+    que trae en la mano ya sólo hay que dejarlo. Lo que nadie quiere ya, lo regresa a su lugar.
+  \item \textbf{Por dónde sigue.} \cod{PlanTheWay} busca otra vez el camino más corto, ahora desde donde está. Si ya va
+    guiando a alguien, primero termina con esa persona.
+\end{enumerate}
+
+\subsection{Los 7 minutos}
+
+El reloj empieza con la misión. Antes de cada Task, \cod{HasTime} revisa si alcanza a hacerla y regresar. Si no, deja esa
+orden, sigue con las demás y lo dice al final. Si trae un objeto, siempre lo deja en su lugar.
+
+Lo que tarda cada Task es \cod{seconds}, en \cod{config/tasks.yaml}, y la velocidad es \cod{speed}, el puerto de
+\cod{ScheduleOrders}. Los de tomar, dejar y manejar se midieron en Gazebo; los demás son una estimación. Hay que medirlos
+en el robot.
 
 \section{Cómo lo veo pasar}
 

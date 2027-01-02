@@ -8,21 +8,21 @@
     <SubTree ID="TakeOrdersTogether"/>
 
   She confirms each order before the next one, does those that she understood, and fewer if
-  the person needs nothing else. They are one plan (AddOrder), in the order of the shortest
-  way: see schedule_orders.xml. If a Task fails she leaves only that order, and says so at
-  the end.
+  the person needs nothing else. On the way somebody may call her to change one of them
+  (do_together.xml).
 
-  Nobody can change an order on the way; for that, see take_orders.xml.
+  The 7 minutes of the test start when she goes to the instruction point. An order that does
+  not fit any more she leaves, and says so at the end, like one that fails.
 -->
 <root BTCPP_format="4">
   <include path="answer.xml"/>
-  <include path="schedule_orders.xml"/>
+  <include path="do_together.xml"/>
   <include path="take_orders.xml"/>
 
   <BehaviorTree ID="TakeOrdersTogether">
     <Sequence>
-      <Script code="finished := false; count := 0; @is_together := true; @reports := '';
-                    @taken := ''; @guided := ''"/>
+      <StartClock minutes="7" deadline="{@deadline}"/>
+      <Script code="finished := false; count := 0; @is_together := true; @reports := ''"/>
       <SubTree ID="GoToInstructionPoint"/>
       <Say template_key="ask.together"/>
       <Repeat num_cycles="3">
@@ -33,7 +33,7 @@
           </Sequence>
         </ForceSuccess>
       </Repeat>
-      <SubTree ID="DoTogether" _skipIf="count == 0" orders="{orders}"/>
+      <SubTree ID="DoOrders" _skipIf="count == 0" orders="{orders}"/>
       <Say template_key="orders.done"/>
       <Parallel success_count="-1" failure_count="1">
         <ReleaseSkill skill="interpret"/>
@@ -43,15 +43,14 @@
     </Sequence>
   </BehaviorTree>
 
-  <BehaviorTree ID="DoTogether">
+  <BehaviorTree ID="DoOrders">
     <Sequence>
       <Say template_key="plan.confirmed"/>
       <Parallel success_count="-1" failure_count="1">
         <ReleaseSkill skill="interpret"/>
         <ReleaseSkill skill="listen"/>
       </Parallel>
-      <SubTree ID="PlanTheWay" orders="{orders}" tree="{tree}"/>
-      <RunPlan tree="{tree}"/>
+      <SubTree ID="DoTogether" orders="{orders}"/>
       <SubTree ID="GoToInstructionPoint"/>
       <ForceSuccess>
         <KeepRunningUntilFailure>

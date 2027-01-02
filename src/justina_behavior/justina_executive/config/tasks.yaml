@@ -15,6 +15,10 @@
 # narration is how Justina says the Task before doing it, after "I will"; a part
 # between brackets is left out if its argument is missing.
 #
+# seconds is what it takes without driving to its places, to know if it still fits in the
+# time of the test (30 without it). Only those of PickObject and PlaceObject were measured,
+# in Gazebo; the others are a guess.
+#
 # To add a Task, write its tree in trees/tasks/, with the arguments as ports, and
 # include it in trees/tasks.xml.
 #
@@ -28,6 +32,7 @@
 
 GoTo:
   enabled: true
+  seconds: 0
   description: Go to a place.
   narration: "go to the {location}"
   args:
@@ -37,6 +42,7 @@ GoTo:
 
 FindObject:
   enabled: true
+  seconds: 15
   description: Look for an object and say where it is or whether it is there, without taking it.
   narration: "look for the {object}[ at the {location}]"
   args:
@@ -48,6 +54,7 @@ FindObject:
 
 PickObject:
   enabled: true
+  seconds: 35
   description: Take an object and keep it in the hand.
   narration: "pick up the {object}[ from the {source}]"
   args:
@@ -59,6 +66,7 @@ PickObject:
 
 PlaceObject:
   enabled: true
+  seconds: 35
   description: Leave on a place the object that is already in the hand. Only when the person says that Justina is holding it.
   narration: "leave the {object} on the {destination}"
   args:
@@ -69,6 +77,7 @@ PlaceObject:
 
 BringObject:
   enabled: true
+  seconds: 70
   description: Take an object and leave it on another place. It already includes going to both places, taking it and leaving it.
   narration: "take the {object}[ from the {source}] to the {destination}"
   args:
@@ -82,6 +91,7 @@ BringObject:
 
 FindPerson:
   enabled: true
+  seconds: 20
   description: Look for a person.
   narration: "look for the person[ {person}][ at the {location}]"
   args:
@@ -93,6 +103,7 @@ FindPerson:
 
 GuidePerson:
   enabled: true
+  seconds: 30
   description: Take a person to a place. It already includes looking for the person, who is at the source.
   narration: "guide the person[ {person}][ from the {source}] to the {destination}"
   args:
@@ -105,6 +116,7 @@ GuidePerson:
 
 FollowPerson:
   enabled: true
+  seconds: 60
   description: Follow a person who walks, until the person says stop or they arrive. It already includes looking for the person, who is at the source.
   narration: "follow the person[ {person}][ from the {source}][ to the {destination}]"
   args:
@@ -118,6 +130,7 @@ FollowPerson:
 
 GiveInformation:
   enabled: true
+  seconds: 20
   description: Tell a person something, such as the time, the date, a joke or something about yourself. It already includes looking for the person. Without person and location it is for who gives the order. For the number of objects or people, use the tasks that count.
   narration: "tell the person[ {person}][ at the {location}] this, {information}"
   args:
@@ -130,6 +143,7 @@ GiveInformation:
 
 AnswerQuestion:
   enabled: true
+  seconds: 40
   description: Look for a person who has a question, listen to it and answer it.
   narration: "answer the question of the person[ {person}][ at the {location}]"
   args:
@@ -140,6 +154,7 @@ AnswerQuestion:
 
 CountObjects:
   enabled: true
+  seconds: 15
   description: Count the objects of a place and come back to say how many there are.
   narration: "count the {object} at the {location} and come back to tell you"
   args:
@@ -150,6 +165,7 @@ CountObjects:
 
 CompareObjects:
   enabled: true
+  seconds: 15
   description: Find out which object of a place is the biggest, largest, smallest, thinnest, heaviest or lightest, and come back to say it. The object is a category, or null for any object.
   narration: "find the {comparison} one[ of the {object}] at the {location} and come back to tell you"
   args:
@@ -162,6 +178,7 @@ CompareObjects:
 
 DescribePerson:
   enabled: true
+  seconds: 20
   description: Find out the name, the pose or the gesture of the person at a place. Without listener it comes back to say it; the listener is the place of another person who has to know it.
   narration: "find out the {trait} of the person at the {location}[ and tell it to the person at the {listener}]"
   args:
@@ -174,6 +191,7 @@ DescribePerson:
 
 CountPeople:
   enabled: true
+  seconds: 20
   description: Count the people of a place, or only those with a description, and come back to say how many there are.
   narration: "count the people[ {description}] at the {location} and come back to tell you"
   args:

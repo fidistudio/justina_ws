@@ -15,6 +15,7 @@
 #ifndef JUSTINA_EXECUTIVE__PLAN_SCHEDULER_HPP_
 #define JUSTINA_EXECUTIVE__PLAN_SCHEDULER_HPP_
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>
@@ -45,8 +46,16 @@ struct Route
   Stop end;
 };
 
-/// The Tasks of several orders (addOrder) in the order of the shortest way from home and back
-/// to it, in straight lines. routes has one Route for each Task.
+/// Where she is, and where she has to end.
+struct Trip
+{
+  Point start;
+  Point home;
+};
+
+/// What is left of several orders, in the order of the shortest way, in straight lines.
+/// routes has one Route for each Task. first is the index of a Task that cannot wait, such as
+/// when somebody already follows her.
 ///
 /// BringObject may become a PickObject and a PlaceObject with something else in between. If
 /// an interleaved way is as short as any other, give or take half a metre, she takes it.
@@ -54,12 +63,13 @@ struct Route
 /// The Tasks of an order never change their order, and neither do those of two orders that
 /// depend on each other: to count the drinks of a table is not the same before and after
 /// taking one. She never holds more than two objects, nor guides or follows somebody with
-/// one in the hand.
+/// one in the hand. A PlaceObject without its PickObject is for what she already holds.
 ///
 /// Without such a way, or with more than 12 Tasks (BringObject counts as two), they stay as
 /// they were said.
-[[nodiscard]] Plan schedule(
-  const Plan & orders, const std::vector<Route> & routes, Point home);
+[[nodiscard]] std::vector<PendingTask> schedule(
+  const std::vector<PendingTask> & pending, const std::vector<Route> & routes, const Trip & trip,
+  std::optional<std::size_t> first = std::nullopt);
 
 }  // namespace justina_executive
 

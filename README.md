@@ -1113,7 +1113,7 @@ ros2 run moveit_setup_assistant collisions_updater --urdf /tmp/justina.urdf \
 The executive serves `/executive/run_mission` (`justina_interfaces/RunMission`)
 and runs one mission at a time: a behavior tree in
 `justina_executive/trees/missions/<mission>.xml`, ticked every 50 ms. Its
-BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan`, `AddOrder`, `ReadTask`, `AddRoute`, `ScheduleOrders`, `NextReport` and `RunPlan`:
+BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan`, `AddOrder`, `AmendOrders`, `ReadTask`, `AddRoute`, `ScheduleOrders`, `NextReport` and `RunPlan`:
 
 | Node | Does |
 | --- | --- |
@@ -1126,9 +1126,10 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan`, `AddOrde
 | `CompilePlan plan` | checks the plan of `Interpret`; outputs `checks` and `tree`, both for `RunPlan`, and its `summary`, for `Say`, or `code` and `explanation` if it cannot be done |
 | `AmendPlan plan patch` | puts the change of `Interpret` in a plan that somebody interrupted; outputs the same as `CompilePlan`, with only what is left to do in `tree`, and `leftover` and `leftover_place`, what she holds and the order does not want any more |
 | `AddOrder plan count orders` | puts the plan of an order with those that she already has |
-| `ReadTask orders index` | outputs where a Task of those orders starts and ends, `from` and `to`, and its `object`; fails after the last one |
+| `AmendOrders orders patch` | `AmendPlan` for several orders: the change is only for one of them; outputs all of them, `amended`, and what is `pending`, for `ScheduleOrders`. Without `patch`, nothing changes |
+| `ReadTask pending index` | outputs where one of those Tasks starts and ends, `from` and `to`, and its `object`; fails after the last one |
 | `AddRoute index from start to end routes` | keeps the places of that Task and their poses |
-| `ScheduleOrders orders routes` | puts the Tasks in the order of the shortest way; outputs the `tree` that does them all, for `RunPlan`. If a Task fails, it goes on with the other orders |
+| `ScheduleOrders orders pending routes` | puts what is pending in the order of the shortest way; outputs the `tree` that does it, for `RunPlan`. If a Task fails, or does not fit any more before `{@deadline}`, it goes on with the other orders |
 | `NextReport` | takes the first of `{@reports}`, what she says when she comes back; outputs `template_key` and `content`, or fails if there is none |
 | `RunPlan tree` | runs a tree of `CompilePlan` and ends like it; `checks` only asks the knowledge base if the plan can be done. The plan sees the global entries of the mission, such as `{@operator}` |
 | `DetectObjects queries want_attributes max_results` | calls the DetectObjects Skill; outputs `detections`, `count` and the best one's `object`, for `Pick`, `position` and `object_id` |
@@ -1237,7 +1238,16 @@ count the people of the hallway on the way, and then leave the coke, or carry on
 order of what depends on each other, such as to count the drinks of a table and then take one, and never guides or
 follows somebody with an object in the hand. The log says what she chose: `orders together: pick up the coke...`.
 
-It does not take changes on the way yet, so `gpsr` is still the mission for that. To try it, ask for "take the coke from the
+Somebody may call her to change an order, as in `gpsr` (`DoTogether`, in `trees/subtrees/do_together.xml`). The change is
+only for one of the three: the one that she is doing, if it says what changes, and if not, the next one that does. Then
+she plans again the way for what is left, from where she is.
+
+The 7 minutes start with the mission. Before each Task she checks if there is time to do it and go back, with the
+`seconds` of `config/tasks.yaml` and the `speed` of `ScheduleOrders` (0.15 m/s in a straight line, as in Gazebo:
+measure both on the robot). If not, she leaves that order, goes on with the others, and says so at the end. What she
+holds she always leaves in its place.
+
+To try it, ask for "take the coke from the
 white table to the dining table", "tell me how many people are in the hallway" and "what time is it".
 
 In the competition she starts outside, facing the closed door. `gpsr_from_door` first waits for the

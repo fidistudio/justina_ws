@@ -22,6 +22,7 @@
 #include <initializer_list>
 #include <iterator>
 #include <limits>
+#include <numeric>
 #include <set>
 #include <stdexcept>
 #include <string_view>
@@ -46,6 +47,7 @@ using Steps = std::bitset<kMaxSteps>;
 struct Step
 {
   PlannedTask task;
+  std::size_t index;
   Route route;
   Steps before;  // the steps that have to be done first
 };
@@ -85,10 +87,11 @@ struct Step
 }
 
 /// BringObject as a PickObject and a PlaceObject; the others, as they are.
-[[nodiscard]] std::vector<Step> split(const PlannedTask & task, const Route & route)
+[[nodiscard]] std::vector<Step> split(const PendingTask & pending, const Route & route)
 {
+  const auto & [task, index, metres] = pending;
   if (task.task != "BringObject") {
-    return {{task, route, {}}};
+    return {{task, index, route, {}}};
   }
   PlannedTask pick = task;
   pick.task = "PickObject";
@@ -96,26 +99,39 @@ struct Step
   PlannedTask place = task;
   place.task = "PlaceObject";
   std::erase_if(place.args, [](const auto & arg) {return arg.key == "source";});
-  return {{pick, {route.start, route.start}, {}}, {place, {route.end, route.end}, {}}};
+  return {
+    {pick, index, {route.start, route.start}, {}}, {place, index, {route.end, route.end}, {}}};
 }
 
-/// Empty if they are too many.
-[[nodiscard]] std::vector<Step> stepsOf(const Plan & orders, const std::vector<Route> & routes)
+void findWhatGoesBefore(std::vector<Step> & steps, std::optional<std::size_t> first)
 {
-  std::vector<Step> steps;
-  for (std::size_t i = 0; i < orders.size(); ++i) {
-    std::ranges::move(split(orders[i], routes[i]), std::back_inserter(steps));
-  }
-  if (steps.size() > kMaxSteps) {
-    return {};
-  }
   for (std::size_t i = 0; i < steps.size(); ++i) {
     for (std::size_t j = 0; j < i; ++j) {
       steps[i].before[j] = steps[i].task.command_id == steps[j].task.command_id ||
         dependOnEachOther(steps[i], steps[j]);
     }
   }
-  return steps;
+  const auto urgent = std::ranges::find(steps, first, &Step::index);
+  if (urgent != steps.end()) {
+    urgent->before.reset();
+    for (auto & step : steps) {
+      step.before[urgent - steps.begin()] = &step != &*urgent;
+    }
+  }
+}
+
+[[nodiscard]] double distance(Point a, Point b)
+{
+  return std::hypot(a.x - b.x, a.y - b.y);
+}
+
+/// Where a step ends if it starts from here, and the metres to get there. A place that nobody
+/// knows is wherever she is.
+[[nodiscard]] std::pair<Point, double> walk(Point here, const Route & route)
+{
+  const auto start = route.start.position.value_or(here);
+  const auto end = route.end.position.value_or(start);
+  return {end, distance(here, start) + distance(start, end)};
 }
 
 /// Tries every way, in the order that she heard the Tasks, and leaves the ones that are
@@ -123,11 +139,22 @@ struct Step
 class Search
 {
 public:
-  Search(const std::vector<Step> & steps, Point home)
+  Search(const std::vector<Step> & steps, const Trip & trip)
   : m_steps{steps},
-    m_home{home}
+    m_home{trip.home}
   {
-    visit(home, 0.0);
+    for (std::size_t i = 0; i < steps.size(); ++i) {
+      const auto & task = steps[i].task;
+      const auto isItsPick = [&task](const Step & other) {
+          return other.task.task == "PickObject" && other.task.command_id == task.command_id &&
+                 valueOf(other.task, "object") == valueOf(task, "object");
+        };
+      const auto end = steps.begin() + static_cast<std::ptrdiff_t>(i);
+      if (task.task == "PlaceObject" && std::none_of(steps.begin(), end, isItsPick)) {
+        m_held.emplace(task.command_id, valueOf(task, "object"));
+      }
+    }
+    visit(trip.start, 0.0);
   }
 
   /// Empty if there is none.
@@ -162,20 +189,17 @@ private:
       if (m_done[i] || (step.before & ~m_done).any() || !hasHandsFor(step.task)) {
         continue;
       }
-      const auto start = step.route.start.position.value_or(here);
-      const auto end = step.route.end.position.value_or(start);
+      const auto [end, length] = walk(here, step.route);
       const auto held = m_held;
       hold(step.task);
       m_done.set(i);
       m_way.push_back(i);
-      visit(end, metres + distance(here, start) + distance(start, end));
+      visit(end, metres + length);
       m_way.pop_back();
       m_done.reset(i);
       m_held = held;
     }
   }
-
-  [[nodiscard]] static double distance(Point a, Point b) {return std::hypot(a.x - b.x, a.y - b.y);}
 
   [[nodiscard]] bool hasHandsFor(const PlannedTask & task) const
   {
@@ -223,30 +247,47 @@ private:
 
 }  // namespace
 
-Plan schedule(const Plan & orders, const std::vector<Route> & routes, Point home)
+std::vector<PendingTask> schedule(
+  const std::vector<PendingTask> & pending, const std::vector<Route> & routes, const Trip & trip,
+  std::optional<std::size_t> first)
 {
-  if (routes.size() != orders.size()) {
+  if (routes.size() != pending.size()) {
     throw std::invalid_argument{"schedule: a route for each Task"};
   }
-  const auto steps = stepsOf(orders, routes);
-  const Search search{steps, home};
-  if (search.best().empty()) {
-    return orders;
+  std::vector<Step> steps;
+  for (std::size_t i = 0; i < pending.size(); ++i) {
+    std::ranges::move(split(pending[i], routes[i]), std::back_inserter(steps));
   }
-  Plan plan;
-  for (const auto i : search.best()) {
-    const auto & task = steps[i].task;
-    const bool isSecondHalf = !plan.empty() && task.task == "PlaceObject" &&
-      plan.back().task == "PickObject" && plan.back().command_id == task.command_id &&
-      valueOf(plan.back(), "object") == valueOf(task, "object");
-    if (isSecondHalf) {  // with nothing in between, it is a BringObject again
-      plan.back().task = "BringObject";
+  std::vector<std::size_t> way;
+  if (steps.size() <= kMaxSteps) {
+    findWhatGoesBefore(steps, first);
+    way = Search{steps, trip}.best();
+  }
+  if (way.empty()) {  // as they were said
+    way.resize(steps.size());
+    std::iota(way.begin(), way.end(), std::size_t{0});
+  }
+
+  std::vector<PendingTask> plan;
+  Point here = trip.start;
+  for (const auto i : way) {
+    const auto & step = steps[i];
+    const auto [end, metres] = walk(here, step.route);
+    here = end;
+    if (!plan.empty() && plan.back().index == step.index) {
+      // With nothing in between, it is a BringObject again. Its metres are already there.
+      plan.back().task.task = "BringObject";
       std::ranges::copy_if(
-        task.args, std::back_inserter(plan.back().args),
+        step.task.args, std::back_inserter(plan.back().task.args),
         [](const auto & arg) {return arg.key == "destination";});
-    } else {
-      plan.push_back(task);
+      continue;
     }
+    const auto other = std::find_if(
+      steps.begin() + static_cast<std::ptrdiff_t>(i) + 1, steps.end(),
+      [&step](const Step & half) {return half.index == step.index;});
+    const Route rest = other == steps.end() ? Route{} : other->route;
+    const auto [last, more] = walk(end, rest);
+    plan.push_back({step.task, step.index, metres + more + distance(last, trip.home)});
   }
   return plan;
 }

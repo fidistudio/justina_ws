@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <map>
 #include <sstream>
 #include <stdexcept>
 
@@ -78,19 +79,25 @@ void replaceValue(Plan & plan, const ParamPatch & patch, const TaskCatalog & cat
   }
 }
 
+/// Whether the change can be written in the Task: it has an argument that nobody said.
+[[nodiscard]] bool canTake(
+  const PlannedTask & task, const ParamPatch & patch, const TaskCatalog & catalog)
+{
+  return !kindOf(task, patch.parameter, catalog).empty() && valueOf(task, patch.parameter).empty();
+}
+
 /// What nobody said belongs to no other Task, so only one gets it: the one that is running
 /// or, if it has no such argument, the next one that does.
 void addValue(
   Plan & plan, const ParamPatch & patch, std::size_t step, const TaskCatalog & catalog)
 {
-  const auto canTake = [&patch, &catalog](const PlannedTask & task) {
-      return !kindOf(task, patch.parameter, catalog).empty() &&
-             valueOf(task, patch.parameter).empty();
+  const auto isFree = [&patch, &catalog](const PlannedTask & task) {
+      return canTake(task, patch, catalog);
     };
   const auto running = plan.begin() + static_cast<Plan::difference_type>(step);
-  auto task = std::find_if(running, plan.end(), canTake);
+  auto task = std::find_if(running, plan.end(), isFree);
   if (task == plan.end()) {
-    task = std::find_if(plan.begin(), running, canTake);
+    task = std::find_if(plan.begin(), running, isFree);
   }
   if (task != plan.end()) {
     setArg(*task, patch.parameter, patch.new_value);
@@ -122,6 +129,74 @@ void addValue(
   const auto source = valueOf(now, "source");
   return (wanted == valueOf(before, "object") || wanted == object.id) &&
          (source == valueOf(before, "source") || source == object.from);
+}
+
+/// One of several orders, as amendPlan wants it.
+struct Order
+{
+  Plan plan;
+  std::vector<std::size_t> indexes;  // of its Tasks, in all the orders
+  Progress progress;
+};
+
+[[nodiscard]] std::map<std::uint32_t, Order> separate(
+  const Plan & orders, const OrdersProgress & progress)
+{
+  std::map<std::uint32_t, Order> separated;
+  for (std::size_t i = 0; i < orders.size(); ++i) {
+    const auto id = orders[i].command_id;
+    if (progress.lost.contains(id)) {
+      continue;
+    }
+    auto & order = separated[id];
+    for (const auto & object : progress.taken) {
+      if (object.step == i) {
+        order.progress.taken.push_back({order.plan.size(), object.id, object.from});
+      }
+    }
+    // She does the Tasks of an order one after the other.
+    order.progress.step += progress.done.contains(i) ? 1 : 0;
+    order.plan.push_back(orders[i]);
+    order.indexes.push_back(i);
+  }
+  return separated;
+}
+
+/// The command_id of the order to change, if any has the old value.
+[[nodiscard]] std::optional<std::uint32_t> orderOf(
+  const ParamPatch & patch, const std::map<std::uint32_t, Order> & orders, std::size_t step,
+  const TaskCatalog & catalog)
+{
+  const auto hasValue = [&](const PlannedTask & task) {
+      return patch.old_value.empty() ? canTake(task, patch, catalog) :
+             valueOf(task, patch.parameter) == patch.old_value;
+    };
+  std::optional<std::uint32_t> unfinished;
+  std::optional<std::uint32_t> any;
+  for (const auto & [id, order] : orders) {
+    if (std::ranges::none_of(order.plan, hasValue)) {
+      continue;
+    }
+    if (std::ranges::find(order.indexes, step) != order.indexes.end()) {
+      return id;
+    }
+    any = any.value_or(id);
+    if (order.progress.step < order.plan.size()) {
+      unfinished = unfinished.value_or(id);
+    }
+  }
+  return unfinished ? unfinished : any;
+}
+
+/// What is left of a Task if she holds its object: nothing of a PickObject.
+[[nodiscard]] std::optional<PlannedTask> withObjectInHand(PlannedTask task)
+{
+  if (task.task == "PickObject") {
+    return std::nullopt;
+  }
+  task.task = "PlaceObject";
+  setArg(task, "source", "");
+  return task;
 }
 
 }  // namespace
@@ -215,6 +290,48 @@ Amendment amendPlan(
     if (i < step && known[i].task == "PlaceObject") {
       amendment.rest.back().task = "BringObject";  // she does not hold it any more
     }
+  }
+  return amendment;
+}
+
+OrdersAmendment amendOrders(
+  const Plan & orders, const OrdersProgress & progress, const std::optional<ParamPatch> & patch,
+  const TaskCatalog & catalog)
+{
+  const auto separated = separate(orders, progress);
+  const auto changed = patch ? orderOf(*patch, separated, progress.step, catalog) : std::nullopt;
+  OrdersAmendment amendment;
+  amendment.orders = orders;
+  for (const auto & [id, order] : separated) {
+    auto amended = amendPlan(
+      order.plan, order.progress, id == changed ? patch : std::nullopt, catalog);
+    for (std::size_t i = 0; i < amended.order.size(); ++i) {
+      amendment.orders[order.indexes[i]] = amended.order[i];
+    }
+    for (std::size_t i = 0; i < amended.rest.size(); ++i) {
+      const auto & task = amended.rest[i];
+      const bool isInHand = std::ranges::any_of(
+        order.progress.taken, [&](const TakenObject & object) {
+          return object.step == amended.steps[i] && object.id == valueOf(task, "object") &&
+                 isHeld(object, order.plan, order.progress.step);
+        });
+      if (const auto left = isInHand ? withObjectInHand(task) : std::optional{task}) {
+        amendment.pending.push_back({*left, order.indexes[amended.steps[i]]});
+      }
+    }
+    if (id == changed) {
+      amendment.changed = std::move(amended);
+    }
+  }
+  if (const auto & leftover = amendment.changed.leftover) {
+    PlannedTask putBack;
+    putBack.task = "PlaceObject";
+    putBack.command_id = orders.back().command_id + 1;
+    setArg(putBack, "object", leftover->id);
+    setArg(putBack, "destination", leftover->from);
+    // The first one: she may need that hand.
+    amendment.pending.insert(amendment.pending.begin(), {putBack, orders.size()});
+    amendment.orders.push_back(std::move(putBack));
   }
   return amendment;
 }

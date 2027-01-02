@@ -24,7 +24,7 @@
 
 #include "justina_executive/plan_scheduler.hpp"
 
-using justina_executive::Plan;
+using justina_executive::PendingTask;
 using justina_executive::Point;
 using justina_executive::Route;
 using justina_executive::schedule;
@@ -53,13 +53,14 @@ struct Said
   return {place, found == kPlaces.end() ? std::nullopt : std::optional{found->second}};
 }
 
-/// What she does, such as "1 BringObject coke".
-[[nodiscard]] std::vector<std::string> scheduled(const std::vector<Said> & orders)
+[[nodiscard]] std::vector<PendingTask> planOf(
+  const std::vector<Said> & orders, Point start = {0.0, 0.0},
+  std::optional<std::size_t> first = std::nullopt)
 {
-  Plan plan;
+  std::vector<PendingTask> plan;
   std::vector<Route> routes;
   for (const auto & said : orders) {
-    auto & task = plan.emplace_back();
+    justina_interfaces::msg::PlannedTask task;
     task.command_id = said.order;
     task.task = said.task;
     const std::vector<std::pair<std::string, std::string>> args{
@@ -72,10 +73,19 @@ struct Said
         arg.value = value;
       }
     }
+    plan.push_back({task, plan.size()});
     routes.push_back({stopAt(said.from), stopAt(said.to.empty() ? said.from : said.to)});
   }
+  return schedule(plan, routes, {.start = start, .home = {0.0, 0.0}}, first);
+}
+
+/// What she does, such as "1 BringObject coke".
+[[nodiscard]] std::vector<std::string> scheduled(
+  const std::vector<Said> & orders, Point start = {0.0, 0.0},
+  std::optional<std::size_t> first = std::nullopt)
+{
   std::vector<std::string> steps;
-  for (const auto & task : schedule(plan, routes, {0.0, 0.0})) {
+  for (const auto & [task, index, metres] : planOf(orders, start, first)) {
     auto & step = steps.emplace_back(std::to_string(task.command_id) + ' ' + task.task);
     if (!task.args.empty() && task.args.front().key != "source") {
       step += ' ' + task.args.front().value;
@@ -164,6 +174,33 @@ TEST(PlanScheduler, WithTooManyTasksTheyStayAsTheyWereSaid)
 {
   const std::vector<Said> orders(13, {1, "GoTo", "", "desk", ""});
   EXPECT_EQ(scheduled(orders).size(), 13U);
+}
+
+TEST(PlanScheduler, LeavesFirstWhatIsNearHer)
+{
+  const std::vector<Said> orders{{1, "GoTo", "", "table", ""}, {2, "GoTo", "", "desk", ""}};
+  EXPECT_EQ(planOf(orders, {7.0, 0.0}).front().index, 1U);
+  EXPECT_EQ(planOf(orders, {7.0, 0.0}, 0).front().index, 0U);  // but that one cannot wait
+}
+
+TEST(PlanScheduler, WhatSheHoldsTakesAHand)
+{
+  EXPECT_EQ(
+    scheduled(
+      {{1, "PlaceObject", "coke", "", "desk"}, {2, "PlaceObject", "water", "", "desk"},
+        {3, "BringObject", "apple", "table", "shelf"}}),
+    (Steps{"1 PlaceObject coke", "2 PlaceObject water", "3 BringObject apple"}));
+}
+
+TEST(PlanScheduler, TellsHowFarItIsToFinishAndComeBack)
+{
+  const auto plan = planOf(
+    {{1, "BringObject", "coke", "table", "desk"}, {2, "CountPeople", "", "hallway", ""}});
+  ASSERT_EQ(plan.size(), 3U);
+  EXPECT_DOUBLE_EQ(plan[0].metres, 12.0);  // table, desk and home
+  EXPECT_DOUBLE_EQ(plan[1].metres, 6.0);
+  EXPECT_DOUBLE_EQ(plan[2].metres, 8.0);
+  EXPECT_EQ(plan[0].index, plan[2].index);
 }
 
 }  // namespace

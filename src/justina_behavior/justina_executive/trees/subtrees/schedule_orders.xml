@@ -1,14 +1,15 @@
 <?xml version="1.0"?>
 <!--
-  Puts the Tasks of several orders in the order of the shortest way, interleaved if it is not
+  Puts what is left of several orders in the order of the shortest way, interleaved if it is not
   longer (ScheduleOrders):
 
     <include path="../subtrees/schedule_orders.xml"/>
     ...
-    <SubTree ID="PlanTheWay" orders="{orders}" tree="{tree}"/>
+    <AmendOrders orders="{orders}" amended="{amended}" pending="{pending}"/>
+    <SubTree ID="PlanTheWay" orders="{amended}" pending="{pending}" tree="{tree}"/>
     <RunPlan tree="{tree}"/>
 
-  She starts at the instruction point and comes back to it. It asks the knowledge base where
+  She starts where she is and ends at the instruction point. It asks the knowledge base where
   each Task starts and ends. For an object of which nobody said the place, that is where she
   would look for it first. A place that it does not know does not count for the distance.
 -->
@@ -21,7 +22,8 @@
       <ForceSuccess>
         <KeepRunningUntilFailure>
           <Sequence>
-            <ReadTask orders="{orders}" index="{index}" object="{object}" from="{from}" to="{to}"/>
+            <ReadTask pending="{pending}" index="{index}" object="{object}" from="{from}"
+                      to="{to}"/>
             <UnsetBlackboard key="start"/>
             <UnsetBlackboard key="end"/>
             <ForceSuccess _skipIf="from != '' || object == ''">
@@ -42,7 +44,12 @@
       <ForceSuccess>
         <SubTree ID="ResolvePlace" place="instruction_point" pose="{home}"/>
       </ForceSuccess>
-      <ScheduleOrders orders="{orders}" routes="{routes}" home="{home}" tree="{tree}"/>
+      <UnsetBlackboard key="here"/>
+      <ForceSuccess>
+        <GetRobotPose pose="{here}"/>
+      </ForceSuccess>
+      <ScheduleOrders orders="{orders}" pending="{pending}" routes="{routes}" start="{here}"
+                      home="{home}" tree="{tree}"/>
     </Sequence>
   </BehaviorTree>
 

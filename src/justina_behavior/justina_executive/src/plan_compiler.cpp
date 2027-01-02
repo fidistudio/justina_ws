@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -154,14 +155,14 @@ using justina_interfaces::msg::PlannedTask;
 
 /// The Task i, but a PlaceObject leaves what the PickObject of its order took: the coke, if
 /// somebody said the drinks. PickObject writes it in {taken_<order>_<object>}.
-[[nodiscard]] PlannedTask withTakenObject(const Plan & plan, std::size_t i)
+[[nodiscard]] PlannedTask withTakenObject(const std::vector<PendingTask> & plan, std::size_t i)
 {
-  PlannedTask step = plan[i];
+  PlannedTask step = plan[i].task;
   const bool isTaken = step.task == "PlaceObject" && std::any_of(
-    plan.begin(), plan.begin() + static_cast<Plan::difference_type>(i),
-    [&step](const PlannedTask & other) {
-      return other.task == "PickObject" && other.command_id == step.command_id &&
-             *findArg(other, "object") == *findArg(step, "object");
+    plan.begin(), plan.begin() + static_cast<std::ptrdiff_t>(i),
+    [&step](const PendingTask & other) {
+      return other.task.task == "PickObject" && other.task.command_id == step.command_id &&
+             *findArg(other.task, "object") == *findArg(step, "object");
     });
   if (step.task == "PickObject" || isTaken) {
     const auto entry =
@@ -295,27 +296,46 @@ std::variant<CompiledPlan, PlanError> PlanCompiler::compile(
   return CompiledPlan{treeOf(m_tasksTree, checks), treeOf(m_tasksTree, xml)};
 }
 
-std::string PlanCompiler::compileTogether(const Plan & orders, const Plan & scheduled) const
+std::string PlanCompiler::compileTogether(
+  const Plan & orders, const std::vector<PendingTask> & scheduled, double speed) const
 {
   std::map<std::uint32_t, Plan> byOrder;
   for (const auto & step : orders) {
     byOrder[step.command_id].push_back(step);
   }
-  std::string xml;
+  std::string xml{"      <AlwaysSuccess/>\n"};  // a Sequence cannot be empty
   for (const auto & [id, order] : byOrder) {
     xml += "      <Script code=\"" + lostFlag(id) + " := false\"/>\n";
   }
   for (std::size_t i = 0; i < scheduled.size(); ++i) {
-    const auto & step = scheduled[i];
-    const auto flag = lostFlag(step.command_id);
-    if (i > 0 && step.command_id != scheduled[i - 1].command_id) {
+    const auto & [step, index, metres] = scheduled[i];
+    const auto id = step.command_id;
+    const auto & task = *m_catalog.find(step.task);
+    if (i > 0 && id != scheduled[i - 1].task.command_id) {
       xml += "      <Script code=\"@guided := ''\"/>\n";  // somebody of another order
     }
-    xml += stepMark(i) + "      <Fallback _skipIf=\"" + flag + "\">\n" +
-      toXml(withTakenObject(scheduled, i), *m_catalog.find(step.task)) +
-      "      <SubTree ID=\"LoseOrder\" summary=\"" +
-      narratePlan(byOrder.at(step.command_id), m_catalog) +
-      "\" _onSuccess=\"" + flag + " := true\"/>\n      </Fallback>\n";
+    const auto orLose = [&, id = id](const std::string & node, const std::string & reason) {
+        return "      <Fallback _skipIf=\"" + lostFlag(id) + "\">\n" + node +
+               "      <SubTree ID=\"LoseOrder\" reason=\"" + reason + "\" summary=\"" +
+               narratePlan(byOrder.at(id), m_catalog) + "\" _onSuccess=\"" + lostFlag(id) +
+               " := true; @lost := @lost .. '" + std::to_string(id) + ";'\"/>\n"
+               "      </Fallback>\n";
+      };
+    const bool isHalf = std::any_of(
+      scheduled.begin() + static_cast<std::ptrdiff_t>(i) + 1, scheduled.end(),
+      [index = index](const PendingTask & other) {return other.index == index;});
+    if (step.task != "PlaceObject") {  // what she already holds, she leaves
+      const auto seconds = metres / speed + task.seconds +
+        (isHalf ? m_catalog.find("PlaceObject")->seconds : 0.0);
+      xml += orLose(
+        "      <HasTime deadline=\"{@deadline}\" seconds=\"" +
+        std::to_string(std::lround(seconds)) + "\"/>\n", "order.no_time");
+    }
+    xml += stepMark(index) + orLose(toXml(withTakenObject(scheduled, i), task), "order.failed");
+    if (!isHalf) {
+      xml += "      <Script _skipIf=\"" + lostFlag(id) + "\" code=\"@done := @done .. '" +
+        std::to_string(index) + ";'\"/>\n";
+    }
   }
   return treeOf(m_tasksTree, xml);
 }

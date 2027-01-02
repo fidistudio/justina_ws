@@ -75,6 +75,23 @@ private:
   const PlanCompiler & m_compiler;
 };
 
+/// AmendPlan for several orders: pending is what is left of them, for ScheduleOrders, with the
+/// change or without it. amended is all of them, and checks and summary are only for the one
+/// that changed.
+class AmendOrders : public BT::SyncActionNode
+{
+public:
+  AmendOrders(
+    const std::string & name, const BT::NodeConfig & config, const PlanCompiler & compiler);
+
+  static BT::PortsList providedPorts();
+
+  BT::NodeStatus tick() override;
+
+private:
+  const PlanCompiler & m_compiler;
+};
+
 /// Puts an order with those that she already has, to do them together.
 class AddOrder : public BT::SyncActionNode
 {
@@ -117,7 +134,8 @@ public:
   BT::NodeStatus tick() override;
 };
 
-/// Chooses in which order she does the Tasks of several orders (schedule).
+/// Chooses in which order she does what is left of several orders (schedule), and writes the
+/// tree that does it while there is time.
 class ScheduleOrders : public BT::SyncActionNode
 {
 public:
@@ -173,6 +191,8 @@ private:
 ///   {@guided}       who comes with her (GuidePerson)
 ///   {@is_handling}  the arm is over a table: do not stop now (TakeObject, LeaveObject)
 ///   {@is_together}  several orders are one plan (TakeOrdersTogether)
+///   {@done}         the Tasks that are over, with several orders (ScheduleOrders)
+///   {@lost}         the orders that she left (ScheduleOrders)
 ///   {@reports}      what she says when she comes back from them, for NextReport
 void setPlanEntries(BT::Blackboard & blackboard);
 
