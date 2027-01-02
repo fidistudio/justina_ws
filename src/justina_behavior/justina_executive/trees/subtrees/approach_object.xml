@@ -101,8 +101,9 @@
   </BehaviorTree>
 
   <BehaviorTree ID="Detect">
-    <DetectObjects queries="{query}" position="{position}" object_id="{object_id}"
-                   code="{code}" _onSuccess="is_seen := true"/>
+    <!-- From here she may also see another one, on other furniture. -->
+    <DetectObjects queries="{query}" surface="{surface}" position="{position}"
+                   object_id="{object_id}" code="{code}" _onSuccess="is_seen := true"/>
   </BehaviorTree>
 
   <!-- Until it is halted; the head never makes it fail. -->

@@ -69,6 +69,7 @@
             <input_port name="action_name" type="std::string" default="">Action server name</input_port>
             <input_port name="max_results" type="unsigned short" default="0">Only the best ones; 0 = all</input_port>
             <input_port name="queries" type="std::vector&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, std::allocator&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt; &gt; &gt;" default="json:[]">Ids, names or categories, such as coke;snacks; empty = every object</input_port>
+            <input_port name="surface" type="geometry_msgs::msg::PointStamped_&lt;std::allocator&lt;void&gt; &gt;">Only what is on that furniture; without it, everything in sight</input_port>
             <input_port name="want_attributes" type="bool" default="false">Also tell the color</input_port>
             <output_port name="code" type="unsigned char">DetectObjects result code: 0 OK, 1 NOT_FOUND</output_port>
             <output_port name="count" type="int">How many were found</output_port>

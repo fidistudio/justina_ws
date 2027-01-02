@@ -34,11 +34,13 @@ namespace justina_bt_nodes
 ///
 ///   <DetectObjects queries="coke" position="{coke}"/>
 ///   <DetectObjects queries="coke" object="{coke}"/>
+///   <DetectObjects queries="coke" surface="{surface}" position="{coke}"/>
 ///   <DetectObjects queries="drinks;snacks" detections="{objects}" count="{count}"/>
 ///
 /// SUCCESS only when it finds something; otherwise FAILURE, with the code on
-/// the code port, so the tree can look somewhere else. There is no WATCH mode:
-/// that one is for the Skills that follow an object.
+/// the code port, so the tree can look somewhere else. With surface, the point of
+/// a piece of furniture from ResolveLocation, what is on other furniture counts as
+/// not found. There is no WATCH mode: that one is for the Skills that follow an object.
 class DetectObjectsAction : public SkillActionNode<justina_interfaces::action::DetectObjects>
 {
 public:
