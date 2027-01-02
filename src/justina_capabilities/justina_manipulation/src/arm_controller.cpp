@@ -44,13 +44,16 @@ constexpr std::size_t kPointsToCheck{20};   // of a motion along with the torso
 constexpr double kTorsoSpeed{0.025};        // m/s, and m/s^2: those of joint_limits.yaml
 constexpr double kTorsoAcceleration{0.1};
 constexpr double kTorsoStep{0.1};           // s between the points of its motion
+constexpr double kHandSpeed{0.05};          // m/s in a straight line along with the torso
+constexpr double kMaxStepJump{0.2};         // rad between two points of that line
+constexpr int kTriesPerPoint{3};            // the solver is random, and sometimes runs out of time
 
-/// The torso from one height to another, as fast as it goes.
-[[nodiscard]] RobotTrajectory torsoMotion(double from, double to)
+/// The torso from one height to another, as fast as it goes or slower.
+[[nodiscard]] RobotTrajectory torsoMotion(double from, double to, double maxSpeed = kTorsoSpeed)
 {
   const double distance = std::abs(to - from);
   const double ramp =
-    std::min(kTorsoSpeed / kTorsoAcceleration, std::sqrt(distance / kTorsoAcceleration));
+    std::min(maxSpeed / kTorsoAcceleration, std::sqrt(distance / kTorsoAcceleration));
   const double speed = kTorsoAcceleration * ramp;
   const double total = distance / speed + ramp;
   const int steps = static_cast<int>(std::ceil(total / kTorsoStep));
@@ -72,6 +75,22 @@ constexpr double kTorsoStep{0.1};           // s between the points of its motio
       std::copysign(std::min(kTorsoAcceleration * std::min(time, left), speed), to - from)};
   }
   return trajectory;
+}
+
+/// The speeds of the arms halfway between the points before and after; the torso, the first
+/// joint, has its own. At both ends everything is at rest.
+void setArmSpeeds(RobotTrajectory & trajectory)
+{
+  auto & points = trajectory.joint_trajectory.points;
+  for (std::size_t i = 1; i + 1 < points.size(); ++i) {
+    const auto & before = points[i - 1];
+    const auto & after = points[i + 1];
+    const double time = (rclcpp::Duration{after.time_from_start} -
+      rclcpp::Duration{before.time_from_start}).seconds();
+    for (std::size_t joint = 1; joint < points[i].positions.size(); ++joint) {
+      points[i].velocities[joint] = (after.positions[joint] - before.positions[joint]) / time;
+    }
+  }
 }
 
 /// The robot as it is now, but with those joints there.
@@ -211,6 +230,7 @@ ArmController::ArmController(rclcpp_lifecycle::LifecycleNode & node, ArmConfig c
   m_moveGroup{rclcpp_action::create_client<MoveGroup>(&node, "move_action", m_callbackGroup)},
   m_execute{rclcpp_action::create_client<ExecuteTrajectory>(
       &node, "execute_trajectory", m_callbackGroup)},
+  m_fk{node.create_client<GetPositionFK>("compute_fk", rclcpp::ServicesQoS{}, m_callbackGroup)},
   m_ik{node.create_client<GetPositionIK>("compute_ik", rclcpp::ServicesQoS{}, m_callbackGroup)},
   m_linePlanner{node.create_client<GetCartesianPath>(
       "compute_cartesian_path", rclcpp::ServicesQoS{}, m_callbackGroup)},
@@ -318,13 +338,13 @@ ManipulationOutcome ArmController::execute(
 }
 
 std::optional<JointPositions> ArmController::solveIk(
-  Side side, const Eigen::Isometry3d & pose, const JointPositions & seed)
+  Side side, const Eigen::Isometry3d & pose, const JointPositions & seed, bool avoidCollisions)
 {
   auto request = std::make_shared<GetPositionIK::Request>();
   auto & ik = request->ik_request;
   ik.group_name = groupOf(side);
   ik.robot_state = makeState(seed);
-  ik.avoid_collisions = true;
+  ik.avoid_collisions = avoidCollisions;
   ik.pose_stamped.header.frame_id = kBaseFrame;
   ik.pose_stamped.pose = tf2::toMsg(pose);
   const auto response = callService(*m_ik, request, *m_clock);
@@ -341,6 +361,22 @@ std::optional<JointPositions> ArmController::solveIk(
     }
   }
   return joints;
+}
+
+std::optional<JointPositions> ArmController::solveIkNear(
+  Side side, const Eigen::Isometry3d & pose, const JointPositions & seed)
+{
+  for (int i = 0; i < kTriesPerPoint; ++i) {
+    auto joints = solveIk(side, pose, seed, false);
+    if (joints && std::ranges::all_of(
+        *joints, [&seed](const auto & joint) {
+          return std::abs(joint.second - seed.at(joint.first)) < kMaxStepJump;
+        }))
+    {
+      return joints;
+    }
+  }
+  return std::nullopt;
 }
 
 std::optional<RobotTrajectory> ArmController::planLine(
@@ -362,6 +398,71 @@ std::optional<RobotTrajectory> ArmController::planLine(
     return std::nullopt;
   }
   return response->solution;
+}
+
+std::optional<Eigen::Isometry3d> ArmController::handAt(Side side, const JointPositions & joints)
+{
+  auto request = std::make_shared<GetPositionFK::Request>();
+  request->header.frame_id = kBaseFrame;
+  request->fk_link_names = {graspingFrame(side)};
+  request->robot_state = makeState(joints);
+  const auto response = callService(*m_fk, request, *m_clock);
+  if (!response || response->pose_stamped.empty()) {
+    return std::nullopt;
+  }
+  Eigen::Isometry3d hand;
+  tf2::fromMsg(response->pose_stamped.front().pose, hand);
+  return hand;
+}
+
+std::optional<RobotTrajectory> ArmController::planLineWithTorso(
+  Side side, const JointPositions & start, const Eigen::Isometry3d & end, double torso)
+{
+  const auto hand = handAt(side, start);
+  if (!hand) {
+    return std::nullopt;
+  }
+  const Eigen::Vector3d way = end.translation() - hand->translation();
+  const Eigen::Quaterniond startTurn{hand->linear()};
+  const Eigen::Quaterniond endTurn{end.linear()};
+  const double from = start.at(kTorsoJoint);
+  const double rise = torso - from;
+  auto trajectory =
+    torsoMotion(from, torso, std::min(kTorsoSpeed, kHandSpeed * std::abs(rise) / way.norm()));
+  auto & motion = trajectory.joint_trajectory;
+  motion.joint_names = {kTorsoJoint};
+
+  auto joints = start;
+  for (auto & point : motion.points) {
+    // Close to the body the elbow is as closed as it goes: there the hand can only be low, so
+    // the torso goes up before the hand comes, and down after it leaves.
+    const double torsoWay = (point.positions.front() - from) / rise;
+    const double fraction =
+      rise > 0.0 ? torsoWay * torsoWay : 1.0 - (1.0 - torsoWay) * (1.0 - torsoWay);
+    Eigen::Isometry3d pose{startTurn.slerp(fraction, endTurn)};
+    pose.pretranslate(hand->translation() + fraction * way);
+    joints[kTorsoJoint] = point.positions.front();
+    const auto arm = solveIkNear(side, pose, joints);
+    if (!arm) {
+      return std::nullopt;
+    }
+    for (const auto & [joint, position] : *arm) {
+      point.positions.push_back(position);
+      joints[joint] = position;
+    }
+    point.velocities.resize(point.positions.size());
+    if (motion.joint_names.size() == 1) {
+      for (const auto & [joint, position] : *arm) {
+        motion.joint_names.push_back(joint);
+      }
+    }
+  }
+  setArmSpeeds(trajectory);
+  if (const auto contact = findContact(kUpperBody, trajectory)) {
+    RCLCPP_INFO(rclcpp::get_logger("manipulation"), "in a straight line, %s", contact->c_str());
+    return std::nullopt;
+  }
+  return trajectory;
 }
 
 ArmController::MoveGroup::Goal ArmController::makeGoal(

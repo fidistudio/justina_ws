@@ -178,8 +178,13 @@ puede intentar otra cosa sin deshacer.
 \end{enumerate}
 
 \cod{Place} es lo mismo al revés: contra el cuerpo, sobre la orilla, encima del lugar, y \emph{baja sólo el torso}, para que el objeto descienda derecho. Si al torso le sobran 7~cm o más, los
-baja mientras el brazo entra: en una repisa, la mano pegaría con la de arriba. Abre a 5~mm
+baja mientras el brazo entra: en una repisa, la mano pegaría con la de arriba. Entra 5~cm arriba del lugar (\cod{lift_m}). Abre a 5~mm
 de la mesa y retira la mano hacia atrás. Nunca usa la ruta abierta.
+
+Algo alto, como las papas, apenas cabe entre dos repisas. Si no pasa de la forma normal, \cod{Place} prueba otra: cruza la orilla 1~cm más abajo y mete y saca la mano
+en \textbf{línea recta} mientras baja el torso (\cod{ArmController::planLineWithTorso}). De la forma normal cada articulación va directo a su destino, y la mano
+sube o baja varios centímetros a medio camino. Junto al cuerpo el codo ya va cerrado al máximo; por eso, al entrar, la mano avanza antes de que baje el torso, y
+al salir, el torso sube primero.
 
 \subsection{Recibir una bolsa}
 \label{sec:handover}
@@ -393,7 +398,7 @@ siempre es lento, y cuando los brazos lo siguen, él pone el paso.
 \textbf{Parámetro} & \textbf{Hoy} & \textbf{Qué cambia} \\
 \midrule
 \cod{approach_m} & 7 cm & La línea recta final \\
-\cod{lift_m} & 5 cm & Cuánto lo levanta el brazo, antes del torso \\
+\cod{lift_m} & 5 cm & Cuánto lo levanta el brazo, antes del torso, y qué tan arriba del lugar entra al dejarlo \\
 \cod{drop_m} & 5 mm & Desde qué altura suelta \\
 \cod{grasp_tries} & 3 & Cuántos agarres intenta si al moverse algo estorba \\
 \cod{max_width_m} & 12 cm & Lo más ancho que intenta \\
@@ -429,6 +434,7 @@ En el log, \cod{Pick} dice qué brazo escogió y las dos alturas del torso. Si f
 \cod{the arm cannot get there close to the body} & Es normal: el árbol mirará al lado y abrirá el brazo \\
 \cod{the robot already touches something} & Una mano toca la mesa. En RViz, mira los cubos de MoveIt alrededor del brazo \\
 \cod{the torso goes before the arms: ...} & Algo estorbó para subir todo junto, y el mensaje dice qué. Tarda unos 4~s más, pero llega a la misma pose \\
+\cod{something is in the way of every place} & No cabe, o hay algo enfrente. En una repisa, el hueco debe medir unos 7~cm más que el objeto: las papas miden 22.5~cm y caben en 30 \\
 \cod{the gripper closed on nothing} & La caja estaba corrida, u objeto de menos de 3~cm (\cod{closed_angle}). Mira la foto de DetectObjects \\
 \cod{no direct way to ...: looking for another} & Algo estorbó el regreso y OMPL buscó otro camino. El objeto pudo inclinarse \\
 \cod{nobody put a bag in the hand} & La cabeza no ve la mano, o la bolsa mide menos de 12~cm. Mira \cod{/perception/points_filtered} en RViz \\

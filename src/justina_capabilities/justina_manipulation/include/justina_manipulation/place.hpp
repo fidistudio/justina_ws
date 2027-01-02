@@ -67,10 +67,14 @@ private:
   struct Plan
   {
     double torso;           // m, to leave it
-    JointPositions edge;    // of the arm and the torso, for the object to pass over the edge
+    JointPositions edge{};  // of the arm and the torso, for the object to pass over the edge
     JointPositions above;   // the same, just over the place
     JointPositions behind;  // the same, once the empty hand is out of the object
     moveit_msgs::msg::RobotTrajectory back;  // of the empty hand
+    // From the edge to the place, and the empty hand to the edge, in a straight line: only if
+    // joint by joint something is in the way.
+    std::optional<moveit_msgs::msg::RobotTrajectory> lineIn{};
+    std::optional<moveit_msgs::msg::RobotTrajectory> lineOut{};
   };
 
   [[nodiscard]] std::optional<Plan> findPlan(
@@ -80,6 +84,15 @@ private:
   /// outcome says if it was because something is in the way.
   [[nodiscard]] std::optional<Plan> check(
     const Grasp & placement, Side side, double torso, double torsoAbove, Outcome & outcome);
+  /// The same for something tall on a shelf, which only fits if the hand goes straight.
+  [[nodiscard]] std::optional<Plan> checkLine(
+    const Grasp & placement, Side side, double torso, double torsoAbove);
+  /// The plan from just over the place on, with the arm at `joints`; the edge is missing.
+  [[nodiscard]] std::optional<Plan> planOver(
+    const Grasp & placement, Side side, double torso, JointPositions joints, double torsoOver);
+  /// Whether nothing is in the way of a plan, apart from what goes between the edge and the
+  /// place.
+  [[nodiscard]] bool isFree(const Plan & plan, Side side);
   /// To the surface, with the object still in the gripper.
   [[nodiscard]] Outcome lower(
     const Plan & plan, Side side, const OnStep & onStep, const ShouldStop & shouldStop);

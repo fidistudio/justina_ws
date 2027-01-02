@@ -15,6 +15,8 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -28,6 +30,7 @@
 #include <vector>
 
 #include "justina_manipulation/manipulation_server.hpp"
+#include "moveit_msgs/srv/get_position_fk.hpp"
 #include "tf2_ros/static_transform_broadcaster.hpp"
 
 using namespace std::chrono_literals;
@@ -45,6 +48,7 @@ using Place = justina_interfaces::action::Place;
 namespace
 {
 
+constexpr double kInFront{0.1};  // rad of the shoulder, with the hand in front of an object
 constexpr double kAroundACan{0.25};  // rad of the fingers
 
 /// ManipulationServer with a robot that reaches everything and moves at once.
@@ -109,7 +113,7 @@ protected:
       "move_action", [this](const auto & goal, auto & result) {
         const bool isDirect = goal.request.planner_id == "PTP";
         const bool isBlocked = goal.request.group_name == m_blockedArm ||
-        (isDirect && m_isDirectBlocked) || m_blockedMotions-- > 0;
+        (isDirect && m_isDirectBlocked) || m_blockedMotions-- > 0 || torsoOf(goal) > m_ceiling;
         result.error_code.val =
         isBlocked ? MoveItErrorCodes::PLANNING_FAILED : MoveItErrorCodes::SUCCESS;
         if (goal.planning_options.plan_only && m_firstStart.empty()) {
@@ -120,7 +124,6 @@ protected:
         if (isMotion && goal.request.group_name == "torso") {
           ++m_torsoMotions;
         }
-        // Only the poses: the target in front of the object has no joints here.
         const auto & joints = goal.request.goal_constraints.front().joint_constraints;
         if (isMotion && isDirect && goal.request.group_name == "arm_left" && !joints.empty()) {
           const std::scoped_lock lock{m_mutex};
@@ -149,18 +152,42 @@ protected:
     }
   }
 
+  /// Both arms with the hand in front of an object, close to over_edge.
+  static void setInFront(std::vector<std::string> & names, std::vector<double> & positions)
+  {
+    constexpr std::array kJoints{kInFront, 0.0, 0.0, 1.55, 0.0, 0.0};
+    for (const std::string arm : {"arm_left_", "arm_right_"}) {
+      for (std::size_t i = 0; i < kJoints.size(); ++i) {
+        names.push_back(arm + std::to_string(i + 1) + "_joint");
+        positions.push_back(kJoints[i]);
+      }
+    }
+  }
+
+  /// m of the torso where a plan starts, if it does not start where the robot is.
+  static double torsoOf(const MoveGroup::Goal & goal)
+  {
+    const auto & start = goal.request.start_state.joint_state;
+    const auto torso = std::ranges::find(start.name, "torso_joint");
+    return torso == start.name.end() ?
+           0.0 : start.position[static_cast<std::size_t>(torso - start.name.begin())];
+  }
+
   void serveMoveIt()
   {
     answer<moveit_msgs::srv::GetPositionIK>(
       "compute_ik", [this](auto & response) {
-        response.solution.joint_state.name = {"arm_left_1_joint", "arm_right_1_joint"};
-        response.solution.joint_state.position = {0.1, 0.1};
+        auto & joints = response.solution.joint_state;
+        setInFront(joints.name, joints.position);
         response.error_code.val =
         m_isInReach ? MoveItErrorCodes::SUCCESS : MoveItErrorCodes::NO_IK_SOLUTION;
       });
+    answer<moveit_msgs::srv::GetPositionFK>(
+      "compute_fk", [](auto & response) {response.pose_stamped.resize(1);});
     answer<moveit_msgs::srv::GetCartesianPath>(
       "compute_cartesian_path", [](auto & response) {
-        response.solution.joint_trajectory.points.resize(1);
+        auto & trajectory = response.solution.joint_trajectory;
+        setInFront(trajectory.joint_names, trajectory.points.emplace_back().positions);
         response.fraction = 1.0;
       });
     answer<moveit_msgs::srv::GetPlanningScene>("get_planning_scene", [](auto &) {});
@@ -304,6 +331,7 @@ protected:
   std::atomic<double> m_leftFinger{0.0};
   std::atomic<bool> m_isInReach{true};
   std::atomic<int> m_blockedMotions{0};
+  std::atomic<double> m_ceiling{1.0};  // m of the torso: higher, what she holds hits a shelf
   std::atomic<bool> m_isDirectBlocked{false};
   std::atomic<bool> m_hasMoved{false};
   std::atomic<bool> m_hasOpenedArm{false};
@@ -373,9 +401,9 @@ TEST_F(PickTest, GoesAndComesBackByTheRouteOfTheParameters)
   ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
 
   const std::scoped_lock lock{m_mutex};
-  // carry, raised and over_edge, and back with the object.
-  EXPECT_THAT(m_shoulders, ElementsAre(-1.1, -0.4, 0.04, 0.04, -0.4, -1.1));
-  EXPECT_THAT(m_speeds, ElementsAre(1.0, 1.0, 1.0, 0.25, 0.25, 0.25));
+  // carry, raised, over_edge and in front of the object, and back with it.
+  EXPECT_THAT(m_shoulders, ElementsAre(-1.1, -0.4, 0.04, kInFront, 0.04, -0.4, -1.1));
+  EXPECT_THAT(m_speeds, ElementsAre(1.0, 1.0, 1.0, 1.0, 0.25, 0.25, 0.25));
 }
 
 TEST_F(PickTest, TriesAnotherGraspWhenTheWayIsBlocked)
@@ -537,6 +565,17 @@ TEST_F(PickTest, KeepsTheObjectWhenThereIsNoWayToThePlace)
 
   EXPECT_FALSE(m_hasMoved);
   EXPECT_EQ(pick(Arm::LEFT).code, ManipulationOutcome::ARM_BUSY);  // it still holds the can
+}
+
+TEST_F(PickTest, GoesInStraightUnderAnotherShelf)
+{
+  ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
+
+  m_ceiling = 0.295;  // over the edge she goes at 0.30
+  const auto outcome = place();
+
+  EXPECT_EQ(outcome.code, ManipulationOutcome::SUCCEEDED) << outcome.message;
+  EXPECT_EQ(m_executedJoints, 7U);  // the torso and the six of the arm, all at once
 }
 
 TEST_F(PickTest, DoesNotOpenTheArmToComeBackFromThePlace)
