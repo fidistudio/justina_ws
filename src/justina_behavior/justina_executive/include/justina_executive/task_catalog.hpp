@@ -47,6 +47,7 @@ struct TaskSpec
   std::string description;
   std::string narration;  // how she says it, see config/tasks.yaml
   bool isEnabled{true};
+  double seconds{30.0};  // what it takes, without driving to its places
   std::vector<ArgSpec> args;  // in the order of the file
   std::vector<TaskExample> examples;
 };

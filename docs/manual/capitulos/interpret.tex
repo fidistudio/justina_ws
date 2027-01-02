@@ -111,6 +111,9 @@ Person: bring the chips instead
 sólo le ofrece los datos que el plan ya tiene, y sólo puede escoger uno. El valor nuevo sigue siendo texto libre, y se
 busca en la base igual que siempre. Si no hay nada que cambiar («never mind»), el código es \cod{FINISHED}.
 
+Con varias órdenes a la vez, el modelo las lee numeradas y contesta primero cuál cambia, en \cod{order}. Si el cambio le queda a
+dos y la persona no dijo a cuál, contesta \cod{null}, y \cod{command_id} llega en 0.
+
 Lo que se hace con ese cambio está en la sección~\ref{sec:cambio}.
 
 \section{Dónde vive y su ciclo de vida}
@@ -177,7 +180,7 @@ python3 src/justina_capabilities/justina_reasoning/tools/measure_interpret.py
 Corre las 86 órdenes de \cod{orders_biorobotics_lab.yaml}, y dice cuántas acertó, cuáles no, el tiempo y la memoria. No
 necesita Gazebo ni otros nodos.
 
-Los cambios de \cod{AMEND} tienen su propia lista, con 30:
+Los cambios de \cod{AMEND} tienen su propia lista, con 30 a una sola orden y 16 a una de tres:
 
 \begin{lstlisting}[language=consola]
 cd src/justina_capabilities/justina_reasoning

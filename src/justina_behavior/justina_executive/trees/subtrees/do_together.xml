@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!--
+  Does several orders in the order of the shortest way, and lets a person change one thing of
+  one of them on the way:
+
+    <include path="../subtrees/do_together.xml"/>
+    ...
+    <AddOrder plan="{plan}" count="{count}" orders="{orders}"/>
+    <SubTree ID="DoTogether" orders="{orders}"/>
+
+  It always succeeds: an order that she could not do goes into {@reports}.
+
+  A call is as in do_plan.xml: if nothing changes she goes on and listens again, and after a
+  change she does not listen any more. Either way she plans again the way for what is left,
+  from where she is (AmendOrders, schedule_orders.xml). {@step}, {@done}, {@lost} and {@taken}
+  tell how far she got.
+-->
+<root BTCPP_format="4">
+  <include path="do_plan.xml"/>
+  <include path="schedule_orders.xml"/>
+
+  <BehaviorTree ID="DoTogether">
+    <Sequence>
+      <Script code="is_changed := false; has_failed := false; @step := 0; @done := '';
+                    @lost := ''; @taken := ''; @guided := ''; @is_handling := false"/>
+      <AmendOrders orders="{orders}" amended="{amended}" pending="{pending}"/>
+      <RetryUntilSuccessful num_attempts="-1">
+        <Sequence>
+          <Script code="is_called := false"/>
+          <SubTree ID="PlanTheWay" orders="{amended}" pending="{pending}" tree="{tree}"/>
+          <SubTree ID="RunUntilCalled" _skipIf="is_changed" _autoremap="true"/>
+          <RunPlan _skipIf="!is_changed" tree="{tree}"/>
+          <SubTree ID="AttendCall" _skipIf="!is_called" plan="{orders}" _autoremap="true"/>
+          <ScriptCondition code="!is_called"/>
+        </Sequence>
+      </RetryUntilSuccessful>
+      <!-- Without DetectCall the orders are done all the same. -->
+      <ForceSuccess>
+        <ReleaseSkill skill="detect_call"/>
+      </ForceSuccess>
+    </Sequence>
+  </BehaviorTree>
+</root>

@@ -1128,7 +1128,11 @@ protected:
         BT::OutputPort<std::uint8_t>("code"), BT::OutputPort<std::string>("explanation")},
       [this](BT::TreeNode & self) {
         EXPECT_EQ(self.getInput<justina_executive::Plan>("current_plan").value(), m_plan);
-        self.setOutput("patch", m_patch);
+        auto patch = m_patch;
+        if (self.getInput<std::string>("text").value() == "another thing another thing") {
+          patch.command_id = m_secondAnswer;  // the question and what she asked after it
+        }
+        self.setOutput("patch", patch);
         self.setOutput("code", m_code);
         return m_code == 0 ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
       });
@@ -1164,7 +1168,7 @@ protected:
     m_patch.new_value = to;
   }
 
-  BT::NodeStatus run()
+  void prepare()
   {
     m_factory.unregisterBuilder("WaitForCall");
     m_factory.registerNodeType<FakeCall>("WaitForCall", std::ref(m_calls));
@@ -1175,9 +1179,13 @@ protected:
     hear.complete_func = [this] {
         return m_silences-- > 0 ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
       };
-    hear.success_script = "said := 'another thing'";
+    hear.success_script = "heard := 'another thing'";
     m_factory.addSubstitutionRule("*HearOrder*", hear);
+  }
 
+  BT::NodeStatus run()
+  {
+    prepare();
     const std::filesystem::path trees{std::filesystem::path{MISSIONS_DIR} / ".."};
     m_factory.registerBehaviorTreeFromFile(trees / "subtrees/do_plan.xml");
     m_blackboard->set("plan", m_plan);
@@ -1193,6 +1201,7 @@ protected:
   bool m_canLeave{true};
   std::uint8_t m_code{0};
   Patch m_patch;
+  std::uint32_t m_secondAnswer{0};  // the order that changes, if she has to ask which one
   justina_executive::Plan m_plan{1};
   std::vector<std::string> m_left;  // what she left and where, in order
 };
@@ -1606,6 +1615,99 @@ TEST_F(GpsrTogether, WithoutOrdersSheDoesNotMove)
 {
   EXPECT_TRUE(runMission().empty());
   EXPECT_EQ(m_said.back(), "orders.done|");
+}
+
+/// The orders of gpsr_together, with somebody who calls on the way. Without the places on the
+/// map, she does them in the order that she heard them.
+class DoTogether : public DoPlan
+{
+protected:
+  DoTogether()
+  {
+    m_plan = {bring("coke", "desk", 1), bring("apple", "desk", 2)};
+    m_blackboard->set("is_together", true);
+    m_blackboard->set("reports", std::string{});
+  }
+
+  static justina_interfaces::msg::PlannedTask bring(
+    const std::string & object, const std::string & destination, std::uint32_t order)
+  {
+    justina_interfaces::msg::PlannedTask task;
+    task.task = "BringObject";
+    task.command_id = order;
+    for (const auto & [key, value] : {std::pair{"object", object}, {"destination", destination}}) {
+      auto & arg = task.args.emplace_back();
+      arg.key = key;
+      arg.value = value;
+    }
+    return task;
+  }
+
+  BT::NodeStatus runTogether(double minutes = 7.0)
+  {
+    prepare();
+    m_factory.registerBehaviorTreeFromFile(
+      std::filesystem::path{MISSIONS_DIR} / "../subtrees/do_together.xml");
+    m_blackboard->set("orders", m_plan);
+    m_blackboard->set("minutes", minutes);
+    return m_factory.createTreeFromText(
+      "<root BTCPP_format=\"4\" main_tree_to_execute=\"Main\"><BehaviorTree ID=\"Main\">"
+      "<Sequence><StartClock minutes=\"{minutes}\" deadline=\"{@deadline}\"/>"
+      "<SubTree ID=\"DoTogether\" orders=\"{orders}\"/></Sequence>"
+      "</BehaviorTree></root>", m_blackboard).tickWhileRunning();
+  }
+
+  [[nodiscard]] std::string reports() const {return m_blackboard->get<std::string>("reports");}
+};
+
+TEST_F(DoTogether, NobodyCalls)
+{
+  EXPECT_EQ(runTogether(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_left, (Steps{"coke on desk", "apple on desk"}));
+  EXPECT_EQ(reports(), "");
+}
+
+TEST_F(DoTogether, TheChangeIsOnlyForTheOrderThatThePersonSays)
+{
+  change("destination", "desk", "shelf");
+  m_patch.command_id = 2;
+  m_calls = {std::chrono::milliseconds{100}};
+  EXPECT_EQ(runTogether(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_left, (Steps{"coke on desk", "apple on shelf"}));
+}
+
+TEST_F(DoTogether, SheAsksWhichOrderChanges)
+{
+  change("destination", "desk", "shelf");
+  m_secondAnswer = 2;
+  m_calls = {std::chrono::milliseconds{100}};
+  EXPECT_EQ(runTogether(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_left, (Steps{"coke on desk", "apple on shelf"}));
+}
+
+TEST_F(DoTogether, WithoutKnowingWhichOneNothingChanges)
+{
+  change("destination", "desk", "shelf");
+  m_calls = {std::chrono::milliseconds{100}};
+  EXPECT_EQ(runTogether(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_left, (Steps{"coke on desk", "apple on desk"}));
+}
+
+TEST_F(DoTogether, AFalseAlarmWithTheObjectInTheHand)
+{
+  m_silences = 1;
+  m_calls = {std::chrono::milliseconds{500}};
+  EXPECT_EQ(runTogether(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_left, (Steps{"coke on desk", "apple on desk"}));
+}
+
+TEST_F(DoTogether, WithoutTimeSheSaysWhatSheDidNotDo)
+{
+  EXPECT_EQ(runTogether(1.0), BT::NodeStatus::SUCCESS);  // BringObject takes 70 s
+  EXPECT_TRUE(m_left.empty());
+  EXPECT_EQ(
+    reports(), "order.no_time>plan=take the coke to the desk|"
+    "order.no_time>plan=take the apple to the desk|");
 }
 
 class Hri : public PeopleTasks

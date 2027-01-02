@@ -209,15 +209,38 @@ def test_no_change(planner, llm, tools, vocabulary, bring, answer, code, explana
 
 
 def test_only_what_the_plan_has_can_change():
-    schema = amend_schema([
+    schema = amend_schema({0: [
         {'task': 'GoTo', 'location': 'desk'},
         {'task': 'BringObject', 'object': 'coke', 'source': None, 'destination': 'desk'},
-        {'task': 'GoTo', 'location': 'desk'}])
+        {'task': 'GoTo', 'location': 'desk'}]})
     changes = [option['properties'] for option in schema['anyOf']]
     assert [(change['change']['const'], change['from']['const'])
             for change in changes if 'from' in change] == [
         ('destination', 'desk'), ('location', 'desk'), ('object', 'coke'), ('source', None)]
     assert {'Finish', 'Unsupported'} <= {change['change']['const'] for change in changes}
+
+
+def test_with_several_orders_it_says_which(planner, llm, tools, vocabulary, bring):
+    water = PlannedTask(task='BringObject', command_id=2, args=[
+        KeyValue(key='object', value='water'), KeyValue(key='destination', value='white_table')])
+    bring[0].command_id = 1
+    change = {'change': 'destination', 'from': 'white table', 'to': 'fridge'}
+
+    llm.answer = json.dumps({'order': 2, **change})
+    result = planner.amend('the water to the fridge', [*bring, water], tools, vocabulary)
+    assert result.patch.command_id == 2
+    messages, schema = llm.requests[0]
+    assert 'Order 1: [{' in messages[-1]['content']
+    assert 'Order 2: [{' in messages[-1]['content']
+    which = {(option['properties']['change']['const'], option['properties']['from']['const']):
+             option['properties']['order']['enum']
+             for option in schema['anyOf'] if 'from' in option['properties']}
+    assert which['object', 'water'] == [2]
+    assert which['destination', 'white table'] == [1, 2, None]
+
+    llm.answer = json.dumps({'order': None, **change})
+    result = planner.amend('to the fridge', [*bring, water], tools, vocabulary)
+    assert result.patch.command_id == 0
 
 
 @pytest.mark.parametrize('said', ['the person at the fridge', 'at the fridge'])

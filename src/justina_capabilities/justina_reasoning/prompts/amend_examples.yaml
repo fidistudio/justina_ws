@@ -1,32 +1,54 @@
-# Examples of Interpret in mode AMEND: the plan that Justina is doing, what the person says
-# when they interrupt, and what changes. The values are the names a person would say.
-- plan: [{task: BringObject, object: coke, source: null, destination: desk}]
+# Examples of Interpret in mode AMEND: the orders that Justina is doing, what the person says
+# when they interrupt, and what changes. The values are the names a person would say. With
+# several orders, which one changes; null if it may be two of them.
+- orders: [[{task: BringObject, object: coke, source: null, destination: desk}]]
   say: bring the chips instead
   answer: {change: object, from: coke, to: chips}
-- plan: [{task: BringObject, object: water, source: shelf, destination: entrance}]
+- orders: [[{task: BringObject, object: water, source: shelf, destination: entrance}]]
   say: actually, leave it on the desk
   answer: {change: destination, from: entrance, to: desk}
-- plan: [{task: BringObject, object: water, source: shelf, destination: desk}]
+- orders: [[{task: BringObject, object: water, source: shelf, destination: desk}]]
   say: please take the water from the fridge to the desk
   answer: {change: source, from: shelf, to: fridge}
-- plan: [{task: BringObject, object: chips, source: null, destination: desk}]
+- orders: [[{task: BringObject, object: chips, source: null, destination: desk}]]
   say: get them from the kitchen table
   answer: {change: source, from: null, to: kitchen table}
-- plan: [{task: GuidePerson, person: Alex, source: entrance, destination: desk}]
+- orders: [[{task: GuidePerson, person: Alex, source: entrance, destination: desk}]]
   say: sorry, it is Robin, not Alex
   answer: {change: person, from: Alex, to: Robin}
-- plan: [{task: CountPeople, description: standing, location: hallway}]
+- orders: [[{task: GuidePerson, person: sitting, source: hallway, destination: fridge}]]
+  say: no, the person with the yellow shirt
+  answer: {change: person, from: sitting, to: wearing yellow}
+- orders: [[{task: CountPeople, description: standing, location: hallway}]]
   say: I want to know how many are sitting
   answer: {change: description, from: standing, to: sitting}
-- plan: [{task: GiveInformation, information: what time it is, person: waving, location: hallway}]
+- orders: [[{task: GiveInformation, information: what time it is, person: waving, location: hallway}]]
   say: tell them a joke instead
   answer: {change: information, from: what time it is, to: a joke}
-- plan: [{task: GoTo, location: fridge}, {task: FindPerson, person: null, location: fridge}]
+- orders: [[{task: GoTo, location: fridge}, {task: FindPerson, person: null, location: fridge}]]
   say: go to the garage instead of the fridge
   answer: {change: location, from: fridge, to: garage}
-- plan: [{task: GoTo, location: desk}]
+- orders: [[{task: GoTo, location: desk}]]
   say: wash the dishes
   answer: {change: Unsupported, reason: wash the dishes}
-- plan: [{task: CountObjects, object: drinks, location: shelf}]
+- orders: [[{task: CountObjects, object: drinks, location: shelf}]]
   say: nothing, go on please
   answer: {change: Finish}
+- orders:
+    - [{task: BringObject, object: water, source: shelf, destination: entrance}]
+    - [{task: BringObject, object: chips, source: shelf, destination: entrance}]
+    - [{task: CountPeople, description: standing, location: hallway}]
+  say: leave the chips on the desk instead
+  answer: {order: 2, change: destination, from: entrance, to: desk}
+- orders:
+    - [{task: BringObject, object: water, source: shelf, destination: entrance}]
+    - [{task: BringObject, object: chips, source: shelf, destination: entrance}]
+    - [{task: CountPeople, description: standing, location: hallway}]
+  say: leave it on the desk instead
+  answer: {order: null, change: destination, from: entrance, to: desk}
+- orders:
+    - [{task: GuidePerson, person: Alex, source: hallway, destination: desk}]
+    - [{task: GoTo, location: fridge}]
+    - [{task: BringObject, object: water, source: null, destination: desk}]
+  say: guide Alex to the entrance
+  answer: {order: 1, change: destination, from: desk, to: entrance}

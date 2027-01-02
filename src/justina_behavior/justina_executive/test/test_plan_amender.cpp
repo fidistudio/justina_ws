@@ -24,6 +24,7 @@
 
 #include "justina_executive/plan_amender.hpp"
 
+using justina_executive::amendOrders;
 using justina_executive::amendPlan;
 using justina_executive::parseTaken;
 using justina_executive::Plan;
@@ -235,4 +236,103 @@ TEST_F(Amend, WhatIsLeftKeepsItsNumberInTheOrder)
   EXPECT_EQ(
     write(result.rest), "BringObject destination=desk object=coke; GoTo location=entrance");
   EXPECT_EQ(result.steps, (std::vector<std::size_t>{1, 2}));
+}
+
+/// Three orders: coke to the desk, apple to the desk, and count the people of the hallway.
+class AmendSeveral : public Amend
+{
+protected:
+  AmendSeveral()
+  {
+    m_orders[0].command_id = 1;
+    m_orders[1].command_id = 2;
+    m_orders[2].command_id = 3;
+  }
+
+  [[nodiscard]] static std::string left(const justina_executive::OrdersAmendment & amendment)
+  {
+    Plan plan;
+    for (const auto & pending : amendment.pending) {
+      plan.push_back(pending.task);
+    }
+    return write(plan);
+  }
+
+  Plan m_orders{planOf(
+      {{"BringObject", {{"object", "coke"}, {"destination", "desk"}}},
+        {"BringObject", {{"object", "apple"}, {"destination", "desk"}}},
+        {"CountPeople", {{"location", "hallway"}}}})};
+};
+
+TEST_F(AmendSeveral, OnlyTheOrderThatThePersonSaysChanges)
+{
+  auto patch = change("destination", "desk", "shelf");
+  patch.command_id = 2;
+  const auto result =
+    amendOrders(m_orders, {.done = {}, .lost = {}, .taken = {}}, patch, m_catalog);
+  EXPECT_EQ(
+    left(result), "BringObject destination=desk object=coke; "
+    "BringObject destination=shelf object=apple; CountPeople location=hallway");
+  EXPECT_EQ(write(result.changed.order), "BringObject destination=shelf object=apple");
+}
+
+TEST_F(AmendSeveral, BetweenTwoOrdersThePersonHasToSay)
+{
+  const auto result = amendOrders(
+    m_orders, {.done = {}, .lost = {}, .taken = {}}, change("destination", "desk", "shelf"),
+    m_catalog);
+  EXPECT_TRUE(result.isAmbiguous);
+  EXPECT_TRUE(result.changed.order.empty());
+}
+
+TEST_F(AmendSeveral, TheOnlyOneThatHasTheValueChanges)
+{
+  const auto result = amendOrders(
+    m_orders, {.done = {0}, .lost = {}, .taken = {}},
+    change("object", "apple", "chips"), m_catalog);
+  EXPECT_EQ(
+    left(result), "BringObject destination=desk object=chips; CountPeople location=hallway");
+}
+
+TEST_F(AmendSeveral, AnOrderThatIsOverDoesNotCount)
+{
+  const auto result = amendOrders(
+    m_orders, {.done = {0}, .lost = {}, .taken = {}},
+    change("destination", "desk", "shelf"), m_catalog);
+  EXPECT_EQ(
+    left(result), "BringObject destination=shelf object=apple; CountPeople location=hallway");
+}
+
+TEST_F(AmendSeveral, WhatSheHoldsIsOnlyLeft)
+{
+  const auto result = amendOrders(
+    m_orders, {.done = {}, .lost = {}, .taken = {{0, "coke", "white_table"}}},
+    std::nullopt, m_catalog);
+  EXPECT_EQ(
+    left(result), "PlaceObject destination=desk object=coke; "
+    "BringObject destination=desk object=apple; CountPeople location=hallway");
+  EXPECT_EQ(result.orders, m_orders);
+  EXPECT_TRUE(result.changed.order.empty());
+}
+
+TEST_F(AmendSeveral, WhatSheDoesNotNeedGoesBackFirst)
+{
+  const auto result = amendOrders(
+    m_orders, {.done = {}, .lost = {3},
+      .taken = {{0, "coke", "white_table"}, {1, "apple", "white_table"}}},
+    change("object", "apple", "chips"), m_catalog);
+  EXPECT_EQ(
+    left(result), "PlaceObject destination=white_table object=apple; "
+    "PlaceObject destination=desk object=coke; BringObject destination=desk object=chips");
+  EXPECT_EQ(result.pending.front().index, 3U);
+  EXPECT_EQ(result.orders.back().command_id, 4U);
+}
+
+TEST_F(AmendSeveral, AChangeForNoOrderChangesNothing)
+{
+  const auto result = amendOrders(
+    m_orders, {.done = {}, .lost = {2}, .taken = {}},
+    change("object", "apple", "chips"), m_catalog);
+  EXPECT_TRUE(result.changed.order.empty());
+  EXPECT_EQ(result.orders, m_orders);
 }

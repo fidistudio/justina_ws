@@ -180,6 +180,9 @@ plan.skipped:
 order.failed:
   - "Sorry, I could not do this: {plan}."
 
+order.no_time:
+  - "Sorry, I had no time left for this: {plan}."
+
 orders.done:
   - "I have finished. Thank you."
   - "That is all. Thank you for your help."
@@ -209,6 +212,9 @@ ask.order:
 
 ask.change:
   - "Yes? How can I help you?"
+
+ask.which:
+  - "Which of the orders do you want to change?"
 
 call.wait:
   - "Yes? One moment, please."

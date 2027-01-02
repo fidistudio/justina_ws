@@ -16,7 +16,9 @@
 #define JUSTINA_EXECUTIVE__PLAN_AMENDER_HPP_
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -62,6 +64,29 @@ struct Amendment
 /// stays taken or left.
 [[nodiscard]] Amendment amendPlan(
   const Plan & plan, const Progress & progress,
+  const std::optional<justina_interfaces::msg::ParamPatch> & patch, const TaskCatalog & catalog);
+
+/// How far she got with several orders (addOrder). The Tasks go by their index in all the
+/// orders.
+struct OrdersProgress
+{
+  std::set<std::size_t> done;
+  std::set<std::uint32_t> lost;  ///< The command_id of the orders that she left.
+  std::vector<TakenObject> taken;
+};
+
+struct OrdersAmendment
+{
+  Plan orders;  ///< With the change, and one more order to put back what she does not need.
+  std::vector<PendingTask> pending;  ///< What is left of them; what she holds is only left.
+  Amendment changed;  ///< The order that changed; empty if none did.
+  bool isAmbiguous{false};  ///< Several orders have the old value, and the patch says none.
+};
+
+/// amendPlan for several orders. The change is only for one: the one that the patch says, or
+/// the only one that has the old value. Those that are over count only if no other has it.
+[[nodiscard]] OrdersAmendment amendOrders(
+  const Plan & orders, const OrdersProgress & progress,
   const std::optional<justina_interfaces::msg::ParamPatch> & patch, const TaskCatalog & catalog);
 
 }  // namespace justina_executive

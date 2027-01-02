@@ -14,6 +14,7 @@
 
 """From an order to a plan of catalog Tasks. No ROS node here, only its messages."""
 
+from collections import defaultdict
 from collections.abc import Sequence
 import json
 from pathlib import Path
@@ -53,11 +54,18 @@ class Planner:
 
     def amend(self, said: str, plan: Sequence[PlannedTask], tools: Sequence[Tool],
               vocabulary: Vocabulary) -> Interpret.Result:
-        """Return the only argument of the plan that changes; raise LlmError like plan()."""
+        """
+        Return the only argument of an order that changes; raise LlmError like plan().
+
+        command_id tells the orders of the plan apart.
+        """
         tools_by_name = {tool['name']: tool for tool in tools}
         steps = [_to_step(task, tools_by_name[task.task], vocabulary) for task in plan]
+        orders = defaultdict(list)
+        for task, step in zip(plan, steps):
+            orders[task.command_id].append(step)
         self.last_generation = self._backend.generate(
-            self._prompts.amend_messages(said, steps, vocabulary), amend_schema(steps),
+            self._prompts.amend_messages(said, orders, vocabulary), amend_schema(orders),
             _MAX_TOKENS)
         try:
             answer = json.loads(self.last_generation.text)
@@ -72,9 +80,10 @@ class Planner:
     def _patch(self, answer: dict[str, str | None], plan: Sequence[PlannedTask],
                steps: Sequence[Step], tools: dict[str, Tool],
                vocabulary: Vocabulary) -> Interpret.Result:
-        arg, said = answer['change'], answer['to']
+        arg, said, order = answer['change'], answer['to'], answer.get('order')
         task = next(task for task, step in zip(plan, steps)
-                    if arg in step and step[arg] == answer['from'])
+                    if arg in step and step[arg] == answer['from']
+                    and order in (None, task.command_id))
         kind = tools[task.task]['parameters']['properties'][arg]['kind']
         if not _tells_something(said, kind):
             return Interpret.Result(code=Interpret.Result.PARSE_ERROR)
@@ -86,7 +95,8 @@ class Planner:
             return Interpret.Result(code=Interpret.Result.FINISHED)
         return Interpret.Result(
             code=Interpret.Result.OK, amend_mode=Interpret.Result.AMEND_PATCH,
-            patch=ParamPatch(parameter=arg, old_value=old, new_value=new))
+            patch=ParamPatch(
+                parameter=arg, old_value=old, new_value=new, command_id=order or 0))
 
     def _check(self, steps: Sequence[dict[str, str | None]], tools: dict[str, Tool],
                vocabulary: Vocabulary) -> Interpret.Result:

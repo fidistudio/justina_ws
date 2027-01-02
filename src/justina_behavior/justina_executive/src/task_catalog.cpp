@@ -38,6 +38,7 @@ constexpr std::array<std::string_view, 7> kArgKinds{
   task.description = node["description"].as<std::string>();
   task.narration = node["narration"].as<std::string>();
   task.isEnabled = node["enabled"].as<bool>(true);
+  task.seconds = node["seconds"].as<double>(task.seconds);
   for (const auto & arg : node["args"]) {
     task.args.push_back({
           arg.first.as<std::string>(), arg.second["kind"].as<std::string>(),
@@ -54,6 +55,9 @@ constexpr std::array<std::string_view, 7> kArgKinds{
 
 void check(const TaskSpec & task)
 {
+  if (!(task.seconds >= 0.0)) {
+    throw std::invalid_argument{task.name + ": it cannot take less than no time"};
+  }
   for (const auto & arg : task.args) {
     if (std::ranges::find(kArgKinds, arg.kind) == kArgKinds.end()) {
       throw std::invalid_argument{task.name + "." + arg.name + ": unknown kind " + arg.kind};

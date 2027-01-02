@@ -29,6 +29,14 @@ namespace justina_executive
 
 using Plan = std::vector<justina_interfaces::msg::PlannedTask>;
 
+/// A Task of several orders (addOrder) that she has not finished.
+struct PendingTask
+{
+  justina_interfaces::msg::PlannedTask task;
+  std::size_t index;   ///< Which Task of the orders; taking and leaving an object share it.
+  double metres{0.0};  ///< To do it, leave what it takes, and go back. From schedule.
+};
+
 /// Why a plan cannot be done.
 struct PlanError
 {
@@ -81,8 +89,13 @@ public:
 
   /// The plan for RunPlan of several orders joined with addOrder, which have to compile one
   /// by one. scheduled has their Tasks as she will do them, and orders as somebody said them,
-  /// to tell which one failed: then she leaves only the rest of that order.
-  [[nodiscard]] std::string compileTogether(const Plan & orders, const Plan & scheduled) const;
+  /// to tell which one failed: then she leaves only the rest of that order. The same if there
+  /// is no time left for a Task until {@deadline}, driving at speed (m/s).
+  ///
+  /// It writes in {@step} the index of the Task that runs, in {@done} those that are over,
+  /// "0;2;", and in {@lost} the command_id of the orders that she left.
+  [[nodiscard]] std::string compileTogether(
+    const Plan & orders, const std::vector<PendingTask> & scheduled, double speed) const;
 
   [[nodiscard]] const TaskCatalog & catalog() const noexcept {return m_catalog;}
 

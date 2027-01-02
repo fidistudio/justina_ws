@@ -15,12 +15,14 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <initializer_list>
 #include <map>
 #include <optional>
 #include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "justina_executive/plan_compiler.hpp"
 #include "justina_executive/plan_narrator.hpp"
@@ -29,6 +31,7 @@
 using justina_executive::addOrder;
 using justina_executive::CompiledPlan;
 using justina_executive::narratePlan;
+using justina_executive::PendingTask;
 using justina_executive::Plan;
 using justina_executive::PlanCompiler;
 using justina_executive::PlanError;
@@ -53,6 +56,16 @@ using Args = std::map<std::string, std::string>;
     }
   }
   return plan;
+}
+
+/// The Tasks as they were said.
+[[nodiscard]] std::vector<PendingTask> allOf(const Plan & orders)
+{
+  std::vector<PendingTask> pending;
+  for (const auto & task : orders) {
+    pending.push_back({task, pending.size()});
+  }
+  return pending;
 }
 
 class Plans : public testing::Test
@@ -189,7 +202,7 @@ TEST_F(Plans, AnOrderThatFailsDoesNotStopTheOthers)
   EXPECT_EQ(orders[1].command_id, 1U);
   EXPECT_EQ(orders[2].command_id, 2U);
 
-  const auto xml = m_compiler.compileTogether(orders, orders);
+  const auto xml = m_compiler.compileTogether(orders, allOf(orders), 1.0);
   const auto shelf = xml.find("location=\"shelf\"");
   const auto fridge = xml.find("location=\"fridge\"");
   EXPECT_LT(xml.rfind("_skipIf=\"is_lost_1\"", shelf), shelf);
@@ -206,11 +219,19 @@ TEST_F(Plans, WhatSheTookIsWhatSheLeavesLater)
   const auto scheduled = planOf(
     {{"PickObject", {{"object", "drinks"}}},
       {"PlaceObject", {{"object", "drinks"}, {"destination", "desk"}}}});
-  Plan withIds = scheduled;
-  for (auto & step : withIds) {
-    step.command_id = 1;
+  std::vector<PendingTask> halves{{scheduled[0], 0, 10.0}, {scheduled[1], 0, 5.0}};
+  for (auto & half : halves) {
+    half.task.command_id = 1;
   }
-  const auto xml = m_compiler.compileTogether(orders, withIds);
+  const auto xml = m_compiler.compileTogether(orders, halves, 0.5);
+  // 20 s on the way, and to take it and to leave it.
+  const auto seconds = 20 + m_catalog.find("PickObject")->seconds +
+    m_catalog.find("PlaceObject")->seconds;
+  EXPECT_NE(
+    xml.find("seconds=\"" + std::to_string(std::lround(seconds)) + '"'), std::string::npos);
+  // It is over when she leaves it.
+  EXPECT_EQ(xml.find("@done .. '0;'"), xml.rfind("@done .. '0;'"));
+  EXPECT_GT(xml.find("@done .. '0;'"), xml.find("PlaceObject"));
   EXPECT_NE(xml.find("object_id=\"{taken_1_drinks}\""), std::string::npos);
   EXPECT_NE(
     xml.find("<SubTree ID=\"PlaceObject\" object=\"{taken_1_drinks}\""), std::string::npos);
