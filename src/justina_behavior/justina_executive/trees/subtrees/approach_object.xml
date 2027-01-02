@@ -81,7 +81,11 @@
                   pose="{goal}"/>
       <Parallel success_count="1" failure_count="1">
         <Parallel success_count="-1" failure_count="1">
-          <NavigateTo goal="{goal}"/>
+          <!-- Some centimetres go straight there; Nav2 would turn to the side and back. -->
+          <Fallback>
+            <AdjustBase goal="{goal}"/>
+            <NavigateTo goal="{goal}"/>
+          </Fallback>
           <ForceSuccess>
             <MoveToNamedPose pose="carry"/>
           </ForceSuccess>

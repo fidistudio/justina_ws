@@ -49,6 +49,7 @@ set(srv_files
 )
 
 set(action_files
+  "action/AdjustBase.action"
   "action/AskImage.action"
   "action/DetectObjects.action"
   "action/DetectSound.action"

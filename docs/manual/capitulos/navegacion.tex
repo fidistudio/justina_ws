@@ -191,6 +191,27 @@ sale bien. Si ya tienes un nombre y no una pose, \cod{GoToPlace} lo resuelve y a
   abiertos y mirando al techo.
 \end{cuidado}
 
+\section{Acomodarse unos centímetros}
+
+Nav2 mantiene el frente del robot hacia su camino, así que para corregir 5~cm de lado gira, avanza y vuelve a girar. Para eso
+está \cod{adjust_base}: lleva la base en línea recta, también de lado, a una pose a 30~cm o menos. Es un plugin del
+\cod{behavior_server} de Nav2 (\archivo{src/justina_capabilities/justina_navigation/src/adjust_base.cpp}), así que su velocidad pasa por los mismos filtros.
+
+\begin{lstlisting}[language=XML]
+<Fallback>
+  <AdjustBase goal="{goal}"/>
+  <NavigateTo goal="{goal}"/>
+</Fallback>
+\end{lstlisting}
+
+Si la pose está más lejos, hay algo en el camino o Nav2 tiene una meta, falla sin moverse más y sigue \cod{NavigateTo}. Va a
+10~cm/s porque el láser no ve hacia atrás ni la mitad trasera de los costados. Para probarlo solo, 5~cm a la izquierda:
+
+\begin{lstlisting}[language=consola]
+ros2 action send_goal /adjust_base justina_interfaces/action/AdjustBase \
+  "{target: {header: {frame_id: base_footprint}, pose: {position: {y: 0.05}}}}"
+\end{lstlisting}
+
 \section{Cómo le muevo}
 
 Casi todo está en \archivo{src/justina_capabilities/justina_navigation/config/nav2.yaml}. Después de cambiarlo, compila

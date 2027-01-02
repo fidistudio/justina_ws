@@ -22,6 +22,10 @@
             <input_port name="to" type="std::string">Where it ends; empty if it is the same place</input_port>
             <inout_port name="routes" type="std::vector&lt;justina_executive::Route, std::allocator&lt;justina_executive::Route&gt; &gt;">One for each Task</inout_port>
         </Action>
+        <Action ID="AdjustBase">
+            <input_port name="action_name" type="std::string" default="">Action server name</input_port>
+            <input_port name="goal" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">Pose to reach: x;y;yaw in map</input_port>
+        </Action>
         <Action ID="AmendPlan">
             <input_port name="patch" type="justina_interfaces::msg::ParamPatch_&lt;std::allocator&lt;void&gt; &gt;">From Interpret</input_port>
             <input_port name="plan" type="std::vector&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">The order, from CompilePlan</input_port>

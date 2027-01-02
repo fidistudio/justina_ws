@@ -1,0 +1,5 @@
+<library path="adjust_base_behavior">
+  <class type="justina_navigation::AdjustBase" base_class_type="nav2_core::Behavior">
+    <description>Moves the base some centimetres in any direction, without turning first.</description>
+  </class>
+</library>

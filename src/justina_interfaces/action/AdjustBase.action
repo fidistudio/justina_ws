@@ -1,0 +1,16 @@
+# Move the base up to 30 cm in a straight line, sideways too, without turning to go there first.
+# In base_footprint the target is a displacement; in map, a place.
+geometry_msgs/PoseStamped target
+---
+uint16 NONE=0
+uint16 TOO_FAR=1                     # that is for navigation
+uint16 BLOCKED=2                     # there is something on the way
+uint16 NAVIGATING=3                  # Nav2 has a goal: it goes first
+uint16 TIMEOUT=4                     # something does not let the base move
+uint16 TF_ERROR=5
+
+uint16 error_code
+string error_msg
+builtin_interfaces/Duration total_elapsed_time
+---
+float32 distance_remaining

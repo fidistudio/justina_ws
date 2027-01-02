@@ -310,6 +310,7 @@ TEST_F(Missions, PutDownStepsBackIfTheRobotTouchesSomething)
   m_factory.registerBehaviorTreeFromFile(
     std::filesystem::path{MISSIONS_DIR} / "../subtrees/put_down.xml");
   m_factory.addSubstitutionRule("*PerceivePlacement*", BT::TestNodeConfig{});
+  m_factory.addSubstitutionRule("*AdjustBase*", BT::TestNodeConfig{});
   m_factory.addSubstitutionRule("*NavigateTo*", BT::TestNodeConfig{});
   BT::TestNodeConfig face;
   face.success_script = "is_seen := true";
@@ -340,6 +341,34 @@ TEST_F(Missions, PutDownStepsBackIfTheRobotTouchesSomething)
   EXPECT_EQ(
     steps, (std::vector<std::string>{
     "place", "back", "carry", "place", "back", "carry", "place"}));
+}
+
+TEST_F(Missions, StandInFrontNavigatesOnlyIfAdjustBaseCannot)
+{
+  m_factory.registerBehaviorTreeFromFile(
+    std::filesystem::path{MISSIONS_DIR} / "../subtrees/approach_object.xml");
+  for (const auto * node : {"*FaceObject*", "*MoveToNamedPose*", "*Sleep*", "*Gaze*"}) {
+    BT::TestNodeConfig config;
+    config.async_delay = std::chrono::milliseconds{5};
+    m_factory.addSubstitutionRule(node, config);
+  }
+  int trips = 0;
+  BT::TestNodeConfig navigate;
+  navigate.complete_func = [&trips] {
+      ++trips;
+      return BT::NodeStatus::SUCCESS;
+    };
+  m_factory.addSubstitutionRule("*NavigateTo*", navigate);
+  auto status = BT::NodeStatus::SUCCESS;
+  BT::TestNodeConfig adjust;
+  adjust.complete_func = [&status] {return status;};
+  m_factory.addSubstitutionRule("*AdjustBase*", adjust);
+
+  EXPECT_EQ(m_factory.createTree("StandInFront").tickWhileRunning(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(trips, 0);
+  status = BT::NodeStatus::FAILURE;  // too far
+  EXPECT_EQ(m_factory.createTree("StandInFront").tickWhileRunning(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(trips, 1);
 }
 
 /// FindObject with two places to look, the desk and then the white table, and without

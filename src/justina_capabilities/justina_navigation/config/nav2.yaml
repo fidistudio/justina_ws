@@ -350,7 +350,7 @@ behavior_server:
     local_footprint_topic: local_costmap/published_footprint
     global_footprint_topic: global_costmap/published_footprint
     cycle_frequency: 10.0
-    behavior_plugins: ["spin", "backup", "drive_on_heading", "wait"]
+    behavior_plugins: ["spin", "backup", "drive_on_heading", "wait", "adjust_base"]
     spin:
       plugin: "nav2_behaviors::Spin"
     backup:
@@ -365,6 +365,15 @@ behavior_server:
       minimum_speed: 0.10
     wait:
       plugin: "nav2_behaviors::Wait"
+    adjust_base: # justina_navigation: some centimetres in any direction, for the arm to reach
+      plugin: "justina_navigation::AdjustBase"
+      max_distance: 0.30 # m; the laser does not see behind nor the back half of the sides
+      max_turn: 1.0 # rad; on the way somewhere else she may already have begun to turn
+      # Under the strictest limit of stability_guard, 0.12 m/s, which the behaviors do not obey.
+      max_speed: 0.10 # m/s
+      max_turning_speed: 0.3 # rad/s
+      distance_tolerance: 0.01 # m
+      turn_tolerance: 0.03 # rad
     local_frame: odom
     global_frame: map
     robot_base_frame: base_footprint

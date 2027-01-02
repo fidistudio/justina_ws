@@ -95,7 +95,10 @@
             </Sequence>
           </ForceSuccess>
           <Parallel success_count="1" failure_count="1">
-            <NavigateTo goal="{goal}"/>
+            <Fallback>
+              <AdjustBase goal="{goal}"/>
+              <NavigateTo goal="{goal}"/>
+            </Fallback>
             <SubTree ID="KeepLookingAt" point="{position}"/>
           </Parallel>
           <SubTree ID="LookAndPlace" _autoremap="true"/>

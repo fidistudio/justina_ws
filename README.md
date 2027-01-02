@@ -1166,6 +1166,7 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan`, `AddOrde
 | `HasTime deadline seconds` | succeeds if there are `seconds` left before the `deadline` |
 | `FacePoint robot point distance` | outputs in `pose` where to stand to look at a point from `distance` (m); without it, the robot only turns |
 | `BackUp distance` | takes the base straight back with Nav2; fails if there is something behind |
+| `AdjustBase goal` | moves the base up to 30 cm in a straight line, sideways too, without turning first; fails if the goal is farther, Nav2 has a goal or there is something in the way: then it is for `NavigateTo` |
 | `NavigateTo goal` | calls Nav2's `navigate_to_pose`; `goal` is a pose or `x;y;yaw` in the map |
 
 A mission drives with `<SubTree ID="Navigate" goal="{goal}"/>`
