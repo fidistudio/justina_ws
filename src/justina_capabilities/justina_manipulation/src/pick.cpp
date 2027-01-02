@@ -60,7 +60,7 @@ ManipulationOutcome Pick::run(
   const double torsoToPass = torsoToCarry(posture, surface);
   int tries = 0;
   std::map<std::pair<Side, double>, bool> areFree;
-  for (const Candidate & candidate : listCandidates(object, sides, posture)) {
+  for (const Candidate & candidate : listCandidates(object, sides, posture, torsoToPass)) {
     if (shouldStop()) {
       outcome = makeOutcome(ManipulationOutcome::PREEMPTED, "canceled");
       break;
@@ -112,10 +112,12 @@ ManipulationOutcome Pick::run(
 }
 
 std::vector<Pick::Candidate> Pick::listCandidates(
-  const Box & object, const std::vector<Side> & sides, const RobotPosture & posture) const
+  const Box & object, const std::vector<Side> & sides, const RobotPosture & posture,
+  double torsoToPass) const
 {
   std::vector<Candidate> candidates;
-  for (const double torso : torsoHeights(posture, object.pose.translation().z())) {
+  // The torso is slow, and what it goes down it has to go up again.
+  for (const double torso : heightsNear(torsoToPass)) {
     for (const Side side : sides) {
       Eigen::Vector3d shoulder = posture.shoulders.at(side);
       shoulder.z() += torso - posture.torso;
@@ -234,15 +236,54 @@ ManipulationOutcome Pick::goInFront(const Plan & plan, const ShouldStop & should
            makeOutcome(ManipulationOutcome::PREEMPTED, "canceled") :
            makeOutcome(ManipulationOutcome::GRASP_FAILED, "the gripper does not open");
   }
-  const auto target = targetOf(plan.side, lastPoint(plan.back));
-  auto outcome = plan.route.isDirect ?
-    m_arms.moveDirectly(target, shouldStop) : m_arms.moveTo(target, shouldStop);
-  if (isDone(outcome)) {
-    // Only now down to the object: lower, the hand would touch the edge.
-    outcome = m_motions.moveTorso(plan.torso, shouldStop);
-  }
+  auto outcome = goDown(plan, shouldStop);
   std::ignore = m_scene.allowContact(plan.side, true);
   return outcome;
+}
+
+ManipulationOutcome Pick::goDown(const Plan & plan, const ShouldStop & shouldStop)
+{
+  const auto before = lastPoint(plan.back);
+  if (plan.route.isDirect) {
+    // The hand is already over the table, so the torso need not wait for the arm.
+    const auto edge = m_motions.jointsAt(plan.route.poses.back(), plan.side, plan.torsoAbove);
+    const auto outcome = moveTogether(edge, before, plan.torso, shouldStop);
+    if (outcome.code != ManipulationOutcome::PLAN_FAILED) {
+      return outcome;
+    }
+  }
+  const auto target = targetOf(plan.side, before);
+  const auto outcome = plan.route.isDirect ?
+    m_arms.moveDirectly(target, shouldStop) : m_arms.moveTo(target, shouldStop);
+  return isDone(outcome) ? m_motions.moveTorso(plan.torso, shouldStop) : outcome;
+}
+
+ManipulationOutcome Pick::lift(const Plan & plan, const ShouldStop & shouldStop)
+{
+  const auto lifted = movedBy(plan.grasp.frame, m_config.lift * Eigen::Vector3d::UnitZ());
+  if (const auto line = m_arms.planLine(plan.side, {}, lifted, false)) {
+    auto start = lastPoint(reversed(*line));
+    start[kTorsoJoint] = plan.torso;
+    const auto outcome = moveTogether(start, lastPoint(*line), plan.torsoAbove, shouldStop);
+    if (outcome.code != ManipulationOutcome::PLAN_FAILED) {
+      return outcome;
+    }
+  }
+  // First with the arm, which is fast. If one of them cannot, the other may be enough.
+  const auto outcome = m_motions.moveLine(plan.side, lifted, shouldStop);
+  return outcome.code == ManipulationOutcome::PREEMPTED ?
+         outcome : m_motions.moveTorso(plan.torsoAbove, shouldStop);
+}
+
+ManipulationOutcome Pick::moveTogether(
+  const JointPositions & start, JointPositions end, double torso, const ShouldStop & shouldStop)
+{
+  if (std::abs(torso - start.at(kTorsoJoint)) < kSameHeight) {
+    return makeOutcome(ManipulationOutcome::PLAN_FAILED, "the torso is already there");
+  }
+  end[kTorsoJoint] = torso;
+  return m_arms.moveWithTorso(
+    start, {.group = kUpperBody, .positions = std::move(end)}, shouldStop);
 }
 
 ManipulationOutcome Pick::carry(
@@ -250,13 +291,7 @@ ManipulationOutcome Pick::carry(
 {
   onStep("lift", plan.side);
   std::ignore = m_scene.attach(plan.side, plan.object);
-  // First with the arm, which is fast, and then with the torso, which gives the
-  // arm room to fold. If one of them cannot, the other may be enough.
-  const auto lifted = movedBy(plan.grasp.frame, m_config.lift * Eigen::Vector3d::UnitZ());
-  auto outcome = m_motions.moveLine(plan.side, lifted, shouldStop);
-  if (outcome.code != ManipulationOutcome::PREEMPTED) {
-    outcome = m_motions.moveTorso(plan.torsoAbove, shouldStop);
-  }
+  auto outcome = lift(plan, shouldStop);
   std::ignore = m_scene.allowContact(plan.side, false);
   if (outcome.code == ManipulationOutcome::PREEMPTED) {
     return outcome;

@@ -87,9 +87,27 @@
         <SubTree ID="LookAt" point="{position}" _autoremap="true"/>
         <SubTree ID="LookAt" point="{surface}" _autoremap="true"/>
       </Fallback>
+      <Fallback>
+        <SubTree ID="IsInFront" _autoremap="true"/>
+        <Sequence>
+          <SubTree ID="StandInFront" place="{place}" position="{position}" arm="{arm}"/>
+          <SubTree ID="LookAt" point="{position}" _autoremap="true"/>
+        </Sequence>
+      </Fallback>
       <SubTree ID="PickLooking" object="{detected}" position="{position}" place="{place}"
                arm_used="{arm_used}"/>
       <UpdateObject object="{object_id}" state="held_by_robot" owner="{arm_used}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- From afar it may have looked up to some centimetres away from where it is, and moving the
+       base costs less than going down with the torso. -->
+  <BehaviorTree ID="IsInFront">
+    <Sequence>
+      <FaceObject place="{place}" position="{position}" arm_used="{arm}" distance="0.50"
+                  pose="{goal}"/>
+      <GetRobotPose pose="{here}"/>
+      <IsNear pose="{here}" place="{goal}" distance="0.07"/>
     </Sequence>
   </BehaviorTree>
 

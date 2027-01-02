@@ -167,15 +167,19 @@ puede intentar otra cosa sin deshacer.
 
 \begin{enumerate}
   \item \textbf{Propone agarres.} Lo que mide más de 8~cm de alto se toma de frente; lo demás, desde arriba. Hasta 12~cm de ancho. Prueba varias
-    direcciones, con los dos brazos y con varias alturas del torso.
+    direcciones, con los dos brazos y con varias alturas del torso, primero las más altas: cada 5~cm que baja cuestan 2~s de ida y 2~s de vuelta.
   \item \textbf{Revisa cada uno, de principio a fin}, preguntándole a MoveIt: la ruta, la línea recta final y la bajada del torso. Se queda con el primero que tenga todo libre.
-  \item \textbf{Va.} Primero el torso arriba, con el brazo doblado; luego la ruta; abre la pinza; y sólo enfrente del objeto baja el torso.
+  \item \textbf{Va.} Primero el torso arriba, con el brazo doblado; luego la ruta; abre la pinza; y ya sobre la mesa, baja el torso mientras el brazo se
+    pone enfrente del objeto. Si algo estorba, primero va el brazo y luego el torso.
   \item \textbf{Avanza} 7~cm en línea recta y cierra.
   \item \textbf{Comprueba.} Si los dedos cerraron por completo, no hay nada. Lo vuelve a comprobar al levantar.
-  \item \textbf{Levanta} 5~cm con el brazo y después con el torso, hasta que el objeto libre la orilla.
+  \item \textbf{Levanta} 5~cm con el brazo mientras sube el torso, hasta que el objeto libre la orilla.
   \item \textbf{Regresa} por \cod{over_edge} y \cod{carry}, enfrente de la mesa y revisando choques. La base no se mueve hasta que el brazo está doblado, porque Nav2 no
     sabe dónde está la mano. Sólo si no hay forma de doblarlo ahí, \cod{PickLooking} hace retroceder la base 40~cm en línea recta.
 \end{enumerate}
+
+Para que el torso casi no baje, el robot pide quedar a 50~cm del objeto (\cod{distance} de \cod{FaceObject}, en \cod{approach_object.xml}). En Gazebo se queda entre 57 y 61~cm. Si al llegar quedó a más de
+7~cm de ahí, se acomoda antes de tomarlo.
 
 \cod{Place} es lo mismo al revés: contra el cuerpo, sobre la orilla, encima del lugar, y \emph{baja sólo el torso}, para que el objeto descienda derecho. Si al torso le sobran 7~cm o más, los
 baja mientras el brazo entra: en una repisa, la mano pegaría con la de arriba. Entra 5~cm arriba del lugar (\cod{lift_m}). Abre a 5~mm
@@ -398,7 +402,7 @@ siempre es lento, y cuando los brazos lo siguen, él pone el paso.
 \textbf{Parámetro} & \textbf{Hoy} & \textbf{Qué cambia} \\
 \midrule
 \cod{approach_m} & 7 cm & La línea recta final \\
-\cod{lift_m} & 5 cm & Cuánto lo levanta el brazo, antes del torso, y qué tan arriba del lugar entra al dejarlo \\
+\cod{lift_m} & 5 cm & Cuánto lo levanta el brazo, mientras sube el torso, y qué tan arriba del lugar entra al dejarlo \\
 \cod{drop_m} & 5 mm & Desde qué altura suelta \\
 \cod{grasp_tries} & 3 & Cuántos agarres intenta si al moverse algo estorba \\
 \cod{max_width_m} & 12 cm & Lo más ancho que intenta \\

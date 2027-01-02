@@ -152,15 +152,14 @@ protected:
     }
   }
 
-  /// Both arms with the hand in front of an object, close to over_edge.
-  static void setInFront(std::vector<std::string> & names, std::vector<double> & positions)
+  /// An arm with the hand in front of an object, close to over_edge.
+  static void setInFront(
+    const std::string & arm, std::vector<std::string> & names, std::vector<double> & positions)
   {
     constexpr std::array kJoints{kInFront, 0.0, 0.0, 1.55, 0.0, 0.0};
-    for (const std::string arm : {"arm_left_", "arm_right_"}) {
-      for (std::size_t i = 0; i < kJoints.size(); ++i) {
-        names.push_back(arm + std::to_string(i + 1) + "_joint");
-        positions.push_back(kJoints[i]);
-      }
+    for (std::size_t i = 0; i < kJoints.size(); ++i) {
+      names.push_back(arm + "_" + std::to_string(i + 1) + "_joint");
+      positions.push_back(kJoints[i]);
     }
   }
 
@@ -178,18 +177,24 @@ protected:
     answer<moveit_msgs::srv::GetPositionIK>(
       "compute_ik", [this](auto & response) {
         auto & joints = response.solution.joint_state;
-        setInFront(joints.name, joints.position);
+        for (const std::string arm : {"arm_left", "arm_right"}) {
+          setInFront(arm, joints.name, joints.position);
+        }
         response.error_code.val =
         m_isInReach ? MoveItErrorCodes::SUCCESS : MoveItErrorCodes::NO_IK_SOLUTION;
       });
     answer<moveit_msgs::srv::GetPositionFK>(
       "compute_fk", [](auto & response) {response.pose_stamped.resize(1);});
-    answer<moveit_msgs::srv::GetCartesianPath>(
-      "compute_cartesian_path", [](auto & response) {
-        auto & trajectory = response.solution.joint_trajectory;
-        setInFront(trajectory.joint_names, trajectory.points.emplace_back().positions);
-        response.fraction = 1.0;
-      });
+    using GetCartesianPath = moveit_msgs::srv::GetCartesianPath;
+    m_services.push_back(
+      m_robot->create_service<GetCartesianPath>(
+        "compute_cartesian_path", [](
+          const GetCartesianPath::Request::SharedPtr request,
+          GetCartesianPath::Response::SharedPtr response) {
+          auto & line = response->solution.joint_trajectory;
+          setInFront(request->group_name, line.joint_names, line.points.emplace_back().positions);
+          response->fraction = 1.0;
+        }));
     answer<moveit_msgs::srv::GetPlanningScene>("get_planning_scene", [](auto &) {});
     answer<moveit_msgs::srv::ApplyPlanningScene>(
       "apply_planning_scene", [](auto & response) {response.success = true;});
@@ -401,9 +406,9 @@ TEST_F(PickTest, GoesAndComesBackByTheRouteOfTheParameters)
   ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
 
   const std::scoped_lock lock{m_mutex};
-  // carry, raised, over_edge and in front of the object, and back with it.
-  EXPECT_THAT(m_shoulders, ElementsAre(-1.1, -0.4, 0.04, kInFront, 0.04, -0.4, -1.1));
-  EXPECT_THAT(m_speeds, ElementsAre(1.0, 1.0, 1.0, 1.0, 0.25, 0.25, 0.25));
+  // carry, raised and over_edge, and back with the object.
+  EXPECT_THAT(m_shoulders, ElementsAre(-1.1, -0.4, 0.04, 0.04, -0.4, -1.1));
+  EXPECT_THAT(m_speeds, ElementsAre(1.0, 1.0, 1.0, 0.25, 0.25, 0.25));
 }
 
 TEST_F(PickTest, TriesAnotherGraspWhenTheWayIsBlocked)
@@ -546,10 +551,25 @@ TEST_F(PickTest, EndsWithTheObjectAgainstTheBody)
 {
   ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
 
-  // Up, to pass over the edge, down to the object, and up again to bring it back.
-  EXPECT_EQ(m_torsoMotions, 3);
+  // Up, to pass over the edge. Down to the object and up again it goes with the arm.
+  EXPECT_EQ(m_torsoMotions, 1);
   const std::scoped_lock lock{m_mutex};
   EXPECT_EQ(m_shoulders.back(), -1.1);  // carry
+}
+
+TEST_F(PickTest, MovesTheTorsoApartFromTheArmIfTogetherTheyTouchSomething)
+{
+  m_isWayFree = false;
+
+  ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
+
+  EXPECT_EQ(m_torsoMotions, 3);
+}
+
+TEST(HeightsNear, GoesDownNoMoreThanItHasTo)
+{
+  EXPECT_THAT(
+    justina_manipulation::heightsNear(0.3), ElementsAre(0.3, 0.25, 0.2, 0.15, 0.1, 0.05, 0.0));
 }
 
 TEST_F(PickTest, KeepsTheObjectWhenThereIsNoWayToThePlace)
