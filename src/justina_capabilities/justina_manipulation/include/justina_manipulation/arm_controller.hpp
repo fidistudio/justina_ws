@@ -30,6 +30,7 @@
 #include "moveit_msgs/msg/move_it_error_codes.hpp"
 #include "moveit_msgs/msg/robot_trajectory.hpp"
 #include "moveit_msgs/srv/get_cartesian_path.hpp"
+#include "moveit_msgs/srv/get_position_fk.hpp"
 #include "moveit_msgs/srv/get_position_ik.hpp"
 #include "moveit_msgs/srv/get_state_validity.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
@@ -97,7 +98,8 @@ public:
   /// The search begins at `seed`; the joints that it does not have are where
   /// they are now.
   [[nodiscard]] std::optional<JointPositions> solveIk(
-    Side side, const Eigen::Isometry3d & pose, const JointPositions & seed);
+    Side side, const Eigen::Isometry3d & pose, const JointPositions & seed,
+    bool avoidCollisions = true);
 
   /// A straight motion of an arm that begins with the robot at `start` (joints
   /// that it does not name are where they are now), or std::nullopt if the arm
@@ -106,6 +108,15 @@ public:
     Side side, const JointPositions & start, const Eigen::Isometry3d & end,
     bool avoidCollisions);
 
+  /// Where the hand is with those joints, or std::nullopt if MoveIt does not answer.
+  [[nodiscard]] std::optional<Eigen::Isometry3d> handAt(Side side, const JointPositions & joints);
+
+  /// The torso from `start` to another height and meanwhile an arm, with the hand in a
+  /// straight line to `end`: joint by joint it goes some cm up and down. std::nullopt if the
+  /// arm cannot do it or something is in the way. The torso has to move.
+  [[nodiscard]] std::optional<moveit_msgs::msg::RobotTrajectory> planLineWithTorso(
+    Side side, const JointPositions & start, const Eigen::Isometry3d & end, double torso);
+
   /// Moves along a planned trajectory.
   [[nodiscard]] justina_interfaces::msg::ManipulationOutcome execute(
     const moveit_msgs::msg::RobotTrajectory & trajectory, const ShouldStop & shouldStop);
@@ -113,6 +124,7 @@ public:
 private:
   using MoveGroup = moveit_msgs::action::MoveGroup;
   using ExecuteTrajectory = moveit_msgs::action::ExecuteTrajectory;
+  using GetPositionFK = moveit_msgs::srv::GetPositionFK;
   using GetPositionIK = moveit_msgs::srv::GetPositionIK;
   using GetCartesianPath = moveit_msgs::srv::GetCartesianPath;
   using GetStateValidity = moveit_msgs::srv::GetStateValidity;
@@ -121,6 +133,10 @@ private:
   [[nodiscard]] MoveGroup::Goal makeDirectGoal(const JointTarget & target, double speed) const;
   [[nodiscard]] justina_interfaces::msg::ManipulationOutcome move(
     const MoveGroup::Goal & goal, const ShouldStop & shouldStop);
+  /// The same as solveIk, next to `seed`, which has every joint of the arm. It may touch
+  /// something.
+  [[nodiscard]] std::optional<JointPositions> solveIkNear(
+    Side side, const Eigen::Isometry3d & pose, const JointPositions & seed);
   /// What would touch with those joints there, or std::nullopt if nothing does.
   [[nodiscard]] std::optional<std::string> findContact(const JointTarget & target);
   /// The first one along a trajectory.
@@ -133,6 +149,7 @@ private:
   rclcpp::CallbackGroup::SharedPtr m_callbackGroup;
   rclcpp_action::Client<MoveGroup>::SharedPtr m_moveGroup;
   rclcpp_action::Client<ExecuteTrajectory>::SharedPtr m_execute;
+  rclcpp::Client<GetPositionFK>::SharedPtr m_fk;
   rclcpp::Client<GetPositionIK>::SharedPtr m_ik;
   rclcpp::Client<GetCartesianPath>::SharedPtr m_linePlanner;
   rclcpp::Client<GetStateValidity>::SharedPtr m_validity;
