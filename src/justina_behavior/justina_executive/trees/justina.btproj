@@ -27,7 +27,6 @@
             <input_port name="lost" type="std::string" default="{@lost}">The orders that she left</input_port>
             <input_port name="orders" type="std::vector&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">From AddOrder</input_port>
             <input_port name="patch" type="justina_interfaces::msg::ParamPatch_&lt;std::allocator&lt;void&gt; &gt;">From Interpret</input_port>
-            <input_port name="step" type="int" default="{@step}">The Task that was running</input_port>
             <input_port name="taken" type="std::string" default="{@taken}">What she took, from TakeObject</input_port>
             <output_port name="amended" type="std::vector&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt;, std::allocator&lt;justina_interfaces::msg::PlannedTask_&lt;std::allocator&lt;void&gt; &gt; &gt; &gt;">The orders with the change</output_port>
             <output_port name="checks" type="std::string">For RunPlan, before asking if the plan is right</output_port>

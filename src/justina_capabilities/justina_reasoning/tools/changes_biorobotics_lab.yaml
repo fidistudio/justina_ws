@@ -2,7 +2,8 @@
 # the arena biorobotics_lab. As with the orders, none of them is an example of the prompt.
 #
 # doing is what Justina is doing, with the ids of the knowledge base, and change what the
-# person wants: {argument: new value}; or unknown, unsupported or finished.
+# person wants: {argument: new value}, and with several orders, order is the one that changes
+# (without it, the person does not tell which); or unknown, unsupported or finished.
 
 # The object
 - doing: [{task: BringObject, object: coke, destination: desk}]
@@ -102,4 +103,74 @@
   finished: true
 - doing: [{task: GoTo, location: fridge}]
   say: "nothing, thank you"
+  finished: true
+
+# With three orders
+- doing: &fruit
+    - {order: 1, task: BringObject, object: coke, source: white_table, destination: dining_table}
+    - {order: 2, task: BringObject, object: apple, source: white_table, destination: dining_table}
+    - {order: 3, task: GoTo, location: hallway}
+  say: take the apple to the desk instead
+  order: 2
+  change: {destination: desk}
+- doing: *fruit
+  say: take the apple to the desk
+  order: 2
+  change: {destination: desk}
+- doing: *fruit
+  say: take the coke to the desk instead
+  order: 1
+  change: {destination: desk}
+- doing: *fruit
+  say: put the apple on the shelf
+  order: 2
+  change: {destination: shelf}
+- doing: *fruit
+  say: take it to the desk instead
+  change: {destination: desk}
+- doing: *fruit
+  say: take it to the desk instead. the apple
+  order: 2
+  change: {destination: desk}
+- doing: *fruit
+  say: take it to the desk instead. the first one
+  order: 1
+  change: {destination: desk}
+- doing: *fruit
+  say: bring the chips instead of the apple
+  order: 2
+  change: {object: chips}
+- doing: *fruit
+  say: the apple is in the fridge
+  order: 2
+  change: {source: fridge}
+- doing: *fruit
+  say: go to the office instead
+  order: 3
+  change: {location: office}
+- doing: &guide
+    - {order: 1, task: GuidePerson, person: Alex, source: hallway, destination: desk}
+    - {order: 2, task: CountPeople, description: standing, location: hallway}
+    - {order: 3, task: BringObject, object: chips, destination: desk}
+  say: guide Alex to the entrance instead
+  order: 1
+  change: {destination: entrance}
+- doing: *guide
+  say: take the chips to the white table
+  order: 3
+  change: {destination: white_table}
+- doing: *guide
+  say: count how many are sitting
+  order: 2
+  change: {description: sitting}
+- doing: *guide
+  say: guide Jane instead
+  order: 1
+  change: {person: Jane}
+- doing: *guide
+  say: bring the coke instead of the chips
+  order: 3
+  change: {object: coke}
+- doing: *fruit
+  say: nothing, go on
   finished: true

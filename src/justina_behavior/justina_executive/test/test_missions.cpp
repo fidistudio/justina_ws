@@ -1128,7 +1128,11 @@ protected:
         BT::OutputPort<std::uint8_t>("code"), BT::OutputPort<std::string>("explanation")},
       [this](BT::TreeNode & self) {
         EXPECT_EQ(self.getInput<justina_executive::Plan>("current_plan").value(), m_plan);
-        self.setOutput("patch", m_patch);
+        auto patch = m_patch;
+        if (self.getInput<std::string>("text").value() == "another thing another thing") {
+          patch.command_id = m_secondAnswer;  // the question and what she asked after it
+        }
+        self.setOutput("patch", patch);
         self.setOutput("code", m_code);
         return m_code == 0 ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
       });
@@ -1175,7 +1179,7 @@ protected:
     hear.complete_func = [this] {
         return m_silences-- > 0 ? BT::NodeStatus::FAILURE : BT::NodeStatus::SUCCESS;
       };
-    hear.success_script = "said := 'another thing'";
+    hear.success_script = "heard := 'another thing'";
     m_factory.addSubstitutionRule("*HearOrder*", hear);
   }
 
@@ -1197,6 +1201,7 @@ protected:
   bool m_canLeave{true};
   std::uint8_t m_code{0};
   Patch m_patch;
+  std::uint32_t m_secondAnswer{0};  // the order that changes, if she has to ask which one
   justina_executive::Plan m_plan{1};
   std::vector<std::string> m_left;  // what she left and where, in order
 };
@@ -1662,12 +1667,30 @@ TEST_F(DoTogether, NobodyCalls)
   EXPECT_EQ(reports(), "");
 }
 
-TEST_F(DoTogether, TheChangeIsOnlyForTheOrderThatIsRunning)
+TEST_F(DoTogether, TheChangeIsOnlyForTheOrderThatThePersonSays)
+{
+  change("destination", "desk", "shelf");
+  m_patch.command_id = 2;
+  m_calls = {std::chrono::milliseconds{100}};
+  EXPECT_EQ(runTogether(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_left, (Steps{"coke on desk", "apple on shelf"}));
+}
+
+TEST_F(DoTogether, SheAsksWhichOrderChanges)
+{
+  change("destination", "desk", "shelf");
+  m_secondAnswer = 2;
+  m_calls = {std::chrono::milliseconds{100}};
+  EXPECT_EQ(runTogether(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(m_left, (Steps{"coke on desk", "apple on shelf"}));
+}
+
+TEST_F(DoTogether, WithoutKnowingWhichOneNothingChanges)
 {
   change("destination", "desk", "shelf");
   m_calls = {std::chrono::milliseconds{100}};
   EXPECT_EQ(runTogether(), BT::NodeStatus::SUCCESS);
-  EXPECT_EQ(m_left, (Steps{"coke on shelf", "apple on desk"}));
+  EXPECT_EQ(m_left, (Steps{"coke on desk", "apple on desk"}));
 }
 
 TEST_F(DoTogether, AFalseAlarmWithTheObjectInTheHand)

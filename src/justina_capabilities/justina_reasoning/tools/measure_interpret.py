@@ -96,7 +96,8 @@ def measure(backend, orders, tools, vocabulary, min_similarity) -> None:
 
 def describe(result: Interpret.Result, texts: set[str]) -> str:
     if result.patch.parameter:
-        return describe_patch(result.patch.parameter, result.patch.new_value, texts)
+        return describe_patch(
+            result.patch.parameter, result.patch.new_value, texts, result.patch.command_id)
     if result.code == Interpret.Result.OK:
         return '; '.join(' '.join([task.task, *(f'{arg.key}={arg.value}' for arg in task.args
                                                 if arg.key not in texts)])
@@ -106,14 +107,15 @@ def describe(result: Interpret.Result, texts: set[str]) -> str:
     return _CODES[result.code]
 
 
-def describe_patch(arg: str, value: str, texts: set[str]) -> str:
-    return f'change {arg}' if arg in texts else f'change {arg}={value}'
+def describe_patch(arg: str, value: str, texts: set[str], order: int) -> str:
+    change = f'change {arg}' if arg in texts else f'change {arg}={value}'
+    return f'{change} of order {order}' if order else change
 
 
 def describe_expected(order: dict, texts: set[str]) -> str:
     if 'change' in order:
         (arg, value), = order['change'].items()
-        return describe_patch(arg, value, texts)
+        return describe_patch(arg, value, texts, order.get('order', 0))
     if 'plan' in order:
         return '; '.join(' '.join([step['task'], *(f'{arg}={value}' for arg, value in step.items()
                                                    if arg != 'task')])
@@ -123,9 +125,10 @@ def describe_expected(order: dict, texts: set[str]) -> str:
     return 'finished' if 'finished' in order else 'unsupported'
 
 
-def to_plan(steps: list[dict[str, str]]) -> list[PlannedTask]:
-    return [PlannedTask(task=step['task'], args=[
-        KeyValue(key=arg, value=value) for arg, value in step.items() if arg != 'task'])
+def to_plan(steps: list[dict[str, str | int]]) -> list[PlannedTask]:
+    return [PlannedTask(task=step['task'], command_id=step.get('order', 0), args=[
+        KeyValue(key=arg, value=value) for arg, value in step.items()
+        if arg not in ('task', 'order')])
         for step in steps]
 
 

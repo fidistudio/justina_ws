@@ -77,7 +77,7 @@ private:
 
 /// AmendPlan for several orders: pending is what is left of them, for ScheduleOrders, with the
 /// change or without it. amended is all of them, and checks and summary are only for the one
-/// that changed.
+/// that changed. It fails with code 6 if the change may be for several orders.
 class AmendOrders : public BT::SyncActionNode
 {
 public:

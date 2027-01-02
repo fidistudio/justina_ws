@@ -458,8 +458,9 @@ La llamada y las preguntas son las mismas de \cod{gpsr}. Cambia lo que pasa desp
 \archivo{src/justina_behavior/justina_executive/trees/subtrees/do_together.xml}:
 
 \begin{enumerate}
-  \item \textbf{A qué orden le toca.} \cod{AmendOrders} cambia sólo una. Si la que está haciendo tiene el dato que cambia,
-    es esa. Si no, la siguiente que lo tenga.
+  \item \textbf{A qué orden le toca.} Interpret ve las órdenes numeradas y dice cuál cambia: «take the apple to the desk
+    instead» es la de la manzana. Si el cambio le queda a dos, como «take it to the desk», Justina pregunta cuál y junta la
+    respuesta con lo que ya oyó. \cod{AmendOrders} cambia sólo esa.
   \item \textbf{Qué le falta.} \cod{@done} dice qué Tasks terminó, \cod{@taken} qué tomó y \cod{@lost} qué órdenes dejó. Lo
     que trae en la mano ya sólo hay que dejarlo. Lo que nadie quiere ya, lo regresa a su lugar.
   \item \textbf{Por dónde sigue.} \cod{PlanTheWay} busca otra vez el camino más corto, ahora desde donde está. Si ya va

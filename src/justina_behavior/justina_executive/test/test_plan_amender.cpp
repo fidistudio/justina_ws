@@ -264,30 +264,40 @@ protected:
         {"CountPeople", {{"location", "hallway"}}}})};
 };
 
-TEST_F(AmendSeveral, OnlyTheOrderThatIsRunningChanges)
+TEST_F(AmendSeveral, OnlyTheOrderThatThePersonSaysChanges)
 {
-  const auto result = amendOrders(
-    m_orders, {.step = 1, .done = {}, .lost = {}, .taken = {}},
-    change("destination", "desk", "shelf"), m_catalog);
+  auto patch = change("destination", "desk", "shelf");
+  patch.command_id = 2;
+  const auto result =
+    amendOrders(m_orders, {.done = {}, .lost = {}, .taken = {}}, patch, m_catalog);
   EXPECT_EQ(
     left(result), "BringObject destination=desk object=coke; "
     "BringObject destination=shelf object=apple; CountPeople location=hallway");
   EXPECT_EQ(write(result.changed.order), "BringObject destination=shelf object=apple");
 }
 
-TEST_F(AmendSeveral, TheOneThatHasTheValueChangesEvenIfAnotherRuns)
+TEST_F(AmendSeveral, BetweenTwoOrdersThePersonHasToSay)
 {
   const auto result = amendOrders(
-    m_orders, {.step = 2, .done = {0}, .lost = {}, .taken = {}},
+    m_orders, {.done = {}, .lost = {}, .taken = {}}, change("destination", "desk", "shelf"),
+    m_catalog);
+  EXPECT_TRUE(result.isAmbiguous);
+  EXPECT_TRUE(result.changed.order.empty());
+}
+
+TEST_F(AmendSeveral, TheOnlyOneThatHasTheValueChanges)
+{
+  const auto result = amendOrders(
+    m_orders, {.done = {0}, .lost = {}, .taken = {}},
     change("object", "apple", "chips"), m_catalog);
   EXPECT_EQ(
     left(result), "BringObject destination=desk object=chips; CountPeople location=hallway");
 }
 
-TEST_F(AmendSeveral, BetweenTwoOrdersItIsTheOneThatIsNotOver)
+TEST_F(AmendSeveral, AnOrderThatIsOverDoesNotCount)
 {
   const auto result = amendOrders(
-    m_orders, {.step = 2, .done = {0}, .lost = {}, .taken = {}},
+    m_orders, {.done = {0}, .lost = {}, .taken = {}},
     change("destination", "desk", "shelf"), m_catalog);
   EXPECT_EQ(
     left(result), "BringObject destination=shelf object=apple; CountPeople location=hallway");
@@ -296,7 +306,7 @@ TEST_F(AmendSeveral, BetweenTwoOrdersItIsTheOneThatIsNotOver)
 TEST_F(AmendSeveral, WhatSheHoldsIsOnlyLeft)
 {
   const auto result = amendOrders(
-    m_orders, {.step = 2, .done = {}, .lost = {}, .taken = {{0, "coke", "white_table"}}},
+    m_orders, {.done = {}, .lost = {}, .taken = {{0, "coke", "white_table"}}},
     std::nullopt, m_catalog);
   EXPECT_EQ(
     left(result), "PlaceObject destination=desk object=coke; "
@@ -308,7 +318,7 @@ TEST_F(AmendSeveral, WhatSheHoldsIsOnlyLeft)
 TEST_F(AmendSeveral, WhatSheDoesNotNeedGoesBackFirst)
 {
   const auto result = amendOrders(
-    m_orders, {.step = 1, .done = {}, .lost = {3},
+    m_orders, {.done = {}, .lost = {3},
       .taken = {{0, "coke", "white_table"}, {1, "apple", "white_table"}}},
     change("object", "apple", "chips"), m_catalog);
   EXPECT_EQ(
@@ -321,7 +331,7 @@ TEST_F(AmendSeveral, WhatSheDoesNotNeedGoesBackFirst)
 TEST_F(AmendSeveral, AChangeForNoOrderChangesNothing)
 {
   const auto result = amendOrders(
-    m_orders, {.step = 0, .done = {}, .lost = {2}, .taken = {}},
+    m_orders, {.done = {}, .lost = {2}, .taken = {}},
     change("object", "apple", "chips"), m_catalog);
   EXPECT_TRUE(result.changed.order.empty());
   EXPECT_EQ(result.orders, m_orders);

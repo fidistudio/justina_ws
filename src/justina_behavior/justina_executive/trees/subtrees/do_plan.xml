@@ -122,12 +122,14 @@
   <!-- As AskForPlan, but silence, or that nothing changes, ends it: then it fails. -->
   <BehaviorTree ID="AskForChange">
     <Sequence>
+      <Script code="question := 'ask.change'; before := ''"/>
       <RetryUntilSuccessful num_attempts="3">
         <Fallback>
           <Sequence>
             <Script code="code := 3; explanation := ''"/>
-            <SubTree ID="HearOrder" question="ask.change" tries="1" order="{said}"
+            <SubTree ID="HearOrder" question="{question}" tries="1" order="{heard}"
                      _onFailure="code := 5"/>
+            <Script code="said := before .. heard; question := 'ask.change'; before := ''"/>
             <Interpret mode="amend" text="{said}" current_plan="{plan}" patch="{patch}"
                        code="{code}" explanation="{explanation}"/>
             <AmendOrders _skipIf="!@is_together" orders="{plan}" patch="{patch}"
@@ -141,7 +143,11 @@
             <SubTree ID="ConfirmPlan" summary="{summary}"/>
           </Sequence>
           <ScriptCondition code="code == 5"/>
-          <ForceFailure>
+          <!-- Two orders have what changes: the answer goes after what the person said. -->
+          <ForceFailure _skipIf="code != 6">
+            <Script code="question := 'ask.which'; before := said .. ' '"/>
+          </ForceFailure>
+          <ForceFailure _skipIf="code == 6">
             <SubTree ID="ExplainFailure" code="{code}" explanation="{explanation}"/>
           </ForceFailure>
         </Fallback>

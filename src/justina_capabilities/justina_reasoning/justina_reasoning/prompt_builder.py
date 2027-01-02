@@ -14,6 +14,7 @@
 
 """Prompts of the language model, from the files of prompts/. No ROS here."""
 
+from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 import json
 from pathlib import Path
@@ -35,6 +36,8 @@ _MAX_NAME_CHARS = 60
 Tool = Mapping[str, Any]
 # One Task of a plan as the model writes it: 'task' and its arguments, None if not said.
 Step = Mapping[str, str | None]
+# What she is doing, by the number of each order.
+Orders = Mapping[int, Sequence[Step]]
 
 
 class PromptBuilder:
@@ -62,14 +65,15 @@ class PromptBuilder:
         messages.append(_message('user', order))
         return messages
 
-    def amend_messages(self, said: str, plan: Sequence[Step],
+    def amend_messages(self, said: str, orders: Orders,
                        vocabulary: Vocabulary) -> list[Message]:
-        """Return the conversation whose next answer is what to change of the plan."""
+        """Return the conversation whose next answer is what to change of the orders."""
         messages = [_message('system', self._amend_system.format(**_known_names(vocabulary)))]
         for example in self._amend_examples:
-            messages.append(_message('user', _interruption(example['plan'], example['say'])))
+            messages.append(_message('user', _interruption(
+                dict(enumerate(example['orders'], 1)), example['say'])))
             messages.append(_message('assistant', json.dumps(example['answer'])))
-        messages.append(_message('user', _interruption(plan, said)))
+        messages.append(_message('user', _interruption(orders, said)))
         return messages
 
     def _examples(self, tools: Sequence[Tool]) -> Iterable[tuple[str, list[dict[str, Any]]]]:
@@ -106,17 +110,29 @@ def plan_schema(tools: Sequence[Tool]) -> dict[str, Any]:
                              'items': {'anyOf': tasks}}})
 
 
-def amend_schema(plan: Sequence[Step]) -> dict[str, Any]:
+def amend_schema(orders: Orders) -> dict[str, Any]:
     """
-    Return the JSON Schema of a change: one argument of the plan and its new value.
+    Return the JSON Schema of a change: one argument of an order and its new value.
 
-    The model chooses among what the plan has, so it cannot change anything else. The new
-    value is free text, for the same reason as in plan_schema().
+    The model chooses among what the orders have, so it cannot change anything else. The new
+    value is free text, for the same reason as in plan_schema(). With several orders it says
+    first which one, or null if two have the same value and the person did not say which.
     """
     name = {'type': 'string', 'maxLength': _MAX_NAME_CHARS}
-    arguments = {(arg, value) for step in plan for arg, value in step.items() if arg != 'task'}
-    changes = [_object({'change': {'const': arg}, 'from': {'const': value}, 'to': name})
-               for arg, value in sorted(arguments, key=str)]
+    owners = defaultdict(set)  # the orders that have each argument with its value
+    for number, steps in orders.items():
+        for step in steps:
+            for arg, value in step.items():
+                if arg != 'task':
+                    owners[arg, value].add(number)
+    changes = []
+    for (arg, value), numbers in sorted(owners.items(), key=str):
+        change = {'change': {'const': arg}, 'from': {'const': value}, 'to': name}
+        if len(orders) == 1:
+            changes.append(_object(change))
+            continue
+        which = [*sorted(numbers), *([None] if len(numbers) > 1 else [])]
+        changes.append(_object({'order': {'enum': which}, **change}))
     return {'anyOf': [
         *changes,
         _object({'change': {'const': UNSUPPORTED}, 'reason': name}),
@@ -150,8 +166,12 @@ def _step(tool: Tool, args: Mapping[str, str]) -> dict[str, str | None]:
             **{arg: args.get(arg) for arg in tool['parameters']['properties']}}
 
 
-def _interruption(plan: Sequence[Step], said: str) -> str:
-    return f'Order: {json.dumps(plan)}\nPerson: {said}'
+def _interruption(orders: Orders, said: str) -> str:
+    if len(orders) == 1:
+        (steps,) = orders.values()
+        return f'Order: {json.dumps(steps)}\nPerson: {said}'
+    doing = '\n'.join(f'Order {number}: {json.dumps(steps)}' for number, steps in orders.items())
+    return f'{doing}\nPerson: {said}'
 
 
 def _known_names(vocabulary: Vocabulary) -> dict[str, str]:

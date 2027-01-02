@@ -44,6 +44,9 @@ namespace
 
 using InterpretResult = justina_interfaces::action::Interpret::Result;
 
+/// The code of AmendOrders when the change may be for several orders. Interpret has none.
+constexpr std::uint8_t kWhichOrder{6};
+
 constexpr const char * kNothingToDo{
   "<root BTCPP_format=\"4\"><BehaviorTree ID=\"Plan\"><AlwaysSuccess/></BehaviorTree></root>"};
 
@@ -195,7 +198,6 @@ BT::PortsList AmendOrders::providedPorts()
     {
       BT::InputPort<Plan>("orders", "From AddOrder"),
       BT::InputPort<justina_interfaces::msg::ParamPatch>("patch", "From Interpret"),
-      BT::InputPort<int>("step", "{@step}", "The Task that was running"),
       BT::InputPort<std::string>("done", "{@done}", "The Tasks that are over"),
       BT::InputPort<std::string>("lost", "{@lost}", "The orders that she left"),
       BT::InputPort<std::string>("taken", "{@taken}", "What she took, from TakeObject"),
@@ -208,21 +210,24 @@ BT::PortsList AmendOrders::providedPorts()
 BT::NodeStatus AmendOrders::tick()
 {
   const auto orders = getInput<Plan>("orders");
-  const auto step = getInput<int>("step");
   const auto done = getInput<std::string>("done");
   const auto lost = getInput<std::string>("lost");
   const auto taken = getInput<std::string>("taken");
-  if (!orders || !step || !done || !lost || !taken) {
+  if (!orders || !done || !lost || !taken) {
     throw BT::RuntimeError{"AmendOrders: it needs the orders and how far she got"};
   }
   const auto patch = getInput<justina_interfaces::msg::ParamPatch>("patch");
   auto amendment = amendOrders(
     *orders, {
-      .step = static_cast<std::size_t>(*step), .done = parseNumbers<std::size_t>(*done),
+      .done = parseNumbers<std::size_t>(*done),
       .lost = parseNumbers<std::uint32_t>(*lost), .taken = parseTaken(*taken)},
     patch ? std::optional{*patch} : std::nullopt, m_compiler.catalog());
   if (patch) {
     const auto & changed = amendment.changed;
+    if (amendment.isAmbiguous) {
+      setOutput("code", kWhichOrder);
+      return BT::NodeStatus::FAILURE;
+    }
     if (changed.order.empty()) {  // no order that is left has the old value
       setOutput("code", InterpretResult::PARSE_ERROR);
       return BT::NodeStatus::FAILURE;

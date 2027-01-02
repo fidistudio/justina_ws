@@ -436,7 +436,8 @@ sounds too much like a "green jacket".
 With the mode `ANSWER` it answers a question or tells something, in `answer`, ready for Say. The
 prompt, `prompts/answer_system.md`, says who Justina and her team are, and gets the date and the
 time of the computer: check both before a competition. The mode `AMEND` changes one argument of
-the plan that she is doing (see Executive), and `EXTRACT` does not work yet.
+the plan that she is doing (see Executive). If the plan has several orders, the patch says which one
+changes, or 0 if the person did not, and `EXTRACT` does not work yet.
 
 To try it by voice, without moving, run the `understand` mission (see Executive):
 she asks for an order, says the plan and asks if it is right (`ConfirmPlan`). With a no, she
@@ -449,7 +450,7 @@ python3 src/justina_capabilities/justina_reasoning/tools/measure_interpret.py
 ```
 
 With `--orders src/justina_capabilities/justina_reasoning/tools/changes_biorobotics_lab.yaml` it
-measures 30 changes to an order, the mode `AMEND`. Without it, it reads the 86 orders of `tools/orders_biorobotics_lab.yaml` and needs neither Gazebo nor any
+measures 46 changes, 30 to one order and 16 to one of three, the mode `AMEND`. Without it, it reads the 86 orders of `tools/orders_biorobotics_lab.yaml` and needs neither Gazebo nor any
 node. After changing the prompt, a Task or the model (`--model <file.gguf>`), run it
 again. Before the lab had rooms, the model of 4B got 62 of 69 right. With 50 orders and fewer Tasks, on an RTX 5080 an order takes 0.26 s (0.5 s
 at most) and the model 3100 MiB of VRAM. On a CPU an order takes many seconds.
@@ -1126,7 +1127,7 @@ BT nodes live in `justina_bt_nodes`, except `CompilePlan`, `AmendPlan`, `AddOrde
 | `CompilePlan plan` | checks the plan of `Interpret`; outputs `checks` and `tree`, both for `RunPlan`, and its `summary`, for `Say`, or `code` and `explanation` if it cannot be done |
 | `AmendPlan plan patch` | puts the change of `Interpret` in a plan that somebody interrupted; outputs the same as `CompilePlan`, with only what is left to do in `tree`, and `leftover` and `leftover_place`, what she holds and the order does not want any more |
 | `AddOrder plan count orders` | puts the plan of an order with those that she already has |
-| `AmendOrders orders patch` | `AmendPlan` for several orders: the change is only for one of them; outputs all of them, `amended`, and what is `pending`, for `ScheduleOrders`. Without `patch`, nothing changes |
+| `AmendOrders orders patch` | `AmendPlan` for several orders: the change is only for one of them, and it fails with `code` 6 if it may be for several; outputs all of them, `amended`, and what is `pending`, for `ScheduleOrders`. Without `patch`, nothing changes |
 | `ReadTask pending index` | outputs where one of those Tasks starts and ends, `from` and `to`, and its `object`; fails after the last one |
 | `AddRoute index from start to end routes` | keeps the places of that Task and their poses |
 | `ScheduleOrders orders pending routes` | puts what is pending in the order of the shortest way; outputs the `tree` that does it, for `RunPlan`. If a Task fails, or does not fit any more before `{@deadline}`, it goes on with the other orders |
@@ -1239,7 +1240,8 @@ order of what depends on each other, such as to count the drinks of a table and 
 follows somebody with an object in the hand. The log says what she chose: `orders together: pick up the coke...`.
 
 Somebody may call her to change an order, as in `gpsr` (`DoTogether`, in `trees/subtrees/do_together.xml`). The change is
-only for one of the three: the one that she is doing, if it says what changes, and if not, the next one that does. Then
+only for one of the three, the one that the person names: "take the apple to the desk instead". If it may be for two,
+as in "take it to the desk", she asks which one. Then
 she plans again the way for what is left, from where she is.
 
 The 7 minutes start with the mission. Before each Task she checks if there is time to do it and go back, with the

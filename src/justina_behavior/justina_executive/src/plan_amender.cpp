@@ -162,30 +162,25 @@ struct Order
   return separated;
 }
 
-/// The command_id of the order to change, if any has the old value.
-[[nodiscard]] std::optional<std::uint32_t> orderOf(
-  const ParamPatch & patch, const std::map<std::uint32_t, Order> & orders, std::size_t step,
+/// The command_id of the orders that the change may be for.
+[[nodiscard]] std::vector<std::uint32_t> ordersOf(
+  const ParamPatch & patch, const std::map<std::uint32_t, Order> & orders,
   const TaskCatalog & catalog)
 {
   const auto hasValue = [&](const PlannedTask & task) {
       return patch.old_value.empty() ? canTake(task, patch, catalog) :
              valueOf(task, patch.parameter) == patch.old_value;
     };
-  std::optional<std::uint32_t> unfinished;
-  std::optional<std::uint32_t> any;
+  std::vector<std::uint32_t> unfinished;
+  std::vector<std::uint32_t> finished;
   for (const auto & [id, order] : orders) {
-    if (std::ranges::none_of(order.plan, hasValue)) {
-      continue;
-    }
-    if (std::ranges::find(order.indexes, step) != order.indexes.end()) {
-      return id;
-    }
-    any = any.value_or(id);
-    if (order.progress.step < order.plan.size()) {
-      unfinished = unfinished.value_or(id);
+    if (std::ranges::any_of(order.plan, hasValue) &&
+      (patch.command_id == 0 || patch.command_id == id))
+    {
+      (order.progress.step < order.plan.size() ? unfinished : finished).push_back(id);
     }
   }
-  return unfinished ? unfinished : any;
+  return unfinished.empty() ? finished : unfinished;
 }
 
 /// What is left of a Task if she holds its object: nothing of a PickObject.
@@ -299,8 +294,11 @@ OrdersAmendment amendOrders(
   const TaskCatalog & catalog)
 {
   const auto separated = separate(orders, progress);
-  const auto changed = patch ? orderOf(*patch, separated, progress.step, catalog) : std::nullopt;
+  const auto candidates =
+    patch ? ordersOf(*patch, separated, catalog) : std::vector<std::uint32_t>{};
+  const auto changed = candidates.size() == 1 ? std::optional{candidates.front()} : std::nullopt;
   OrdersAmendment amendment;
+  amendment.isAmbiguous = candidates.size() > 1;
   amendment.orders = orders;
   for (const auto & [id, order] : separated) {
     auto amended = amendPlan(
