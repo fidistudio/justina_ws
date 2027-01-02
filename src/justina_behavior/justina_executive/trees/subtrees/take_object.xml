@@ -117,8 +117,8 @@
       <ForceSuccess>
         <Gaze mode="look_at_point" point="{point}"/>
       </ForceSuccess>
-      <DetectObjects queries="{object}" object="{detected}" object_id="{object_id}"
-                     position="{position}"/>
+      <DetectObjects queries="{object}" surface="{surface}" object="{detected}"
+                     object_id="{object_id}" position="{position}"/>
     </Sequence>
   </BehaviorTree>
 </root>
