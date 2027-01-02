@@ -72,6 +72,9 @@ struct Route
 /// Where the torso may work with something at `height` (m), best first.
 [[nodiscard]] std::vector<double> torsoHeights(const RobotPosture & posture, double height);
 
+/// Every height where the torso may work, the closest to `torso` (m) first.
+[[nodiscard]] std::vector<double> heightsNear(double torso);
+
 /// The torso for what the hand holds to pass over a surface at the end of the close route.
 [[nodiscard]] double torsoToCarry(const RobotPosture & posture, double surface);
 

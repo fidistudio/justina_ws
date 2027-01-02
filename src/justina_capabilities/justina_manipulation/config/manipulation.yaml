@@ -20,7 +20,7 @@
 
     # Pick and Place.
     approach_m: 0.07            # straight line of the hand to the object, and away from it
-    lift_m: 0.05                # what the arm lifts the object before the torso goes up
+    lift_m: 0.05                # what the arm lifts the object while the torso goes up
     drop_m: 0.005               # height over the surface where the hand lets go
     grasp_tries: 3              # grasps to try when the arm finds the way blocked
 

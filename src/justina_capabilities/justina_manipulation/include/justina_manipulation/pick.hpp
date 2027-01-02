@@ -85,7 +85,8 @@ private:
 
   /// The grasps that have a chance, best first.
   [[nodiscard]] std::vector<Candidate> listCandidates(
-    const Box & object, const std::vector<Side> & sides, const RobotPosture & posture) const;
+    const Box & object, const std::vector<Side> & sides, const RobotPosture & posture,
+    double torsoToPass) const;
   /// Puts the object in the scene and looks for the straight line that ends in the
   /// grasp. The answer goes backwards, from the grasp to the front of the object,
   /// so the arm that does it in reverse ends exactly there.
@@ -101,7 +102,18 @@ private:
     const ShouldStop & shouldStop);
   /// From the folded arm to where the straight line begins, with the gripper open.
   [[nodiscard]] Outcome goInFront(const Plan & plan, const ShouldStop & shouldStop);
-  /// Lifts what the gripper holds, also with the torso, and brings it back.
+  /// The end of goInFront: from over the edge, the arm in front of the object and the
+  /// torso down to it, both at once if nothing is in the way.
+  [[nodiscard]] Outcome goDown(const Plan & plan, const ShouldStop & shouldStop);
+  /// Up with what the gripper holds: the arm a little, and the torso to where the arm
+  /// has room to fold, both at once if nothing is in the way.
+  [[nodiscard]] Outcome lift(const Plan & plan, const ShouldStop & shouldStop);
+  /// Takes the arm to `end` while the torso goes to `torso`. PLAN_FAILED, without moving,
+  /// if something is in the way or the torso is already there.
+  [[nodiscard]] Outcome moveTogether(
+    const JointPositions & start, JointPositions end, double torso,
+    const ShouldStop & shouldStop);
+  /// Lifts what the gripper holds and brings it back.
   [[nodiscard]] Outcome carry(
     const Plan & plan, const OnStep & onStep, const ShouldStop & shouldStop);
   /// Whether the object is still between the fingers, as far as the gripper tells.

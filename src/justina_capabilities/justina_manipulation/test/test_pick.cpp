@@ -518,10 +518,25 @@ TEST_F(PickTest, EndsWithTheObjectAgainstTheBody)
 {
   ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
 
-  // Up, to pass over the edge, down to the object, and up again to bring it back.
-  EXPECT_EQ(m_torsoMotions, 3);
+  // Up, to pass over the edge. Down to the object and up again it goes with the arm.
+  EXPECT_EQ(m_torsoMotions, 1);
   const std::scoped_lock lock{m_mutex};
   EXPECT_EQ(m_shoulders.back(), -1.1);  // carry
+}
+
+TEST_F(PickTest, MovesTheTorsoApartFromTheArmIfTogetherTheyTouchSomething)
+{
+  m_isWayFree = false;
+
+  ASSERT_EQ(pick().code, ManipulationOutcome::SUCCEEDED);
+
+  EXPECT_EQ(m_torsoMotions, 3);
+}
+
+TEST(HeightsNear, GoesDownNoMoreThanItHasTo)
+{
+  EXPECT_THAT(
+    justina_manipulation::heightsNear(0.3), ElementsAre(0.3, 0.25, 0.2, 0.15, 0.1, 0.05, 0.0));
 }
 
 TEST_F(PickTest, KeepsTheObjectWhenThereIsNoWayToThePlace)
